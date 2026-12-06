@@ -1,0 +1,194 @@
+/* ==========================================================================
+   util.js — small helpers every other file leans on: dates, hashing,
+   escaping, and color arithmetic. No DOM, so the Node tests load it too.
+   ========================================================================== */
+(function (root) {
+  var SV = root.SV = root.SV || {};
+
+  /* ------------------------------------------------------------ hashing */
+
+  /* FNV-1a. Stable across sessions, so a book keeps its look forever. */
+  function hash(str) {
+    var h = 2166136261 >>> 0;
+    str = String(str);
+    for (var i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+  }
+
+  function uid() {
+    return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  }
+
+  /* -------------------------------------------------------------- dates */
+
+  var MONTHS = ["January", "February", "March", "April", "May", "June", "July",
+    "August", "September", "October", "November", "December"];
+
+  function pad(n) { return (n < 10 ? "0" : "") + n; }
+
+  /* Dates are plain "YYYY-MM-DD" strings in local time. Never Date objects in
+     the save, never UTC: a book finished at 11pm stays on the day you read it. */
+  function iso(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+  function today() { return iso(new Date()); }
+
+  function parse(s) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || "");
+    if (!m) return null;
+    var d = new Date(+m[1], +m[2] - 1, +m[3]);
+    return d.getMonth() === +m[2] - 1 ? d : null;
+  }
+
+  function isDate(s) { return !!parse(s); }
+  function yearOf(s) { return +String(s).slice(0, 4); }
+  function monthOf(s) { return +String(s).slice(5, 7) - 1; }
+
+  function fmtDate(s, style) {
+    var d = parse(s);
+    if (!d) return "";
+    var m = MONTHS[d.getMonth()];
+    if (style === "short") return m.slice(0, 3) + " " + d.getDate();
+    if (style === "stamp") return pad(d.getDate()) + " " + m.slice(0, 3).toUpperCase() + " " + d.getFullYear();
+    return m + " " + d.getDate() + ", " + d.getFullYear();
+  }
+
+  function daysInYear(y) { return (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0 ? 366 : 365; }
+
+  function dayOfYear(s) {
+    var d = parse(s);
+    var start = new Date(d.getFullYear(), 0, 1);
+    return Math.round((d - start) / 864e5) + 1;
+  }
+
+  /* ---------------------------------------------------------- text bits */
+
+  function esc(s) {
+    return String(s == null ? "" : s)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  }
+
+  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+
+  function num(n) { return Math.round(n).toLocaleString("en-US"); }
+
+  function plural(n, one, many) { return num(n) + " " + (n === 1 ? one : (many || one + "s")); }
+
+  /* "Andy Weir" → "Weir"; "Ursula K. Le Guin" → "Le Guin"; "Plato" → "Plato".
+     The first of several authors is the one a spine carries. */
+  var PARTICLES = /^(van|von|de|del|della|di|da|le|la|du|des|st\.?|bin|al|el|ten|ter)$/i;
+  var SUFFIX = /^(jr\.?|sr\.?|ii|iii|iv|phd|md)$/i;
+
+  function surname(author) {
+    var first = String(author || "").split(/\s*(?:&|,| and )\s*/)[0].trim();
+    var parts = first.split(/\s+/).filter(Boolean);
+    while (parts.length > 1 && SUFFIX.test(parts[parts.length - 1])) parts.pop();
+    if (parts.length < 2) return parts[0] || "";
+    var i = parts.length - 1;
+    while (i > 1 && PARTICLES.test(parts[i - 1])) i--;
+    return parts.slice(i).join(" ");
+  }
+
+  /* What goes on the spine: no subtitle, no "(The Expanse, #1)". */
+  function spineTitle(title) {
+    var t = String(title || "").replace(/\s*\([^)]*#\s*\d+(?:\.\d+)?\)\s*$/, "");
+    var colon = t.indexOf(": ");
+    if (colon > 2) t = t.slice(0, colon);
+    return t.trim() || String(title || "").trim();
+  }
+
+  /* ------------------------------------------------------------- color */
+
+  function hexToRgb(hex) {
+    var h = String(hex).replace("#", "");
+    if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+    var n = parseInt(h, 16);
+    return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+  }
+
+  function rgbToHex(c) {
+    function x(v) { v = clamp(Math.round(v), 0, 255); return (v < 16 ? "0" : "") + v.toString(16); }
+    return "#" + x(c.r) + x(c.g) + x(c.b);
+  }
+
+  function isHex(s) { return /^#[0-9a-f]{6}$/i.test(String(s)); }
+
+  function rgbToHsl(c) {
+    var r = c.r / 255, g = c.g / 255, b = c.b / 255;
+    var max = Math.max(r, g, b), min = Math.min(r, g, b);
+    var l = (max + min) / 2, h = 0, s = 0;
+    if (max !== min) {
+      var d = max - min;
+      s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+      if (max === r) h = (g - b) / d + (g < b ? 6 : 0);
+      else if (max === g) h = (b - r) / d + 2;
+      else h = (r - g) / d + 4;
+      h *= 60;
+    }
+    return { h: h, s: s, l: l };
+  }
+
+  function hslToRgb(hsl) {
+    var h = ((hsl.h % 360) + 360) % 360 / 360, s = hsl.s, l = hsl.l;
+    if (s === 0) return { r: l * 255, g: l * 255, b: l * 255 };
+    function f(p, q, t) {
+      if (t < 0) t += 1; if (t > 1) t -= 1;
+      if (t < 1 / 6) return p + (q - p) * 6 * t;
+      if (t < 1 / 2) return q;
+      if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
+      return p;
+    }
+    var q = l < 0.5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q;
+    return { r: f(p, q, h + 1 / 3) * 255, g: f(p, q, h) * 255, b: f(p, q, h - 1 / 3) * 255 };
+  }
+
+  /* WCAG relative luminance and contrast ratio. */
+  function lum(hex) {
+    var c = hexToRgb(hex);
+    function ch(v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }
+    return 0.2126 * ch(c.r) + 0.7152 * ch(c.g) + 0.0722 * ch(c.b);
+  }
+
+  function contrast(a, b) {
+    var x = lum(a), y = lum(b);
+    return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+  }
+
+  function mix(a, b, t) {
+    var x = hexToRgb(a), y = hexToRgb(b);
+    return rgbToHex({ r: x.r + (y.r - x.r) * t, g: x.g + (y.g - x.g) * t, b: x.b + (y.b - x.b) * t });
+  }
+
+  /* Euclidean distance in RGB — crude, but enough to tell "same color" from
+     "different color" when picking an accent off a cover. */
+  function dist(a, b) {
+    var x = hexToRgb(a), y = hexToRgb(b);
+    var dr = x.r - y.r, dg = x.g - y.g, db = x.b - y.b;
+    return Math.sqrt(dr * dr + dg * dg + db * db);
+  }
+
+  function debounce(fn, ms) {
+    var t = null;
+    function run() {
+      var self = this, args = arguments;
+      clearTimeout(t);
+      t = setTimeout(function () { fn.apply(self, args); }, ms);
+    }
+    run.cancel = function () { clearTimeout(t); };
+    return run;
+  }
+
+  SV.util = {
+    hash: hash, uid: uid,
+    MONTHS: MONTHS, iso: iso, today: today, parse: parse, isDate: isDate,
+    yearOf: yearOf, monthOf: monthOf, fmtDate: fmtDate,
+    daysInYear: daysInYear, dayOfYear: dayOfYear,
+    esc: esc, clamp: clamp, num: num, plural: plural,
+    surname: surname, spineTitle: spineTitle,
+    hexToRgb: hexToRgb, rgbToHex: rgbToHex, isHex: isHex, rgbToHsl: rgbToHsl, hslToRgb: hslToRgb,
+    lum: lum, contrast: contrast, mix: mix, dist: dist,
+    debounce: debounce
+  };
+})(typeof window !== "undefined" ? window : globalThis);

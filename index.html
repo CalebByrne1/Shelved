@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#16100c">
+<meta name="color-scheme" content="dark">
+<meta name="description" content="Every book you finish this year, on a bookshelf, spine out.">
+
+<title>Shelved</title>
+
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Shelved">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..700&family=Oswald:wght@400..600&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="app">
+  <header class="top">
+    <div class="top-row">
+      <span class="mark" aria-hidden="true"><i></i><i></i><i></i>Shelved</span>
+      <button type="button" class="icon-btn" id="settingsBtn" aria-label="Settings, goal and backups">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="5" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="19" cy="12" r="1.8" fill="currentColor"/></svg>
+      </button>
+    </div>
+    <div class="year-row">
+      <button type="button" class="yr-arrow" id="prevYear" aria-label="Previous year">‹</button>
+      <h1 class="year" id="yearLabel" aria-live="polite"></h1>
+      <button type="button" class="yr-arrow" id="nextYear" aria-label="Next year">›</button>
+    </div>
+    <div class="tally" id="tally"></div>
+  </header>
+
+  <div class="sortbar" id="sortbar">
+    <span class="sort-lbl" id="sortLbl">Arrange</span>
+    <div class="seg-mini" role="group" aria-labelledby="sortLbl">
+      <button type="button" data-sort="date" aria-pressed="true">Date</button>
+      <button type="button" data-sort="color" aria-pressed="false">Color</button>
+      <button type="button" data-sort="author" aria-pressed="false">Author</button>
+      <button type="button" data-sort="size" aria-pressed="false">Height</button>
+    </div>
+  </div>
+
+  <main>
+    <section class="case" id="case" aria-label="Bookshelf"></section>
+    <section class="year-stats" id="stats" hidden></section>
+  </main>
+</div>
+
+<button type="button" class="add-fab" id="addBtn">
+  <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+  Add a book
+</button>
+
+<div class="scrim" id="scrim" hidden></div>
+<div class="sheet" id="sheet" hidden role="dialog" aria-modal="true" aria-label="Book">
+  <div class="sheet-inner" id="sheetBody"></div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<input type="file" id="filePick" hidden>
+
+<!--
+  Plain <script> tags, not modules, so the app also runs when you just
+  double-click this file. Order matters: each hangs itself off window.SV.
+-->
+<script src="js/util.js"></script>
+<script src="js/store.js"></script>
+<script src="js/images.js"></script>
+<script src="js/palette.js"></script>
+<script src="js/lookup.js"></script>
+<script src="js/spine.js"></script>
+<script src="js/shelf.js"></script>
+<script src="js/cropper.js"></script>
+<script src="js/importer.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/view-book.js"></script>
+<script src="js/view-form.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

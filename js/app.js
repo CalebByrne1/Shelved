@@ -1,0 +1,397 @@
+/* ==========================================================================
+   app.js — boot, the events on the main screen, and the actions that span
+   several pieces (removing a book, spine photos, backups, imports, fetching
+   covers in the background).
+   ========================================================================== */
+(function (root) {
+  var SV = root.SV = root.SV || {};
+  var U = SV.util, S = SV.store, UI = SV.ui, I = SV.images;
+  var $ = function (id) { return document.getElementById(id); };
+
+  var A = SV.app = {
+    year: U.yearOf(U.today()),
+    fresh: null,         /* id of a book that just arrived, to animate */
+    pulled: null,        /* id of the book that's off the shelf (open) */
+    month: -1            /* month selected in the year-in-books chart */
+  };
+
+  /* ------------------------------------------------------------ render */
+
+  function nav() {
+    var ys = S.years();
+    return { prev: A.year > ys[0], next: A.year < ys[ys.length - 1] };
+  }
+
+  function arranged() { return S.arrange(S.inYear(A.year), S.state.sort); }
+
+  A.refresh = function () {
+    var s = S.stats(A.year);
+    UI.renderTop(s, nav());
+    UI.renderSort(S.state.sort);
+    var t = U.yearOf(U.today());
+    SV.shelf.render($("case"), {
+      books: arranged(),
+      addSlot: A.year <= t,
+      fresh: A.fresh,
+      empty: A.year === t ? "Your " + A.year + " shelf is empty. Every book you finish this year goes here."
+        : A.year < t ? "Nothing on the " + A.year + " shelf. Add the books you finished that year." : ""
+    });
+    A.fresh = null;
+    if (A.month >= 0 && !s.months[A.month].length) A.month = -1;
+    UI.renderStats(s, A.month);
+    if (A.pulled) A.pull(A.pulled);
+  };
+
+  /* Slide one book up out of its row, as if you'd taken hold of it. */
+  A.pull = function (id) {
+    var prev = document.querySelector("#case .book.pulled");
+    if (prev) prev.classList.remove("pulled");
+    A.pulled = id;
+    if (!id) return;
+    var el = SV.shelf.elFor($("case"), id);
+    if (el) el.classList.add("pulled");
+  };
+
+  A.openBook = function (id) {
+    SV.bookView.show(id, arranged().map(function (b) { return b.id; }));
+  };
+
+  A.setYear = function (y) {
+    if (y === A.year) return;
+    A.year = y;
+    A.month = -1;
+    var c = $("case");
+    c.classList.remove("swap");
+    void c.offsetWidth;
+    c.classList.add("swap");
+    A.refresh();
+  };
+
+  /* A new book is saved: show its year, drop it onto the shelf, say so. */
+  A.shelved = function (b) {
+    A.year = U.yearOf(b.finished);
+    A.fresh = b.id;
+    A.refresh();
+    var n = S.inYear(A.year).indexOf(S.get(b.id)) + 1;
+    var el = SV.shelf.elFor($("case"), b.id);
+    if (el && el.scrollIntoView) el.scrollIntoView({ block: "center", behavior: "smooth" });
+    UI.toast("Shelved — your " + UI.ordinal(n) + " book of " + A.year + ".");
+  };
+
+  /* ------------------------------------------------------------ actions */
+
+  A.removeBook = function (id) {
+    var b = S.get(id);
+    if (!b) return;
+    if (!confirm("Take “" + b.title + "” off your shelf?")) return;
+    S.remove(id);
+    UI.closeSheet();
+    A.refresh();
+    UI.toast("Removed “" + U.spineTitle(b.title) + "”.", {
+      action: "Undo",
+      onAction: function () {
+        S.restore(b);
+        A.fresh = b.id;
+        A.refresh();
+      },
+      /* Only once undo is off the table do the images go. */
+      onExpire: function () {
+        if (S.get(id)) return;
+        I.del(I.coverKey(id));
+        I.del(I.spineKey(id));
+      }
+    });
+  };
+
+  /* One hidden file input, reused. Must be called straight from a tap. */
+  A.pickFile = function (accept, cb) {
+    var input = $("filePick");
+    input.value = "";
+    input.accept = accept;
+    input.onchange = function () {
+      var f = input.files && input.files[0];
+      input.onchange = null;
+      if (f) cb(f);
+    };
+    input.click();
+  };
+
+  A.photographSpine = function (id, done) {
+    A.pickFile("image/*", function (file) {
+      SV.cropper.open(file).then(function (res) {
+        if (!res) return;
+        return I.put(I.spineKey(id), res.blob).then(function () {
+          S.update(id, { spinePhoto: true, photoAspect: res.aspect, photoColor: res.color });
+          A.refresh();
+          if (done) done();
+          UI.toast("That’s the real spine now.");
+        });
+      }).catch(function () { UI.toast("That photo couldn’t be used."); });
+    });
+  };
+
+  A.dropSpinePhoto = function (id, done) {
+    I.del(I.spineKey(id)).then(function () {
+      S.update(id, { spinePhoto: false, photoAspect: null, photoColor: null });
+      A.refresh();
+      if (done) done();
+    });
+  };
+
+  /* ---------------------------------------------------- backup & restore */
+
+  function stamp() { return U.today(); }
+
+  function download(name, text, type) {
+    var blob = new Blob([text], { type: type });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+  }
+
+  A.saveBackup = function (share) {
+    UI.toast("Packing up your shelf…");
+    SV.importer.backup().then(function (json) {
+      var name = "shelved-backup-" + stamp() + ".json";
+      if (share) {
+        var file = new File([json], name, { type: "application/json" });
+        return navigator.share({ files: [file], title: "Shelved backup" }).then(function () {
+          UI.toast("Backup saved.");
+        }, function (e) {
+          if (e && e.name === "AbortError") return;
+          download(name, json, "application/json");
+        });
+      }
+      download(name, json, "application/json");
+      UI.toast("Backup downloaded.");
+    }).catch(function () {
+      UI.toast("Couldn’t make the backup.");
+    });
+  };
+
+  A.restoreBackup = function (file) {
+    file.text().then(function (text) {
+      var data = SV.importer.readBackup(text);
+      var n = data.state.books.length;
+      var have = S.state.books.length;
+      var msg = "Restore " + U.plural(n, "book") + " from this backup" +
+        (data.exported ? " (made " + U.fmtDate(data.exported.slice(0, 10)) + ")" : "") + "?" +
+        (have ? "\n\nThis replaces the " + U.plural(have, "book") + " on this device." : "");
+      if (!confirm(msg)) return;
+      var before = JSON.parse(JSON.stringify(S.state));
+      return Promise.all(Object.keys(data.images).map(function (k) { return I.put(k, data.images[k]); }))
+        .then(function () {
+          S.replace(data.state);
+          A.year = U.yearOf(U.today());
+          UI.closeSheet();
+          A.refresh();
+          UI.toast("Restored " + U.plural(n, "book") + ".", {
+            action: "Undo",
+            onAction: function () { S.replace(before); A.refresh(); }
+          });
+        });
+    }).catch(function (e) {
+      alert(e && e.message ? e.message : "That backup couldn’t be read.");
+    });
+  };
+
+  A.importGoodreads = function (file) {
+    file.text().then(function (text) {
+      var r = SV.importer.goodreads(text, S.state.books);
+      if (!r.books.length) {
+        alert("Nothing new to add." +
+          (r.undated ? "\n\n" + U.plural(r.undated, "book") + " on your read shelf had no date read, so there was no year to put them in." : "") +
+          (r.dupes ? "\n\n" + U.plural(r.dupes, "book") + " were already here." : ""));
+        return;
+      }
+      var years = {};
+      r.books.forEach(function (b) { var y = U.yearOf(b.finished); years[y] = (years[y] || 0) + 1; });
+      var summary = Object.keys(years).sort().reverse().map(function (y) { return y + ": " + years[y]; }).join(", ");
+      var msg = "Add " + U.plural(r.books.length, "book") + " from Goodreads?\n\n" + summary +
+        (r.undated ? "\n\n" + U.plural(r.undated, "book") + " with no date read will be left out." : "") +
+        (r.dupes ? "\n" + U.plural(r.dupes, "book") + " already here will be skipped." : "") +
+        "\n\nCovers download in the background — keep the app open for a minute.";
+      if (!confirm(msg)) return;
+      r.books.forEach(function (b) { S.add(b); });
+      UI.closeSheet();
+      A.refresh();
+      UI.toast("Added " + U.plural(r.books.length, "book") + ". Fetching covers…");
+      A.queueCovers();
+    }).catch(function (e) {
+      alert(e && e.message ? e.message : "That file couldn’t be read.");
+    });
+  };
+
+  A.eraseAll = function () {
+    var n = S.state.books.length;
+    if (!n) { UI.toast("There’s nothing to erase."); return; }
+    if (!confirm("Erase all " + U.plural(n, "book") + " and every cover and spine photo from this device?\n\nThis can’t be undone. Save a backup first if you might want them.")) return;
+    S.replace(null);
+    I.clear();
+    UI.closeSheet();
+    A.month = -1;
+    A.refresh();
+    UI.toast("Every book erased.");
+  };
+
+  /* ------------------------------------------------- covers in background */
+
+  /* Books with no cover that haven't been looked up — imported ones, mostly.
+     Two at a time, and gently: Open Library is a free service. */
+  var queue = [], running = 0, queued = {};
+  var refreshSoon = U.debounce(function () { A.refresh(); }, 600);
+
+  A.queueCovers = function () {
+    S.state.books.forEach(function (b) {
+      if (!b.cover && !b.coverTried && !queued[b.id]) {
+        queued[b.id] = true;
+        queue.push(b.id);
+      }
+    });
+    pump();
+  };
+
+  function pump() {
+    while (running < 2 && queue.length) {
+      running++;
+      findCover(queue.shift()).catch(function () { /* offline: next launch */ }).then(function () {
+        running--;
+        setTimeout(pump, 250);
+      });
+    }
+  }
+
+  function findCover(id) {
+    var b = S.get(id);
+    if (!b || b.cover) return Promise.resolve();
+    var info = b.coverId ? Promise.resolve({ coverId: b.coverId, isbn: b.isbn })
+      : SV.lookup.match(b.title, b.author).then(function (m) {
+        return m ? { coverId: m.coverId, isbn: b.isbn || m.isbn, olKey: m.olKey, pages: m.pages } : { isbn: b.isbn };
+      });
+    return info.then(function (i) {
+      return SV.lookup.fetchCover(i).then(function (blob) {
+        var cur = S.get(id);
+        if (!cur) return;
+        var patch = { coverTried: true, coverId: cur.coverId || i.coverId || null, olKey: cur.olKey || i.olKey || "" };
+        if (!cur.pages && i.pages) patch.pages = i.pages;
+        if (!blob) { S.update(id, patch); refreshSoon(); return; }
+        return I.put(I.coverKey(id), blob).then(function () {
+          return SV.palette.ofBlob(blob).catch(function () { return null; });
+        }).then(function (pal) {
+          var now = S.get(id);
+          if (!now) return;
+          patch.cover = true;
+          if (pal && now.spine.src !== "custom") {
+            patch.spine = Object.assign({}, now.spine, { bg: pal.bg, ink: pal.ink, accent: pal.accent, src: "cover" });
+          }
+          S.update(id, patch);
+          refreshSoon();
+        });
+      });
+    });
+  }
+
+  /* ---------------------------------------------------------------- boot */
+
+  function wire() {
+    $("prevYear").addEventListener("click", function () {
+      var ys = S.years();
+      if (A.year > ys[0]) A.setYear(A.year - 1);
+    });
+    $("nextYear").addEventListener("click", function () {
+      var ys = S.years();
+      if (A.year < ys[ys.length - 1]) A.setYear(A.year + 1);
+    });
+    $("addBtn").addEventListener("click", function () { SV.form.search(); });
+    $("settingsBtn").addEventListener("click", function () { UI.settings(A.year); });
+
+    $("sortbar").addEventListener("click", function (ev) {
+      var b = ev.target.closest("[data-sort]");
+      if (!b || b.dataset.sort === S.state.sort) return;
+      S.setSort(b.dataset.sort);
+      var c = $("case");
+      c.classList.remove("swap");
+      void c.offsetWidth;
+      c.classList.add("swap");
+      A.refresh();
+    });
+
+    $("case").addEventListener("click", function (ev) {
+      var book = ev.target.closest(".book");
+      if (book) { A.openBook(book.dataset.id); return; }
+      if (ev.target.closest(".add-slot")) SV.form.search();
+    });
+
+    $("tally").addEventListener("click", function (ev) {
+      if (ev.target.closest("[data-act=goal]")) UI.settings(A.year);
+    });
+
+    $("stats").addEventListener("click", function (ev) {
+      var open = ev.target.closest("[data-open]");
+      if (open) { A.openBook(open.dataset.open); return; }
+      var col = ev.target.closest("[data-month]");
+      if (col) {
+        var m = Number(col.dataset.month);
+        A.month = A.month === m ? -1 : m;
+        UI.renderStats(S.stats(A.year), A.month);
+      }
+    });
+
+    $("scrim").addEventListener("click", UI.closeSheet);
+    document.addEventListener("keydown", function (ev) {
+      if (ev.key === "Escape" && UI.sheetOpen() && !document.querySelector(".crop")) UI.closeSheet();
+    });
+    UI.wireSheetDrag();
+
+    /* Re-pack the shelves when the width changes (rotation, desktop). */
+    var lastW = 0;
+    var repack = U.debounce(function () {
+      var w = $("case").clientWidth;
+      if (w && w !== lastW) { lastW = w; A.refresh(); }
+    }, 120);
+    if (root.ResizeObserver) new ResizeObserver(repack).observe($("case"));
+    else root.addEventListener("resize", repack);
+
+    /* Back online: finish any covers that failed for want of a signal. */
+    root.addEventListener("online", function () { queued = {}; A.queueCovers(); });
+  }
+
+  /* The spines are measured with the real fonts; wait briefly for them, then
+     measure again whenever more arrive. */
+  function fonts() {
+    if (!document.fonts || !document.fonts.load) return Promise.resolve();
+    var want = ["600 20px Fraunces", "italic 500 20px Fraunces", "500 20px Oswald"];
+    var all = Promise.all(want.map(function (f) { return document.fonts.load(f).catch(function () {}); }));
+    var cap = new Promise(function (r) { setTimeout(r, 1800); });
+    return Promise.race([all, cap]).then(function () {
+      all.then(function () { SV.spine.resetMeasurements(); A.refresh(); });
+    });
+  }
+
+  function boot() {
+    S.load();
+    wire();
+    fonts().then(function () {
+      SV.spine.resetMeasurements();
+      A.refresh();
+      document.body.classList.add("ready");
+      A.queueCovers();
+    });
+    I.persist();
+
+    if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol) && !root.SV_NO_SW) {
+      navigator.serviceWorker.register("sw.js").catch(function () { /* offline mode just won't engage */ });
+    }
+  }
+
+  A.boot = boot;
+  if (!root.SV_NO_BOOT) {
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
+    else boot();
+  }
+})(typeof window !== "undefined" ? window : globalThis);

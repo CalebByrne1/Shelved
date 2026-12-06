@@ -1,0 +1,14 @@
+{
+  "name": "shelved",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Every book you finish this year, on a bookshelf, spine out. Runs entirely in the browser.",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node test/logic.mjs && node test/browser.mjs",
+    "test:logic": "node test/logic.mjs",
+    "test:browser": "node test/browser.mjs"
+  }
+}
