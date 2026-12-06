@@ -54,6 +54,26 @@
   function sheetClosed() { return $("#sheet").hidden; }
   function toastText() { return $("#toast").textContent; }
 
+  /* Anything sticking out past the screen's sides, unless an ancestor that
+     clips sideways (and fits on screen itself) hides it. The page must only
+     ever scroll up and down. */
+  function tooWide() {
+    var vw = document.documentElement.clientWidth, out = [];
+    $$("body *").forEach(function (el) {
+      if (el.closest("[hidden]") || el.id === "testout") return;
+      var r = el.getBoundingClientRect();
+      if (!r.width || (r.right <= vw + 0.5 && r.left >= -0.5)) return;
+      if (r.right < 0) return; /* parked off to the left on purpose, like the text-measuring probe */
+      for (var p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+        var pr = p.getBoundingClientRect();
+        if (getComputedStyle(p).overflowX !== "visible" && pr.right <= vw + 0.5 && pr.left >= -0.5) return;
+      }
+      out.push((el.id ? "#" + el.id : el.tagName.toLowerCase() + "." + String(el.className).split(" ")[0]) +
+        " " + Math.round(r.left) + "→" + Math.round(r.right));
+    });
+    return out;
+  }
+
   /* ------------------------------------------------- fake Open Library */
 
   var DOCS = [
@@ -352,6 +372,27 @@
       tap(".mcol[data-month='" + m + "']");
       check("a month lists its books", /The Overstory/.test($("#monthDetail").textContent));
       check("other months with nothing can't be picked", $(".mcol[data-month='" + ((m + 1) % 12) + "']").disabled || m === 11);
+
+      var wide = tooWide();
+      check("nothing on the page is wider than the screen", !wide.length, wide.slice(0, 4).join(", "));
+      var ox = getComputedStyle(document.documentElement).overflowX;
+      check("and the page is locked to scrolling up and down", ox === "clip" || ox === "hidden", ox);
+      A.openBook(id);
+      return until(function () { return $(".foot [data-act=edit]"); });
+    })
+    .then(function () {
+      var wide = tooWide();
+      check("a book's card fits the screen", !wide.length, wide.slice(0, 4).join(", "));
+      tap(".foot [data-act=edit]");
+      return until(function () { return $("input[name=title]") && $(".swatches"); });
+    })
+    .then(function () {
+      var wide = tooWide();
+      check("the edit form fits the screen", !wide.length, wide.slice(0, 4).join(", "));
+      var sb = $("#sheetBody");
+      check("and can't be dragged sideways", sb.scrollWidth <= sb.clientWidth || getComputedStyle(sb).overflowX === "hidden", sb.scrollWidth + " > " + sb.clientWidth);
+      SV.ui.closeSheet();
+      return until(sheetClosed);
     })
 
     /* ---- remove, and undo */

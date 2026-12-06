@@ -45,6 +45,15 @@ html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
 }
+
+/* The page only ever scrolls up and down. Nothing is meant to be wider than
+   the screen, and this makes sure a stray shadow or a long word can't make
+   it pan sideways. clip, where it's supported (iOS 16+), does it without
+   turning body into a scroller of its own; hidden is the fallback. */
+html, body { max-width: 100%; overflow-x: hidden; }
+@supports (overflow: clip) {
+  html, body { overflow-x: clip; }
+}
 html.locked, html.locked body { overflow: hidden; }
 
 body {
@@ -256,12 +265,22 @@ body.ready .app { opacity: 1; }
 }
 .seg-mini button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
 
+/* 320px: the first iPhone SE, or any iPhone with Display Zoom on Larger. */
+@media (max-width: 359px) {
+  .sortbar { gap: 6px; padding-left: 16px; padding-right: 16px; }
+  .seg-mini button { padding: 6px 8px; }
+}
+
 /* -------------------------------------------------------------- bookcase */
 
+/* The shadow is a box-shadow, not filter: drop-shadow. Safari counts a
+   filter's blur as part of the page's width, and on a case this close to the
+   edges that made the whole page pan sideways on an iPhone. */
 .case {
   position: relative;
   margin: 0 10px;
-  filter: drop-shadow(0 28px 34px rgba(0, 0, 0, 0.55));
+  border-radius: 5px 5px 4px 4px;
+  box-shadow: 0 28px 34px rgba(0, 0, 0, 0.55);
   -webkit-user-select: none;
   user-select: none;
 }
@@ -729,6 +748,7 @@ body.ready .app { opacity: 1; }
 
 .sheet-inner {
   flex: 1;
+  overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
@@ -1129,6 +1149,10 @@ body.ready .app { opacity: 1; }
   margin-top: 4px;
   text-align: center;
   white-space: nowrap;
+}
+@media (max-width: 359px) {
+  .pv-books { gap: 14px; }
+  .pv-cover .link-btn { left: -10px; right: -10px; white-space: normal; line-height: 1.25; }
 }
 .pv-cover-img {
   aspect-ratio: 2 / 3;
