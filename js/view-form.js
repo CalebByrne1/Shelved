@@ -27,12 +27,11 @@
       "</form>" +
       '<div id="results" class="results" aria-live="polite"><p class="hint">Search by title and author — “hail mary weir” finds it faster than the title alone.</p></div>' +
       '<button type="button" class="link-btn manual" data-act="manual">Can’t find it? Add it by hand</button>',
-      { cls: "tall", onLeave: function () { if (ctl) ctl.abort(); } }
+      { cls: "tall", focus: "#q", onLeave: function () { if (ctl) ctl.abort(); } }
     );
 
     var input = body.querySelector("#q");
     var out = body.querySelector("#results");
-    input.focus();
 
     var run = U.debounce(function () {
       var q = input.value.trim();

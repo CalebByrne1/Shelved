@@ -743,6 +743,12 @@ body.ready .app { opacity: 1; }
   transition: transform 0.34s cubic-bezier(0.2, 0.85, 0.25, 1);
 }
 .sheet.open { transform: translateY(0); }
+/* A sheet that opens straight onto a text field (search) rises a little in
+   place rather than sliding up from off the screen; see sheet() in ui.js. */
+.sheet.rise { animation: sheet-rise 0.3s cubic-bezier(0.2, 0.85, 0.25, 1); }
+@keyframes sheet-rise {
+  from { opacity: 0; transform: translateY(28px); }
+}
 .sheet.dragging { transition: none; }
 .sheet.tall { height: calc(100% - var(--safe-t) - 20px); }
 

@@ -151,6 +151,11 @@
     /* ---- add a book through search */
     .then(function () {
       tap("#addBtn");
+      /* Measured in the same moment as the tap: iOS scrolls to reach a field
+         that gets the cursor while it's still off the screen. */
+      var q = $("#q"), r = q.getBoundingClientRect();
+      check("search puts the cursor in the box straight away", document.activeElement === q);
+      check("while the box is already on screen", r.top >= 0 && r.bottom <= innerHeight, Math.round(r.top) + " of " + innerHeight);
       return until(sheetOpen);
     })
     .then(function () {
@@ -377,6 +382,29 @@
       check("nothing on the page is wider than the screen", !wide.length, wide.slice(0, 4).join(", "));
       var ox = getComputedStyle(document.documentElement).overflowX;
       check("and the page is locked to scrolling up and down", ox === "clip" || ox === "hidden", ox);
+
+      scrollTo(0, 120);
+      return until(function () { return scrollY === 120 ? "scrolled" : null; });
+    })
+    .then(function (ready) {
+      check("(the page is long enough to scroll)", ready === "scrolled", "at " + scrollY);
+      tap("#addBtn");
+      scrollTo(0, 400);   /* what iOS does to chase a focused field */
+      var moved = scrollY;
+      return until(function () { return scrollY === 120 ? "back" : null; }, 1500)
+        .then(function (back) { return { back: back, moved: moved }; });
+    })
+    .then(function (r) {
+      check("the page behind a sheet stays put", r.moved === 400 && r.back === "back", "pushed to " + r.moved + ", now at " + scrollY);
+      SV.ui.closeSheet();
+      return until(sheetClosed);
+    })
+    .then(function () {
+      scrollTo(0, 0);
+      return until(function () { return scrollY === 0 ? "top" : null; });
+    })
+    .then(function (top) {
+      check("and scrolls again once the sheet is gone", top === "top");
       A.openBook(id);
       return until(function () { return $(".foot [data-act=edit]"); });
     })

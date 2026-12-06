@@ -1,7 +1,7 @@
 /* Offline cache for the app shell.
    Bump CACHE whenever you change any file below, or phones will keep
    serving the old copy. */
-var CACHE = "shelved-v2";
+var CACHE = "shelved-v3";
 
 var SHELL = [
   "./",

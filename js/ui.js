@@ -15,29 +15,57 @@
 
   function sheetOpen() { return !$("sheet").hidden; }
 
+  /* While a sheet or the cropper is up, the page behind it stays where it
+     was. iOS will still scroll the page to chase a text field it's putting
+     the cursor in; this puts it straight back. */
+  var restY = 0;
+  if (root.addEventListener) {
+    root.addEventListener("scroll", function () {
+      if (!document.documentElement.classList.contains("locked")) restY = root.scrollY;
+      else if (root.scrollY !== restY) root.scrollTo(0, restY);
+    }, { passive: true });
+  }
+
   /* Show html in the sheet — opening it, or swapping what's in it. Returns
-     the sheet's body for the caller to wire up. */
+     the sheet's body for the caller to wire up.
+
+     opts.focus is a selector for a field to put the cursor in. A sheet
+     that opens that way appears in place (a short rise) instead of sliding
+     up from below the screen: focusing a field while it's still off the
+     bottom makes iOS scroll everything to reach it, and the sheet ends up
+     showing its bottom instead of its top. */
   function sheet(html, opts) {
     opts = opts || {};
     var el = $("sheet"), body = $("sheetBody"), scrim = $("scrim");
     if (view && view.onLeave) view.onLeave();
     view = { onClose: opts.onClose || null, onLeave: opts.onLeave || null };
+    var opening = el.hidden || !el.classList.contains("open");
     el.className = "sheet" + (opts.cls ? " " + opts.cls : "");
     body.onclick = body.oninput = body.onchange = body.onsubmit = null;
     body.innerHTML = html;
     body.scrollTop = 0;
-    if (el.hidden) {
-      el.hidden = false;
-      scrim.hidden = false;
-      document.documentElement.classList.add("locked");
-      el.style.transform = "";
+    var field = opts.focus ? body.querySelector(opts.focus) : null;
+
+    el.hidden = false;
+    scrim.hidden = false;
+    el.style.transform = "";
+    if (!document.documentElement.classList.contains("locked")) restY = root.scrollY;
+    document.documentElement.classList.add("locked");
+    if (!opening) {
+      el.classList.add("open");
+    } else if (field) {
+      el.classList.add("open", "rise");
+      requestAnimationFrame(function () { scrim.classList.add("open"); });
+    } else {
       requestAnimationFrame(function () {
         el.classList.add("open");
         scrim.classList.add("open");
       });
-    } else {
-      el.classList.add("open");
     }
+
+    /* Right away, not after the animation: on iPhone the keyboard only comes
+       up for a focus that happens during the tap itself. */
+    if (field) field.focus({ preventScroll: true });
     return body;
   }
 
