@@ -82,7 +82,7 @@
     var meta = [r.author, r.year].filter(Boolean).join(" · ");
     return '<button type="button" class="result" data-result="' + i + '">' +
       '<span class="r-cover" style="background:' + sp.bg + '">' +
-        (r.coverId ? '<img alt="" loading="lazy" src="' + L.coverUrl(r.coverId, "M") + '">' : "") +
+        (r.thumb ? '<img alt="" loading="lazy" src="' + U.esc(r.thumb) + '">' : "") +
       "</span>" +
       '<span class="r-text"><b>' + U.esc(r.title) + "</b>" +
         (meta ? "<span>" + U.esc(meta) + "</span>" : "") +
@@ -115,7 +115,8 @@
     d.olKey = r.olKey;
     d.coverId = r.coverId;
     d.isbn = r.isbn;
-    d.pendingCover = !!(r.coverId || r.isbn);
+    d.coverSrc = r.coverSrc;   /* an Apple Books cover; not saved with the book */
+    d.pendingCover = !!(r.coverId || r.coverSrc || r.isbn);
     return d;
   }
 
@@ -274,7 +275,7 @@
     paintAll();
 
     if (draft.pendingCover) {
-      L.fetchCover({ coverId: draft.coverId, isbn: draft.isbn }, ctl.signal).then(function (blob) {
+      L.fetchCover({ coverId: draft.coverId, coverSrc: draft.coverSrc, isbn: draft.isbn }, ctl.signal).then(function (blob) {
         if (ctl.signal.aborted) return;
         if (blob) return useCoverBlob(blob, true);
         draft.pendingCover = false;

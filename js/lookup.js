@@ -1,9 +1,17 @@
 /* ==========================================================================
-   lookup.js — finding books and their covers on Open Library.
+   lookup.js — finding books and their covers on Open Library and Apple Books.
 
-   Open Library is free, needs no key, and allows requests straight from a
-   web page (CORS), covers included — which is what lets the app read a
-   cover's colors. Google Books' keyless quota is zero, so it isn't used.
+   Both are free, need no key, and allow requests straight from a web page
+   (CORS), covers included — which is what lets the app read a cover's
+   colors. Google Books' keyless quota is zero, so it isn't used.
+
+   Open Library has page counts (a spine's thickness) and ISBNs, so it
+   answers first. Apple Books fills its gaps: self-published and
+   Kindle-era books, brand-new ones Open Library hasn't catalogued, and
+   misspelled names. A title search asks both and merges the answers; an
+   ISBN goes to Open Library alone, since Apple's ISBN lookup has returned
+   the wrong book. Apple asks for no more than about 20 searches a minute;
+   when it refuses one, Open Library's results show on their own.
 
    Nothing here is cached by the service worker: covers are downloaded once,
    shrunk, and kept in IndexedDB with the book (images.js).
@@ -14,6 +22,8 @@
   var OL = "https://openlibrary.org";
   var COVERS = "https://covers.openlibrary.org";
   var FIELDS = "key,title,subtitle,author_name,cover_i,number_of_pages_median,first_publish_year,isbn";
+  var APPLE = "https://itunes.apple.com/search?media=ebook&entity=ebook&limit=10&term=";
+  var MAX_RESULTS = 20;
 
   function timeoutSignal(ms, outer) {
     var ctl = new AbortController();
@@ -51,20 +61,108 @@
       year: d.first_publish_year || null,
       pages: d.number_of_pages_median || null,
       coverId: d.cover_i || null,
+      coverSrc: "",
+      thumb: d.cover_i ? coverUrl(d.cover_i, "M") : "",
       olKey: d.key || "",
       isbn: pickIsbn(d.isbn)
     };
   }
 
+  /* An Apple Books ebook. Its artwork URL names its own size, so the same
+     image comes small for the results and large for reading colors off. */
+  function appleResult(d) {
+    var art = String(d.artworkUrl100 || "");
+    function sized(px) { return art.replace(/\/\d+x\d+bb\.(jpg|png)$/, "/" + px + "x" + px + "bb.jpg"); }
+    return {
+      title: d.trackName || "",
+      subtitle: "",
+      author: firstAuthor(d.artistName),
+      year: /^\d{4}/.test(d.releaseDate || "") ? Number(d.releaseDate.slice(0, 4)) : null,
+      pages: null,
+      coverId: null,
+      coverSrc: /^https:\/\//.test(art) ? sized(1000) : "",
+      thumb: /^https:\/\//.test(art) ? sized(200) : "",
+      olKey: "",
+      isbn: ""
+    };
+  }
+
+  function firstAuthor(s) { return String(s || "").split(/\s*(?:&|,| and )\s*/)[0].trim(); }
+
   function isIsbn(q) { return /^(97[89])?\d{9}[\dXx]$/.test(String(q).replace(/[\s-]/g, "")); }
 
-  /* Title, author, or an ISBN typed or pasted with dashes. */
+  /* ------------------------------------------------ merging two answers */
+
+  function words(s) {
+    return String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "")
+      .replace(/[^a-z0-9]+/g, " ").trim().split(" ").filter(Boolean);
+  }
+
+  /* One book whichever catalogue it came from: "The Women: A Novel" by
+     Kristin Hannah is "The Women" by Kristin Hannah. */
+  function sameKey(r) {
+    return words(SV.util.spineTitle(r.title)).join(" ") + "|" + words(SV.util.surname(r.author)).join(" ");
+  }
+
+  /* Summaries and study guides of a book crowd the real one in both
+     catalogues; they go to the bottom of the list but aren't hidden. */
+  var CRIB = /\b(summary|summaries|study guide|workbook for|analysis of)\b/i;
+
+  /* How many of the words you typed start a word of the title or author.
+     The last word counts while it's half typed: "hail mary we" finds Weir. */
+  function score(r, typed) {
+    var have = words(r.title + " " + r.subtitle + " " + r.author);
+    var n = 0;
+    typed.forEach(function (w) {
+      if (have.some(function (h) { return h.indexOf(w) === 0; })) n++;
+    });
+    return CRIB.test(r.title) ? n - 100 : n;
+  }
+
+  /* Open Library's results, then Apple's, each book once — an Apple cover
+     goes to an Open Library match that has none, and a copy with no author
+     is dropped when the title's already listed — the closest matches to
+     what was typed first, and otherwise in the order the catalogues gave. */
+  function merge(q, ol, apple) {
+    var seen = {}, titles = {}, list = [];
+    ol.concat(apple).forEach(function (r) {
+      if (!r || !r.title) return;
+      var k = sameKey(r), t = k.split("|")[0], had = seen[k];
+      if (!had && !r.author && titles[t]) return;
+      if (!had) { seen[k] = r; titles[t] = true; list.push(r); return; }
+      if (!had.coverId && !had.coverSrc && r.coverSrc) { had.coverSrc = r.coverSrc; had.thumb = r.thumb; }
+      if (!had.pages && r.pages) had.pages = r.pages;
+    });
+    var typed = words(q).filter(function (w) { return w.length > 1; });
+    return list
+      .map(function (r, i) { return { r: r, i: i, s: score(r, typed) }; })
+      .sort(function (a, b) { return (b.s - a.s) || (a.i - b.i); })
+      .slice(0, MAX_RESULTS)
+      .map(function (x) { return x.r; });
+  }
+
+  /* A request that failed, held as a value so the other can still answer. */
+  function settle(p) {
+    return p.then(function (v) { return { ok: true, value: v }; }, function (e) { return { ok: false, error: e }; });
+  }
+
+  /* Title, author, or an ISBN typed or pasted with dashes. Fails only when
+     neither catalogue answers. */
   function search(q, signal) {
     q = String(q || "").trim();
     if (!q) return Promise.resolve([]);
-    var param = isIsbn(q) ? "isbn=" + q.replace(/[\s-]/g, "") : "q=" + encodeURIComponent(q);
-    return getJSON(OL + "/search.json?" + param + "&fields=" + FIELDS + "&limit=15", signal)
-      .then(function (j) { return (j.docs || []).map(toResult).filter(function (r) { return r.title; }); });
+    var isbn = isIsbn(q) ? q.replace(/[\s-]/g, "") : "";
+    var ol = getJSON(OL + "/search.json?" + (isbn ? "isbn=" + isbn : "q=" + encodeURIComponent(q)) +
+      "&fields=" + FIELDS + "&limit=15", signal)
+      .then(function (j) { return (j.docs || []).map(toResult); });
+    var apple = isbn || q.length < 3 ? Promise.resolve([])
+      : getJSON(APPLE + encodeURIComponent(q), signal).then(function (j) {
+        return (j.results || []).filter(function (d) { return d.kind === "ebook"; }).map(appleResult);
+      });
+    return Promise.all([settle(ol), settle(apple)]).then(function (r) {
+      if (!r[0].ok && !r[1].ok) throw r[0].error;
+      return merge(q, r[0].ok ? r[0].value : [], r[1].ok ? r[1].value : []);
+    });
   }
 
   /* The best match for a known title and author — for imported books. */
@@ -86,6 +184,7 @@
   function fetchCover(info, signal) {
     var tries = [];
     if (info.coverId) tries.push(coverUrl(info.coverId, "L") + "?default=false");
+    if (info.coverSrc) tries.push(info.coverSrc);
     if (info.isbn) tries.push(isbnCoverUrl(info.isbn, "L"));
 
     /* "No cover exists" resolves null; "couldn't reach the server" rejects,
@@ -116,6 +215,6 @@
   SV.lookup = {
     search: search, match: match, isIsbn: isIsbn,
     coverUrl: coverUrl, isbnCoverUrl: isbnCoverUrl, fetchCover: fetchCover,
-    toResult: toResult
+    toResult: toResult, appleResult: appleResult, merge: merge
   };
 })(typeof window !== "undefined" ? window : globalThis);

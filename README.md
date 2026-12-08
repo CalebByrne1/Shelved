@@ -4,8 +4,8 @@ Every book you finish in a year, standing spine-out on a wooden bookshelf, with
 a running count at the top. Built for a phone and installed to the home screen
 like an app. Everything lives in the browser on your device and works offline.
 There is no server and there are no dependencies, only files a browser opens.
-Book details and covers come from [Open Library](https://openlibrary.org),
-which needs no account or key.
+Book details and covers come from [Open Library](https://openlibrary.org)
+and Apple Books, neither of which needs an account or key.
 
 ## Adding a book
 
@@ -14,6 +14,13 @@ form opens with the title, author, page count and cover filled in, and a live
 preview of the spine beside the cover. Set the day you finished it (it decides
 which year's shelf the book goes on), the format, a rating and any notes, then
 **Put it on the shelf**.
+
+A search asks Open Library and Apple Books together and lists each book once,
+closest matches first. Open Library brings page counts, which set how thick
+the spine is. Apple Books finds what Open Library hasn't catalogued yet, such
+as self-published and brand-new books, and forgives a misspelled name. A book
+found only on Apple Books comes without a page count, so type one in if you
+want the spine the right thickness. An ISBN is looked up on Open Library only.
 
 If the search can't find it, **Add it by hand** at the bottom of the results
 opens the same form empty. **Add a cover photo** on the preview lets you
@@ -80,7 +87,7 @@ js/util.js            dates, colors, text helpers
 js/store.js           the book records, localStorage, sorting, sizes, stats
 js/images.js          covers and spine photos in IndexedDB
 js/palette.js         reading a spine's colors off a cover or photo
-js/lookup.js          Open Library search and covers
+js/lookup.js          Open Library and Apple Books search, and covers
 js/spine.js           drawing a spine and fitting its type
 js/shelf.js           the bookcase: packing books into rows
 js/cropper.js         framing a spine photo
@@ -129,11 +136,12 @@ There is nothing to install. Node 22 or newer is the only requirement.
 Node context and checks the arithmetic: dates and years, surnames for sorting,
 shortening titles for a spine, book sizes and how they pack into rows, the
 color sort, pace against a goal, reading a spine color off a cover's pixels,
-Open Library results, and the Goodreads and backup parsers.
+Open Library and Apple Books results and how they merge, and the Goodreads
+and backup parsers.
 
 **test/browser.mjs** serves the repository over http, so IndexedDB and storage
 behave as they will once hosted, and drives the real screens in a headless
-browser against a fake Open Library: searching and adding, the spine designs
+browser against a fake Open Library and Apple Books: searching and adding, the spine designs
 and colors, editing, removing and undoing, switching years, sorting,
 photographing and cropping a spine, the goal, backing up and restoring,
 importing from Goodreads, and erasing. Any uncaught error in the page fails it.

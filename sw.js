@@ -1,7 +1,7 @@
 /* Offline cache for the app shell.
    Bump CACHE whenever you change any file below, or phones will keep
    serving the old copy. */
-var CACHE = "shelved-v3";
+var CACHE = "shelved-v4";
 
 var SHELL = [
   "./",
@@ -45,7 +45,7 @@ self.addEventListener("activate", function (ev) {
 });
 
 /* Cache first, refreshed in the background. Only the app's own files and its
-   fonts: Open Library searches and covers go straight to the network (covers
+   fonts: Open Library and Apple Books searches and covers go straight to the network (covers
    are kept in IndexedDB with each book, so they're there offline anyway). */
 self.addEventListener("fetch", function (ev) {
   if (ev.request.method !== "GET") return;

@@ -83,7 +83,17 @@
     { key: "/works/OL4W", title: "Nocover Book", author_name: ["Anon Ymous"], cover_i: 404, number_of_pages_median: 120 }
   ];
   var COLORS = { 101: "#2e6b3a", 102: "#1f2e4a", 103: "#b5553a" };
-  var calls = { search: 0, cover: 0 };
+  var calls = { search: 0, cover: 0, apple: 0 };
+
+  /* ------------------------------------------------- fake Apple Books */
+
+  /* One book Open Library also has, one it hasn't. */
+  var ART = "https://is1-ssl.mzstatic.com/image/thumb/Fake/v4/";
+  var APPLE_DOCS = [
+    { kind: "ebook", trackName: "The Overstory: A Novel", artistName: "Richard Powers", releaseDate: "2018-04-03T07:00:00Z", artworkUrl100: ART + "overstory.jpg/100x100bb.jpg" },
+    { kind: "ebook", trackName: "Lakeside Letters", artistName: "June Indie & Ann Other", releaseDate: "2025-05-01T07:00:00Z", artworkUrl100: ART + "lakeside.jpg/100x100bb.jpg" }
+  ];
+  var APPLE_COLOR = "#7a3b6e";
 
   function image(w, h, edge, field) {
     var c = document.createElement("canvas");
@@ -119,6 +129,26 @@
       return image(400, 600, edge, "#efe6d0").then(function (b) {
         return new Response(b, { status: 200, headers: { "content-type": "image/jpeg" } });
       });
+    }
+    if (/itunes\.apple\.com/.test(url)) {
+      calls.apple++;
+      var term = (new URL(url).searchParams.get("term") || "").toLowerCase().split(/\s+/).filter(Boolean);
+      var results = APPLE_DOCS.filter(function (d) {
+        var hay = (d.trackName + " " + d.artistName).toLowerCase();
+        return term.some(function (w) { return hay.indexOf(w) >= 0; });
+      });
+      return sleep(40).then(function () {
+        return new Response(JSON.stringify({ resultCount: results.length, results: results }), { status: 200, headers: { "content-type": "text/javascript" } });
+      });
+    }
+    if (/mzstatic\.com/.test(url)) {
+      window.__appleCoverUrl = url;
+      return image(400, 600, APPLE_COLOR, "#efe6d0").then(function (b) {
+        return new Response(b, { status: 200, headers: { "content-type": "image/jpeg" } });
+      });
+    }
+    if (/^https?:\/\/(?!127\.0\.0\.1|localhost)/.test(url) && !/fonts\.(googleapis|gstatic)\.com/.test(url)) {
+      window.__strayFetch = url;   /* nothing in a test run should reach the real web */
     }
     return realFetch(input, opts);
   };
@@ -166,6 +196,8 @@
     .then(function (row) {
       check("search shows the match", row && /The Overstory/.test(row.textContent), row && row.textContent);
       check("search shows one author, not a duplicate", row && !/Powers &/.test(row.textContent));
+      check("search asks Apple Books too", calls.apple > 0);
+      check("a book in both catalogues is listed once", $$("[data-result]").length === 1, $$("[data-result]").length);
       tap(row);
       return until(function () { return $("#pvCover img"); }, 8000);
     })
@@ -505,6 +537,39 @@
     })
     .then(function (gone) {
       check("a removed book's cover goes once undo is gone", gone === "gone");
+    })
+
+    /* ---- a book only Apple Books has */
+    .then(function () {
+      A.setYear(Y);
+      tap("#addBtn");
+      return until(function () { return $("#q"); });
+    })
+    .then(function () {
+      type("#q", "lakeside letters");
+      return until(function () { var r = $("[data-result]"); return r && /Lakeside/.test(r.textContent) && r; });
+    })
+    .then(function (row) {
+      check("search finds a book Open Library hasn't got", !!row);
+      check("with its first author and year", row && /June Indie · 2025/.test(row.textContent) && !/Ann Other/.test(row.textContent), row && row.textContent);
+      var img = row && $("img", row);
+      check("and a small cover in the results", img && /200x200bb\.jpg$/.test(img.getAttribute("src")), img && img.getAttribute("src"));
+      tap(row);
+      return until(function () { return $("#pvCover img"); }, 8000);
+    })
+    .then(function (img) {
+      check("its large cover downloads into the form", !!img && /1000x1000bb\.jpg$/.test(window.__appleCoverUrl || ""), window.__appleCoverUrl);
+      var bg = $("#pvSpine .book") && $("#pvSpine .book").style.getPropertyValue("--bg");
+      check("the spine takes that cover's color", bg && U.dist(bg, APPLE_COLOR) < 40, bg);
+      check("the form is filled in, pages left to you",
+        $("input[name=title]").value === "Lakeside Letters" && $("input[name=author]").value === "June Indie" && $("input[name=pages]").value === "");
+      tap(".btn.big[data-act=save]");
+      return until(function () { var b = S.state.books.filter(function (x) { return x.title === "Lakeside Letters"; })[0]; return sheetClosed() && b; });
+    })
+    .then(function (b) {
+      check("it goes on the shelf with its cover", b && b.cover && b.spine.src === "cover" && b.pages === null, b);
+      check("the Apple cover address isn't saved with it", b && !("coverSrc" in b));
+      check("nothing reached the real web", !window.__strayFetch, window.__strayFetch);
     });
   }
 

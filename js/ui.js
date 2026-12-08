@@ -349,7 +349,7 @@
         '<button type="button" class="btn danger" data-act="erase">Erase every book</button>' +
       "</section>" +
 
-      '<p class="credit">Book details and covers from <a href="https://openlibrary.org" target="_blank" rel="noopener">Open Library</a>.</p>',
+      '<p class="credit">Book details and covers from <a href="https://openlibrary.org" target="_blank" rel="noopener">Open Library</a> and Apple Books.</p>',
       { cls: "tall" }
     );
 

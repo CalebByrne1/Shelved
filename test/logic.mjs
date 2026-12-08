@@ -15,8 +15,8 @@ import vm from "node:vm";
 
 const ROOT = join(import.meta.dirname, "..");
 
-function fresh() {
-  const ctx = vm.createContext({ console });
+function fresh(globals = {}) {
+  const ctx = vm.createContext({ console, ...globals });
   for (const f of ["util", "store", "palette", "lookup", "importer"]) {
     vm.runInContext(readFileSync(join(ROOT, "js", f + ".js"), "utf8"), ctx, { filename: f + ".js" });
   }
@@ -278,6 +278,101 @@ function eq(name, got, want) { check(name, JSON.stringify(got) === JSON.stringif
   eq("first author only", r.author, "Tara Westover");
   eq("prefers an English 978 ISBN", r.isbn, "9780399590504");
   eq("cover url", L.coverUrl(9, "L"), "https://covers.openlibrary.org/b/id/9-L.jpg");
+  eq("an Open Library result's thumbnail", r.thumb, "https://covers.openlibrary.org/b/id/9-M.jpg");
+
+  const art = "https://is1-ssl.mzstatic.com/image/thumb/Publication116/v4/fd/82/x.d.jpg/100x100bb.jpg";
+  const a = L.appleResult({ kind: "ebook", trackName: "Deep End", artistName: "Ali Hazelwood, Joëlle Touati & lilithsaur",
+    releaseDate: "2025-02-04T08:00:00Z", artworkUrl100: art });
+  eq("apple: first author only", a.author, "Ali Hazelwood");
+  eq("apple: year", a.year, 2025);
+  eq("apple: no page count", a.pages, null);
+  eq("apple: a large cover to read colors off", a.coverSrc, art.replace("100x100bb", "1000x1000bb"));
+  eq("apple: a small one for the results", a.thumb, art.replace("100x100bb", "200x200bb"));
+  eq("apple: no artwork, no cover", L.appleResult({ trackName: "X", artworkUrl100: "javascript:alert(1)" }).coverSrc, "");
+}
+
+/* ------------------------------------------------ merging two catalogues */
+{
+  const { SV } = fresh();
+  const L = SV.lookup;
+  const ol = (title, author, extra = {}) => ({ title, subtitle: "", author, pages: 300, coverId: 5, coverSrc: "", thumb: "t", ...extra });
+  const ap = (title, author) => ({ title, subtitle: "", author, pages: null, coverId: null, coverSrc: "big:" + title, thumb: "small:" + title });
+
+  const m = L.merge("the overstory", [ol("The Overstory", "Richard Powers", { coverId: null, thumb: "" })],
+    [ap("The Overstory: A Novel", "Richard Powers"), ap("Lakeside Letters", "June Indie")]);
+  eq("merge: one book from both catalogues is listed once", m.map((r) => r.title), ["The Overstory", "Lakeside Letters"]);
+  eq("merge: Open Library's entry is kept, with its page count", m[0].pages, 300);
+  eq("merge: and borrows Apple's cover when it has none", [m[0].coverSrc, m[0].thumb], ["big:The Overstory: A Novel", "small:The Overstory: A Novel"]);
+
+  const kept = L.merge("dune", [ol("Dune", "Frank Herbert")], [ap("Dune", "Frank Herbert")]);
+  eq("merge: an Open Library cover isn't replaced", [kept[0].coverId, kept[0].coverSrc], [5, ""]);
+
+  /* Open Library's misspelling answer is junk; Apple's is right. */
+  const typo = L.merge("kristin hanah the women", [ol("Aging in America", "H.W. Wilson Company.")],
+    [ap("The Women: A Novel by Kristin Hannah Summary", "Turbo-Learning"), ap("The Women", "Kristin Hannah"), ap("The Nightingale", "Kristin Hannah")]);
+  eq("rank: the closest match first, cribs at the very bottom", typo.map((r) => r.title),
+    ["The Women", "The Nightingale", "Aging in America", "The Women: A Novel by Kristin Hannah Summary"]);
+
+  eq("merge: a copy with no author is dropped once the title's listed",
+    L.merge("haunting adeline", [ol("Haunting Adeline", "H. D. Carlton"), ol("Haunting Adeline", "")], []).length, 1);
+  eq("merge: but a book with no author still shows on its own",
+    L.merge("anon", [ol("Beowulf", "")], []).map((r) => r.title), ["Beowulf"]);
+
+  const order = L.merge("dune", [ol("Dune", "Frank Herbert"), ol("Dune Messiah", "Frank Herbert")], [ap("Dune Road", "Someone")]);
+  eq("rank: ties keep the catalogues' order, Open Library first", order.map((r) => r.title), ["Dune", "Dune Messiah", "Dune Road"]);
+  eq("rank: a half-typed last word counts", L.merge("hail mary we", [ol("Mary Shelley", "Fiona Sampson"), ol("Project Hail Mary", "Andy Weir")], [])[0].title, "Project Hail Mary");
+
+  const many = Array.from({ length: 30 }, (_, i) => ol("Book " + i, "Author " + i));
+  eq("merge: at most twenty results", L.merge("book", many, []).length, 20);
+}
+
+/* ------------------------------------------- searching both, one failing */
+{
+  const urls = [];
+  let olDown = false, appleDown = false;
+  const json = (body) => ({ ok: true, status: 200, json: () => Promise.resolve(body) });
+  const fakeFetch = (url) => {
+    urls.push(url);
+    if (/openlibrary/.test(url)) {
+      return olDown ? Promise.reject(new TypeError("offline")) :
+        Promise.resolve(json({ docs: [{ key: "/works/OL1W", title: "Bride", author_name: ["Ali Hazelwood"], cover_i: 7, number_of_pages_median: 416 }] }));
+    }
+    if (/itunes\.apple\.com/.test(url)) {
+      return appleDown ? Promise.resolve({ ok: false, status: 403, json: () => Promise.resolve({}) }) :
+        Promise.resolve(json({ results: [
+          { kind: "ebook", trackName: "Bride", artistName: "Ali Hazelwood", artworkUrl100: "https://a.example/x.jpg/100x100bb.jpg" },
+          { kind: "ebook", trackName: "Mate", artistName: "Ali Hazelwood", artworkUrl100: "https://a.example/y.jpg/100x100bb.jpg" },
+          { kind: "software", trackName: "Bride App", artistName: "Nobody" }
+        ] }));
+    }
+    return Promise.reject(new Error("unexpected " + url));
+  };
+  const { SV } = fresh({ fetch: fakeFetch, AbortController, setTimeout, clearTimeout });
+  const L = SV.lookup;
+
+  let r = await L.search("bride hazelwood");
+  eq("search: both catalogues, each book once, ebooks only", r.map((x) => x.title + "/" + (x.pages || "-")), ["Bride/416", "Mate/-"]);
+  check("search: asks Apple for ebooks", urls.some((u) => /itunes\.apple\.com\/search\?media=ebook.*term=bride%20hazelwood/.test(u)), urls);
+
+  appleDown = true;
+  r = await L.search("bride hazelwood");
+  eq("search: Apple refusing leaves Open Library's results", r.map((x) => x.title), ["Bride"]);
+
+  appleDown = false; olDown = true;
+  r = await L.search("bride hazelwood");
+  eq("search: Open Library down leaves Apple's", r.map((x) => x.title), ["Bride", "Mate"]);
+
+  appleDown = true;
+  let failed = null;
+  try { await L.search("bride hazelwood"); } catch (e) { failed = e; }
+  check("search: fails only when neither answers", !!failed);
+
+  olDown = false; appleDown = false; urls.length = 0;
+  await L.search("978-0-593-55041-0");
+  check("search: an ISBN goes to Open Library alone", urls.length === 1 && /isbn=9780593550410/.test(urls[0]), urls);
+  urls.length = 0;
+  await L.search("du");
+  check("search: two letters don't trouble Apple", urls.length === 1 && /openlibrary/.test(urls[0]), urls);
 }
 
 /* ---------------------------------------------------- CSV and Goodreads */
