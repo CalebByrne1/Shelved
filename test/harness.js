@@ -4,7 +4,7 @@
    test/browser.mjs injects this after the app's scripts. It swaps
    Open Library for a fake (so the run needs no network and always gets the
    same books), drives the real screens the way a thumb would — taps, typing,
-   dragging the crop frame — and writes the results into #testout for
+   dragging the crop frame and the decorations — and writes the results into #testout for
    browser.mjs to read back.
    ========================================================================== */
 (function () {
@@ -159,7 +159,21 @@
 
   /* --------------------------------------------------------- the run */
 
-  var U, S, I, A, Y;
+  var U, S, I, A, Y, D;
+
+  /* Books (or the add slot) on the same shelf as a decoration that overlap
+     it, by layout position — not mid-animation. */
+  function overlaps(decorEl) {
+    var a = decorEl.offsetLeft, b = a + decorEl.offsetWidth;
+    return $$(".book, .add-slot", decorEl.parentElement).filter(function (el) {
+      var l = el.offsetLeft;
+      return l + el.offsetWidth > a + 0.5 && l < b - 0.5;
+    }).length;
+  }
+
+  function pointer(el, kind, x, y) {
+    el.dispatchEvent(new PointerEvent(kind, { bubbles: true, cancelable: true, pointerId: 7, pointerType: "touch", isPrimary: true, clientX: x, clientY: y, button: 0 }));
+  }
 
   function steps() {
     U = SV.util; S = SV.store; I = SV.images; A = SV.app;
@@ -570,7 +584,278 @@
       check("it goes on the shelf with its cover", b && b.cover && b.spine.src === "cover" && b.pages === null, b);
       check("the Apple cover address isn't saved with it", b && !("coverSrc" in b));
       check("nothing reached the real web", !window.__strayFetch, window.__strayFetch);
-    });
+    })
+
+    /* ---- a spine color, changed, and changed again later */
+    .then(function () {
+      var bk = S.state.books.filter(function (x) { return x.title === "Lakeside Letters"; })[0];
+      SV.form.edit(bk.id);
+      return until(function () { return $("[data-swatch='0']") && bk.id; });
+    })
+    .then(function (bid) {
+      tap("[data-swatch='0']");
+      tap("[data-swatch='3']");
+      check("a spine color can be picked, then another", $("[data-swatch='3']").classList.contains("on") && !$("[data-swatch='0']").classList.contains("on"));
+      tap(".btn.big[data-act=save]");
+      return until(function () { return S.get(bid).spine.bg === S.CLOTH[3].bg && $(".card-title") && bid; });
+    })
+    .then(function (bid) {
+      check("and it saves", !!bid);
+      SV.form.edit(bid);
+      return until(function () { return $("[data-swatch='5']") && bid; });
+    })
+    .then(function (bid) {
+      tap("[data-swatch='5']");
+      tap(".btn.big[data-act=save]");
+      return until(function () { return S.get(bid).spine.bg === S.CLOTH[5].bg && bid; });
+    })
+    .then(function (bid) {
+      check("and can be changed again later", !!bid);
+      var el = SV.shelf.elFor($("#case"), bid);
+      check("the shelf shows the new color", el && U.dist(el.style.getPropertyValue("--bg"), S.CLOTH[5].bg) < 2, el && el.style.getPropertyValue("--bg"));
+      SV.ui.closeSheet();
+      return until(sheetClosed);
+    })
+
+    /* ---- an audiobook */
+    .then(function () {
+      A.setYear(Y);
+      tap("#addBtn");
+      return until(function () { return $("[data-act=manual]"); });
+    })
+    .then(function () {
+      tap("[data-act=manual]");
+      return until(function () { return $("[data-how=audio]"); });
+    })
+    .then(function () {
+      check("a new book starts as read, like the last one", $("[data-how=read]").getAttribute("aria-checked") === "true" && $("#lenField").hidden);
+      check("read or listened is the first choice on the form, above the preview",
+        $("[data-how=read]").getBoundingClientRect().bottom <= $("#pvSpine").getBoundingClientRect().top);
+      type("input[name=title]", "Heard It");
+      type("input[name=author]", "A. Narrator");
+      tap("[data-how=audio]");
+      check("listened asks for the length instead of the format", !$("#lenField").hidden && $("#fmtField").hidden);
+      check("and pages become the print edition's, optional", $("#pagesLbl").textContent === "Print pages");
+      check("the preview spine wears the headphones label", !!$("#pvSpine .sp-audio"));
+      var w0 = $("#pvSpine .book").offsetWidth;
+      type("input[name=hours]", "12");
+      type("input[name=mins]", "30");
+      check("a longer listen makes a thicker case", $("#pvSpine .book").offsetWidth > w0, w0 + " → " + $("#pvSpine .book").offsetWidth);
+      var wide = tooWide();
+      check("the form still fits the screen", !wide.length, wide.slice(0, 4).join(", "));
+      tap(".btn.big[data-act=save]");
+      return until(function () { var b = S.state.books.filter(function (x) { return x.title === "Heard It"; })[0]; return sheetClosed() && b; });
+    })
+    .then(function (b) {
+      check("an audiobook is saved as one, with its length", b && b.audio === true && b.minutes === 750 && b.pages === null, b);
+      var el = SV.shelf.elFor($("#case"), b.id);
+      check("on the shelf it wears the headphones label", el && el.classList.contains("is-audio") && !!$(".sp-audio", el));
+      check("and says so to a screen reader", el && /audiobook/.test(el.getAttribute("aria-label")));
+      var read = S.state.books.filter(function (x) { return !x.audio && U.yearOf(x.finished) === Y; })[0];
+      check("a book you read has no label", !$(".sp-audio", SV.shelf.elFor($("#case"), read.id)));
+      check("the header counts time listened", /12h 30m/.test($("#tally").textContent) && /books finished/.test($("#tally").textContent), $("#tally").textContent);
+
+      check("the year in books offers all, read, listened and compare", $$("#stats [data-view]").length === 4);
+      tap("#stats [data-view=listened]");
+      check("listened: audiobooks only, with the time", /Time listened/.test($("#stats").textContent) && /12h 30m/.test($("#stats .tiles").textContent) && $$("#stats .mstack i").length === 1);
+      tap("#stats [data-view=read]");
+      check("read: leaves them out", /Books read/.test($("#stats").textContent) && !/Time listened/.test($("#stats .tiles").textContent));
+      tap("#stats [data-view=compare]");
+      check("compare: the two side by side", !!$("#stats .duel") && $$("#stats .vs-row").length >= 4);
+      var sel = $("#stats select[data-unit=right]");
+      sel.value = "minutes";
+      sel.dispatchEvent(new Event("change", { bubbles: true }));
+      check("compare: in whatever units you pick", A.right === "minutes" && /750/.test($("#stats .duel-side.ls .duel-n").textContent), $("#stats .duel-side.ls").textContent);
+      check("compare: and they stay picked", $("#stats select[data-unit=right]").value === "minutes");
+      tap("#stats [data-cmp=time]");
+      check("compare: month by month, by time", $("#stats [data-cmp=time]").getAttribute("aria-checked") === "true");
+      tap("#stats [data-cmonth='" + U.monthOf(U.today()) + "']");
+      var det = $("#stats .mm-detail");
+      check("compare: a month shows its two", det && /12h 30m/.test(det.textContent), det && det.textContent);
+      var wide = tooWide();
+      check("compare fits the screen", !wide.length, wide.slice(0, 4).join(", "));
+      tap("#stats [data-view=all]");
+      check("all: back to everything", !$("#stats .duel") && !!$("#stats .mstack i.au"));
+      A.openBook(b.id);
+      return until(function () { return $(".card-how") && b; });
+    })
+    .then(function (b) {
+      check("its card says it was listened to, and for how long", /Listened · 12 hours 30 minutes/.test($(".card-how").textContent), $(".card-how").textContent);
+      SV.ui.closeSheet();
+      return until(sheetClosed);
+    })
+    .then(function () {
+      tap("#addBtn");
+      return until(function () { return $("[data-act=manual]"); });
+    })
+    .then(function () {
+      tap("[data-act=manual]");
+      return until(function () { return $("[data-how=audio]"); });
+    })
+    .then(function () {
+      check("the next book starts as listened, like the last", $("[data-how=audio]").getAttribute("aria-checked") === "true" && !$("#lenField").hidden);
+      SV.ui.closeSheet();
+      return until(sheetClosed);
+    })
+
+    /* ---- decorating */
+    .then(function () {
+      D = SV.decorate;
+      check("the fern is on the shelf", $$("#case .decor").length === 1 && !!$("#case .decor svg"));
+      tap("#decorateBtn");
+      return until(function () { return document.body.classList.contains("decorating") && !$("#decoBar").hidden; });
+    })
+    .then(function () {
+      check("decorate mode shows its bar and tools, not the add button", !$("#decoTools").hidden && $("#addBtn").offsetParent === null);
+      check("every decoration shows whether it's locked", $$("#case .decor .d-badge").length === $$("#case .decor").length);
+      var wide = tooWide();
+      check("decorate mode fits the screen", !wide.length, wide.slice(0, 4).join(", "));
+      tap("#decoAdd");
+      return until(function () { return $$(".cat-tile").length >= 50; });
+    })
+    .then(function (ok) {
+      check("there are 50-odd decorations to choose from", !!ok, $$(".cat-tile").length);
+      var wide = tooWide();
+      check("the catalog fits the screen", !wide.length, wide.slice(0, 4).join(", "));
+      tap(".cat-tile[data-kind=lamp]");
+      return until(function () { return sheetClosed() && S.state.decor.filter(function (d) { return d.kind === "lamp"; })[0]; });
+    })
+    .then(function (lamp) {
+      check("a new decoration is locked where it lands", lamp.locked === true);
+      check("and picked, with its menu up", D.selected === lamp.id && !!$("#case .deco-menu"));
+      var el = SV.shelf.decorFor($("#case"), lamp.id);
+      check("books don't overlap it", el && !overlaps(el));
+
+      /* Drag it to the left end of the top shelf. */
+      var row0 = $$("#case .row")[0], rr = row0.getBoundingClientRect(), r = el.getBoundingClientRect();
+      var info = D.info;
+      var dx = rr.left + info.padL + 4 - r.left, dy = rr.bottom - 5 - r.bottom;
+      var x0 = r.left + r.width / 2, y0 = r.top + r.height / 2;
+      pointer(el, "pointerdown", x0, y0);
+      pointer(el, "pointermove", x0 + 3, y0 + 3);
+      pointer(el, "pointermove", x0 + dx / 2, y0 + dy / 2);
+      check("dragging lifts it", el.classList.contains("lifted"));
+      pointer(el, "pointermove", x0 + dx, y0 + dy);
+      check("and shows the shelf it's over", $$("#case .row")[0].classList.contains("drop-to"));
+      pointer(el, "pointerup", x0 + dx, y0 + dy);
+      return until(function () { var d = S.getDecor(lamp.id); return d.row === 0 && d.x < 0.05 && d; })
+        .then(function (d) { return sleep(500).then(function () { return d; }); });   /* the tap that ends a drag is ignored for a moment */
+    })
+    .then(function (lamp) {
+      check("dropping it puts it there, locked", lamp && lamp.locked, lamp);
+      var el = SV.shelf.decorFor($("#case"), lamp.id);
+      check("it's at the left end of the top shelf", el && el.parentElement === $$("#case .row")[0] && el.offsetLeft < 30, el && el.offsetLeft);
+      check("and the books moved out of its way", !overlaps(el));
+      tap("#decoDone");
+      check("done ends decorate mode", !D.on && $("#decoBar").hidden && !document.body.classList.contains("decorating"));
+      el = SV.shelf.decorFor($("#case"), lamp.id);
+
+      /* More books: the lamp stays, they go around it. */
+      var at = { left: el.offsetLeft, row: $$("#case .row").indexOf(el.parentElement) };
+      var fern = SV.shelf.decorFor($("#case"), "plant");
+      var fernAt = fern && fern.offsetLeft + "/" + $$("#case .row").indexOf(fern.parentElement);
+      for (var i = 0; i < 8; i++) S.add({ title: "Filler " + i, pages: 300 + i * 40, finished: U.today() });
+      A.refresh();
+      el = SV.shelf.decorFor($("#case"), lamp.id);
+      check("adding books doesn't move a locked decoration", el.offsetLeft === at.left && $$("#case .row").indexOf(el.parentElement) === at.row, at.left + " → " + el.offsetLeft);
+      check("the new books fill in around it", !overlaps(el) && $$("#case .book").length >= 12);
+      fern = SV.shelf.decorFor($("#case"), "plant");
+      check("an unlocked one moves along after the books", fern && fern.offsetLeft + "/" + $$("#case .row").indexOf(fern.parentElement) !== fernAt);
+      check("…and never sits on a book either", fern && !overlaps(fern));
+
+      /* Tapping a decoration starts decorating with it picked. */
+      tap(el);
+      check("tapping a decoration starts decorating, with it picked", D.on && D.selected === lamp.id && !!$("#case .deco-menu"));
+      tap("#case [data-dm=lock]");
+      check("the menu unlocks it", S.getDecor(lamp.id).locked === false && /Unlocked/.test(toastText()));
+      var loose = SV.shelf.decorFor($("#case"), lamp.id);
+      var slot = $("#case .add-slot"), shelves = $$("#case .row");
+      var lr = loose ? shelves.indexOf(loose.parentElement) : -1, sr = shelves.indexOf(slot.parentElement);
+      check("…and an unlocked one goes back to after the books", loose && !overlaps(loose) && (lr > sr || (lr === sr && loose.offsetLeft > slot.offsetLeft)), [lr, sr]);
+      tap("#case [data-dm=lock]");
+      check("and locks it again", S.getDecor(lamp.id).locked === true && /Locked in place/.test(toastText()));
+
+      /* Arrow keys nudge it. */
+      var before = S.getDecor(lamp.id).x;
+      el = SV.shelf.decorFor($("#case"), lamp.id);
+      el.focus();
+      el.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+      check("the arrow keys nudge it", S.getDecor(lamp.id).x > before, before + " → " + S.getDecor(lamp.id).x);
+
+      var spot = JSON.stringify(S.getDecor(lamp.id));
+      tap("#case [data-dm=remove]");
+      check("remove takes it off the shelf", !S.getDecor(lamp.id) && !SV.shelf.decorFor($("#case"), lamp.id));
+      var undo = $("#toast button");
+      check("with undo", undo && undo.textContent === "Undo");
+      tap(undo);
+      check("undo puts it back where it was", JSON.stringify(S.getDecor(lamp.id)) === spot && !!SV.shelf.decorFor($("#case"), lamp.id),
+        [spot, S.getDecor(lamp.id)]);
+
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      check("escape lets go of it first", D.on && !D.selected);
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      check("then leaves decorate mode", !D.on);
+    })
+
+    /* ---- the shelf style, as often as you like */
+    .then(function () {
+      tap("#decorateBtn");
+      tap("#decoLook");
+      return until(function () { return $$(".look-tile").length >= 20; });
+    })
+    .then(function () {
+      var board = function () { return getComputedStyle($("#case .board")).backgroundColor; };
+      var walnut = board();
+      tap(".look-tile[data-pick=marble]");
+      check("pick a shelf style", S.state.look === "marble" && $("#case").getAttribute("data-look") === "marble");
+      check("the case takes on its material", board() !== walnut, walnut + " / " + board());
+      check("the sheet marks it", $(".look-tile[data-pick=marble]").getAttribute("aria-checked") === "true" && $("#lookNow").textContent === "Marble");
+      var marble = board();
+      tap(".look-tile[data-pick=steel]");
+      tap(".look-tile[data-pick=loft]");
+      check("and change it again, and again", S.state.look === "loft" && $("#case").getAttribute("data-look") === "loft" && board() !== marble);
+      check("only one is ever marked", $$(".look-tile[aria-checked=true]").length === 1);
+      check("and it's saved", JSON.parse(localStorage.getItem(S.KEY)).look === "loft");
+      var wide = tooWide();
+      check("the style sheet fits the screen", !wide.length, wide.slice(0, 4).join(", "));
+      SV.ui.closeSheet();
+      D.stop();
+      return until(sheetClosed);
+    })
+    .then(function () {
+      tap("#settingsBtn");
+      return until(function () { return $("[data-act=look]"); });
+    })
+    .then(function () {
+      check("settings shows the shelf style", /Brick & iron/.test($("[data-act=look]").textContent));
+      check("and how many decorations", /2 on the shelf/.test($("[data-act=decorate]").textContent), $("[data-act=decorate]").textContent);
+      tap("[data-act=look]");
+      return until(function () { return $(".look-tile[data-pick=walnut]"); });
+    })
+    .then(function () {
+      tap(".look-tile[data-pick=walnut]");
+      check("it can be changed from settings too", S.state.look === "walnut" && $("#case").getAttribute("data-look") === "walnut");
+      SV.ui.closeSheet();
+      return until(sheetClosed);
+    })
+
+    /* ---- they're kept: in a backup, and through erasing the books */
+    .then(function () {
+      S.setLook("navy");
+      return SV.importer.backup();
+    })
+    .then(function (json) {
+      var st = JSON.parse(json).state;
+      check("a backup keeps the shelf style and decorations", st.look === "navy" && st.decor.length === 2);
+      var decor = JSON.stringify(S.state.decor);
+      A.eraseAll();
+      return until(function () { return S.state.books.length === 0 && decor; });
+    })
+    .then(function (decor) {
+      check("erasing the books keeps the shelf style and decorations", S.state.look === "navy" && JSON.stringify(S.state.decor) === decor);
+      check("and the empty shelf still shows them", $$("#case .decor").length === 2 && $("#case").getAttribute("data-look") === "navy");
+    })
+;
   }
 
   function report(extra) {

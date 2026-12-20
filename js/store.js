@@ -7,16 +7,32 @@
        v: 1,
        books: [ Book, ... ],
        goals: { "2026": 30 },          reading goal per year
-       sort:  "date"                   how the shelf is arranged
+       sort:  "date",                  how the shelf is arranged
+       look:  "walnut",                what the bookcase is made of (LOOKS)
+       decor: [ Decor, ... ]           ornaments on the bookcase, every year
      }
+
+   A Decor:
+
+     id          random, stable
+     kind        which one, from the catalogue in decor.js ("fern")
+     locked      true: stays at row/x, and books fill in around it
+                 false: sits in the space after the last book, moving along
+                 as books are added (how the plant always behaved)
+     row         which shelf, counted from the top (locked only)
+     x           0 = flush left … 1 = flush right, so a spot survives the
+                 screen getting wider or narrower (locked only)
 
    A Book:
 
      id          random, stable
      title       full title as entered ("Dune Messiah: Book Two")
      author      "Frank Herbert"
-     pages       number or null (unknown → drawn as DEFAULT_PAGES thick)
+     pages       number or null (unknown → drawn as DEFAULT_PAGES thick).
+                 For an audiobook, the print edition's, if known.
      format      "hardcover" | "paperback" | "pocket"   — sets the height
+     audio       true when you listened to it rather than read it
+     minutes     an audiobook's length, or null
      finished    "YYYY-MM-DD", the day you finished it; decides its year
      rating      0 (none) to 5
      notes       free text
@@ -53,6 +69,17 @@
   };
   var FORMAT_KEYS = ["hardcover", "paperback", "pocket"];
 
+  /* An audiobook has no physical size, but it still stands on the shelf:
+     a little taller than a paperback, as thick as its print edition, or as
+     the print edition its length would be. */
+  var AUDIO = { label: "Audiobook", h: 8.5, board: 0.1, page: 0.0024 };
+
+  /* For comparing reading with listening. Silent reading runs about 240
+     words a minute and a page holds about 280, so ~50 pages an hour; a
+     narrator reads about 155 words a minute, so an hour of audio covers
+     ~33 pages. Only ever shown marked as an estimate. */
+  var READ_PPH = 50, LISTEN_PPH = 33;
+
   /* Pixels per inch on the shelf. Real proportions: a 350-page paperback is
      about an inch thick and eight tall, and that's how it's drawn. */
   var SCALE = 22;
@@ -81,10 +108,46 @@
 
   var SORTS = ["date", "color", "author", "size"];
 
+  /* What the bookcase can be made of. The look of each is in style.css
+     ([data-look=…]); this is the list, its order, and its groups. */
+  var LOOKS = [
+    { id: "walnut",    name: "Walnut",        group: "Wood" },
+    { id: "oak",       name: "Oak",           group: "Wood" },
+    { id: "cherry",    name: "Cherry",        group: "Wood" },
+    { id: "mahogany",  name: "Mahogany",      group: "Wood" },
+    { id: "espresso",  name: "Espresso",      group: "Wood" },
+    { id: "birch",     name: "Birch",         group: "Wood" },
+    { id: "pine",      name: "Pine",          group: "Wood" },
+    { id: "driftwood", name: "Driftwood",     group: "Wood" },
+    { id: "white",     name: "Chalk white",   group: "Painted" },
+    { id: "black",     name: "Matte black",   group: "Painted" },
+    { id: "sage",      name: "Sage",          group: "Painted" },
+    { id: "navy",      name: "Navy",          group: "Painted" },
+    { id: "blush",     name: "Blush",         group: "Painted" },
+    { id: "mustard",   name: "Mustard",       group: "Painted" },
+    { id: "teal",      name: "Teal",          group: "Painted" },
+    { id: "steel",     name: "Steel",         group: "Metal & stone" },
+    { id: "brass",     name: "Brass",         group: "Metal & stone" },
+    { id: "copper",    name: "Copper",        group: "Metal & stone" },
+    { id: "marble",    name: "Marble",        group: "Metal & stone" },
+    { id: "concrete",  name: "Concrete",      group: "Metal & stone" },
+    { id: "glass",     name: "Glass",         group: "Metal & stone" },
+    { id: "loft",      name: "Brick & iron",  group: "Something different" },
+    { id: "bamboo",    name: "Bamboo",        group: "Something different" },
+    { id: "lacquer",   name: "Red lacquer",   group: "Something different" }
+  ];
+  var LOOK_IDS = LOOKS.map(function (l) { return l.id; });
+
+  var MAX_DECOR = 80;
+
   var storage = root.localStorage || null;
   var state = blank();
 
-  function blank() { return { v: 1, books: [], goals: {}, sort: "date" }; }
+  /* A first visit — or a save from before decorations — gets the plant the
+     shelf has always had, unlocked, so it sits where it always sat. */
+  function seedDecor() { return [{ id: "plant", kind: "fern", locked: false, row: 0, x: 1 }]; }
+
+  function blank() { return { v: 1, books: [], goals: {}, sort: "date", look: "walnut", decor: seedDecor() }; }
 
   /* --------------------------------------------------------- the spine */
 
@@ -128,12 +191,15 @@
     var title = str(b.title, 300);
     if (!title) return null;
     var pages = Math.round(Number(b.pages));
+    var minutes = Math.round(Number(b.minutes));
     var out = {
       id: str(b.id, 40) || U.uid(),
       title: title,
       author: str(b.author, 200),
       pages: pages > 0 && pages < 20000 ? pages : null,
       format: FORMATS[b.format] ? b.format : "paperback",
+      audio: b.audio === true,
+      minutes: minutes > 0 && minutes < 60000 ? minutes : null,
       finished: U.isDate(b.finished) ? b.finished : U.today(),
       rating: U.clamp(Math.round(Number(b.rating)) || 0, 0, 5),
       notes: str(b.notes, 5000),
@@ -171,7 +237,34 @@
       });
     }
     if (SORTS.indexOf(raw.sort) >= 0) s.sort = raw.sort;
+    if (LOOK_IDS.indexOf(raw.look) >= 0) s.look = raw.look;
+    if (Array.isArray(raw.decor)) {
+      var ids = {};
+      s.decor = [];
+      raw.decor.forEach(function (d) {
+        var n = normDecor(d);
+        if (!n || s.decor.length >= MAX_DECOR) return;
+        while (ids[n.id]) n.id = U.uid();
+        ids[n.id] = true;
+        s.decor.push(n);
+      });
+    }
     return s;
+  }
+
+  function normDecor(d) {
+    if (!d || typeof d !== "object") return null;
+    var kind = str(d.kind, 30);
+    if (!/^[a-z0-9-]+$/.test(kind)) return null;
+    var row = Math.round(Number(d.row));
+    var x = Number(d.x);
+    return {
+      id: str(d.id, 40) || U.uid(),
+      kind: kind,
+      locked: d.locked === true,
+      row: row >= 0 && row <= 60 ? row : 0,
+      x: x >= 0 && x <= 1 ? x : 1
+    };
   }
 
   /* ------------------------------------------------------- persistence */
@@ -251,6 +344,63 @@
     save();
   }
 
+  /* ------------------------------------------------- look & decorations */
+
+  function setLook(id) {
+    if (LOOK_IDS.indexOf(id) < 0) return false;
+    state.look = id;
+    save();
+    return true;
+  }
+
+  function look(id) {
+    for (var i = 0; i < LOOKS.length; i++) if (LOOKS[i].id === (id || state.look)) return LOOKS[i];
+    return LOOKS[0];
+  }
+
+  function getDecor(id) {
+    for (var i = 0; i < state.decor.length; i++) if (state.decor[i].id === id) return state.decor[i];
+    return null;
+  }
+
+  /* Returns null once the shelf holds MAX_DECOR. */
+  function addDecor(d) {
+    if (state.decor.length >= MAX_DECOR) return null;
+    var n = normDecor(Object.assign({ id: U.uid() }, d));
+    if (!n) return null;
+    while (getDecor(n.id)) n.id = U.uid();
+    state.decor.push(n);
+    save();
+    return n;
+  }
+
+  function updateDecor(id, patch) {
+    var d = getDecor(id);
+    if (!d) return null;
+    var n = normDecor(Object.assign({}, d, patch, { id: d.id, kind: d.kind }));
+    state.decor[state.decor.indexOf(d)] = n;
+    save();
+    return n;
+  }
+
+  /* Returns what was removed and where it was, for undo. */
+  function removeDecor(id) {
+    var d = getDecor(id);
+    if (!d) return null;
+    var at = state.decor.indexOf(d);
+    state.decor.splice(at, 1);
+    save();
+    return { decor: d, at: at };
+  }
+
+  function restoreDecor(gone) {
+    if (!gone || !gone.decor || getDecor(gone.decor.id)) return null;
+    var n = normDecor(gone.decor);
+    state.decor.splice(Math.min(gone.at, state.decor.length), 0, n);
+    save();
+    return n;
+  }
+
   /* -------------------------------------------------------- the years */
 
   function inYear(year) {
@@ -318,13 +468,21 @@
      paperbacks aren't all trimmed to the same height. A spine photo sets its
      own width from the photo's proportions. */
   function dims(b) {
-    var f = FORMATS[b.format] || FORMATS.paperback;
+    var f = b.audio ? AUDIO : FORMATS[b.format] || FORMATS.paperback;
     var jitter = 1 + ((U.hash(b.id + "h") % 1000) / 1000 - 0.5) * 0.05;
     var h = Math.round(f.h * jitter * SCALE);
     var w;
     if (b.spinePhoto && b.photoAspect) w = h * b.photoAspect;
-    else w = ((b.pages || DEFAULT_PAGES) * f.page + f.board) * SCALE;
+    else w = (pagesEq(b) * f.page + f.board) * SCALE;
     return { w: Math.round(U.clamp(w, MIN_W, MAX_W)), h: h };
+  }
+
+  /* How many pages thick a book is: its page count; for an audiobook with
+     none, what its length would come to in print; otherwise the default. */
+  function pagesEq(b) {
+    if (b.pages) return b.pages;
+    if (b.audio && b.minutes) return Math.round(b.minutes / 60 * LISTEN_PPH);
+    return DEFAULT_PAGES;
   }
 
   /* Fill shelves left to right. Returns rows of indexes into widths. */
@@ -344,14 +502,138 @@
     return rows;
   }
 
+  /* Clear space kept on each side of a decoration, in px. */
+  var DECOR_PAD = 4;
+
+  /* The first x at or after `from` on a row where `w` fits between the
+     blocks (sorted [a, b) spans) and inside `avail`; -1 if there isn't one. */
+  function fitFrom(blocks, from, w, avail) {
+    var x = from;
+    for (var i = 0; i < blocks.length; i++) {
+      var bl = blocks[i];
+      if (bl.b <= x) continue;
+      if (x + w <= bl.a) break;
+      x = bl.b;
+    }
+    return x + w <= avail ? x : -1;
+  }
+
+  /* The last x at or before `to - w`, not left of `lo`; -1 if none. */
+  function fitBack(blocks, lo, to, w) {
+    var x = to - w;
+    for (var i = blocks.length - 1; i >= 0; i--) {
+      var bl = blocks[i];
+      if (bl.a >= x + w) continue;
+      if (bl.b <= x) break;
+      x = bl.a - w;
+    }
+    return x >= lo ? x : -1;
+  }
+
+  function addBlock(list, a, b) {
+    list.push({ a: a, b: b });
+    list.sort(function (p, q) { return p.a - q.a; });
+  }
+
+  /* Lay out one year's shelf: books (and the add slot) left to right, row
+     after row, stepping around locked decorations; then each unlocked
+     decoration in the space after the last book, at the right-hand end of
+     a row, the way the plant always sat.
+
+       widths    item widths in shelf order
+       avail     a row's inner width
+       opts.gap        px between neighbouring items
+       opts.locked     [{ key, row, x, w }]  x in px from the row's left
+       opts.floating   [{ key, w }]
+       opts.minRows
+
+     Returns { rows, items: [{ row, x }], decor: { key: { row, x } } }. */
+  function layout(widths, avail, opts) {
+    opts = opts || {};
+    var gap = opts.gap || 0, P = DECOR_PAD;
+    var blocks = [];
+    function on(r) { return blocks[r] || (blocks[r] = []); }
+    var out = { rows: 0, items: [], decor: {} };
+    var maxRow = -1;
+
+    (opts.locked || []).forEach(function (d) {
+      var x = U.clamp(Math.round(d.x), 0, Math.max(0, avail - d.w));
+      addBlock(on(d.row), x - P, x + d.w + P);
+      out.decor[d.key] = { row: d.row, x: x };
+      maxRow = Math.max(maxRow, d.row);
+    });
+
+    var r = 0, cur = 0, filled = false;
+    widths.forEach(function (w) {
+      for (var guard = 0; guard < 2000; guard++) {
+        var x = fitFrom(on(r), cur, w, avail);
+        /* Something wider than a whole empty row still has to go somewhere. */
+        if (x < 0 && !filled && !on(r).length) x = 0;
+        if (x >= 0) {
+          out.items.push({ row: r, x: x });
+          cur = x + w + gap;
+          filled = true;
+          maxRow = Math.max(maxRow, r);
+          return;
+        }
+        r++; cur = 0; filled = false;
+      }
+      out.items.push({ row: r, x: 0 });
+    });
+
+    /* Unlocked decorations: after the last book, right-aligned. */
+    var fr = widths.length ? r : 0;
+    var lo = widths.length ? cur + 14 : 0;
+    (opts.floating || []).forEach(function (d) {
+      for (var guard = 0; guard < 2000; guard++) {
+        var x = fitBack(on(fr), lo, avail - 6, d.w);
+        if (x < 0 && !on(fr).length && lo === 0) x = Math.max(0, avail - 6 - d.w);
+        if (x >= 0) {
+          addBlock(on(fr), x - P, x + d.w + P);
+          out.decor[d.key] = { row: fr, x: x };
+          maxRow = Math.max(maxRow, fr);
+          return;
+        }
+        fr++; lo = 0;
+      }
+    });
+
+    out.rows = Math.max(opts.minRows || 0, maxRow + 1);
+    return out;
+  }
+
+  /* Where a decoration of width w can go on a row nearest to `want`,
+     without overlapping the others there (blocks: [{ x, w }]); -1 if the
+     row has no room for it. */
+  function freeSpot(others, avail, w, want) {
+    var P = DECOR_PAD;
+    var max = Math.max(0, avail - w);
+    want = U.clamp(want, 0, max);
+    var spans = others.map(function (o) { return { a: o.x - P, b: o.x + o.w + P }; })
+      .sort(function (p, q) { return p.a - q.a; });
+    function clear(x) {
+      return spans.every(function (s) { return x + w <= s.a || x >= s.b; });
+    }
+    if (clear(want)) return want;
+    var tries = [0, max];
+    spans.forEach(function (s) { tries.push(s.a - w, s.b); });
+    var best = -1;
+    tries.forEach(function (x) {
+      if (x < 0 || x > max || !clear(x)) return;
+      if (best < 0 || Math.abs(x - want) < Math.abs(best - want)) best = x;
+    });
+    return best;
+  }
+
   /* ------------------------------------------------------------ stats */
 
-  function stats(year, todayISO) {
-    todayISO = todayISO || U.today();
-    var list = inYear(year);
+  /* The numbers for any set of books: all of a year's, or just the ones
+     read, or just the ones listened to. */
+  function part(list) {
     var months = [];
     for (var m = 0; m < 12; m++) months.push([]);
     var pages = 0, known = 0, rated = 0, ratingSum = 0, longest = null, shortest = null;
+    var minutes = 0, timed = 0, longestListen = null;
 
     list.forEach(function (b) {
       months[U.monthOf(b.finished)].push(b);
@@ -360,6 +642,11 @@
         known++;
         if (!longest || b.pages > longest.pages) longest = b;
         if (!shortest || b.pages < shortest.pages) shortest = b;
+      }
+      if (b.audio && b.minutes) {
+        minutes += b.minutes;
+        timed++;
+        if (!longestListen || b.minutes > longestListen.minutes) longestListen = b;
       }
       if (b.rating) { rated++; ratingSum += b.rating; }
     });
@@ -375,20 +662,82 @@
     });
 
     return {
-      year: year,
       books: list,
       count: list.length,
       pages: pages,
+      known: known,
       avgPages: known ? Math.round(pages / known) : 0,
+      minutes: minutes,
+      timed: timed,
+      avgMinutes: timed ? Math.round(minutes / timed) : 0,
+      longestListen: longestListen,
       avgRating: rated ? ratingSum / rated : 0,
       rated: rated,
       longest: longest,
       shortest: shortest,
       favorite: favorite,
       months: months,
-      busiest: busiest,
-      goal: goal(year),
-      pace: pace(year, list.length, goal(year), todayISO)
+      busiest: busiest
+    };
+  }
+
+  /* The year as a whole, and split into books read and books listened to.
+     "Pages read" and the longest book only count books you read: an
+     audiobook's print page count isn't pages you read. */
+  function stats(year, todayISO) {
+    todayISO = todayISO || U.today();
+    var list = inYear(year);
+    var out = part(list);
+    out.read = part(list.filter(function (b) { return !b.audio; }));
+    out.listened = part(list.filter(function (b) { return b.audio; }));
+    out.pages = out.read.pages;
+    out.known = out.read.known;
+    out.avgPages = out.read.avgPages;
+    out.longest = out.read.longest;
+    out.shortest = out.read.shortest;
+    out.year = year;
+    out.goal = goal(year);
+    out.pace = pace(year, list.length, out.goal, todayISO);
+    return out;
+  }
+
+  /* Reading against listening, in the same units where that takes an
+     estimate (flagged est). An audiobook's pages are its print edition's
+     when known, else what its length comes to; reading time comes from
+     the pages read. Months hold the same, one entry per month. */
+  function compare(s) {
+    function pagesHeard(list) {
+      var n = 0, est = false;
+      list.forEach(function (b) {
+        if (b.pages) n += b.pages;
+        else if (b.minutes) { n += b.minutes / 60 * LISTEN_PPH; est = true; }
+      });
+      return { n: Math.round(n), est: est };
+    }
+    function readMinutes(pages) { return Math.round(pages / READ_PPH * 60); }
+
+    var heard = pagesHeard(s.listened.books);
+    var months = s.read.months.map(function (readList, m) {
+      var heardList = s.listened.months[m];
+      var rp = readList.reduce(function (a, b) { return a + (b.pages || 0); }, 0);
+      return {
+        books: [readList.length, heardList.length],
+        pages: [rp, pagesHeard(heardList).n],
+        minutes: [readMinutes(rp), heardList.reduce(function (a, b) { return a + (b.minutes || 0); }, 0)]
+      };
+    });
+
+    return {
+      books: [s.read.count, s.listened.count],
+      pages: [s.read.pages, heard.n],
+      pagesEst: [false, heard.est],
+      minutes: [readMinutes(s.read.pages), s.listened.minutes],
+      minutesEst: [s.read.pages > 0, false],
+      missing: {
+        pages: s.read.count - s.read.known,
+        minutes: s.listened.count - s.listened.timed
+      },
+      months: months
     };
   }
 
@@ -415,12 +764,18 @@
   SV.store = {
     KEY: KEY, FORMATS: FORMATS, FORMAT_KEYS: FORMAT_KEYS, SCALE: SCALE, MAX_H: MAX_H,
     DEFAULT_PAGES: DEFAULT_PAGES, CLOTH: CLOTH, STYLES: STYLES, SORTS: SORTS,
+    AUDIO: AUDIO, READ_PPH: READ_PPH, LISTEN_PPH: LISTEN_PPH,
+    LOOKS: LOOKS, MAX_DECOR: MAX_DECOR, DECOR_PAD: DECOR_PAD,
     get state() { return state; },
     setStorage: setStorage, load: load, save: save, replace: replace, normalize: normalize,
     normBook: normBook, autoSpine: autoSpine, inkFor: inkFor,
     get: get, add: add, update: update, remove: remove, restore: restore,
     setGoal: setGoal, goal: goal, setSort: setSort,
+    setLook: setLook, look: look,
+    getDecor: getDecor, addDecor: addDecor, updateDecor: updateDecor,
+    removeDecor: removeDecor, restoreDecor: restoreDecor,
     inYear: inYear, years: years, arrange: arrange, colorOf: colorOf,
-    dims: dims, pack: pack, stats: stats, pace: pace
+    dims: dims, pagesEq: pagesEq, pack: pack, layout: layout, freeSpot: freeSpot,
+    stats: stats, part: part, compare: compare, pace: pace
   };
 })(typeof window !== "undefined" ? window : globalThis);

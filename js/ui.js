@@ -12,6 +12,7 @@
   /* ------------------------------------------------------------- sheet */
 
   var view = null;     /* { onClose } for whatever the sheet is showing */
+  var opener = 0;      /* the frame that will slide a new sheet in */
 
   function sheetOpen() { return !$("sheet").hidden; }
 
@@ -55,9 +56,10 @@
       el.classList.add("open");
     } else if (field) {
       el.classList.add("open", "rise");
-      requestAnimationFrame(function () { scrim.classList.add("open"); });
+      opener = requestAnimationFrame(function () { opener = 0; scrim.classList.add("open"); });
     } else {
-      requestAnimationFrame(function () {
+      opener = requestAnimationFrame(function () {
+        opener = 0;
         el.classList.add("open");
         scrim.classList.add("open");
       });
@@ -72,6 +74,8 @@
   function closeSheet() {
     var el = $("sheet"), scrim = $("scrim");
     if (el.hidden) return;
+    /* Closed before it finished opening: don't let it open after all. */
+    if (opener) { cancelAnimationFrame(opener); opener = 0; }
     var v = view;
     view = null;
     if (v && v.onLeave) v.onLeave();
@@ -184,12 +188,24 @@
     $("nextYear").disabled = !nav.next;
 
     var now = s.pace.state === "now";
+    var heard = s.listened.count > 0;
+    var side;
+    if (!heard) {
+      side = '<span class="hero-p"><b>' + U.num(s.pages) + "</b> pages</span>";
+    } else {
+      side = '<span class="hero-p two">' +
+        (s.read.count ? '<span><b>' + U.num(s.pages) + "</b> pages</span>" : "") +
+        (s.listened.minutes
+          ? '<span><b>' + U.hm(s.listened.minutes) + "</b> listened</span>"
+          : '<span><b>' + s.listened.count + "</b> " + (s.listened.count === 1 ? "audiobook" : "audiobooks") + "</span>") +
+        "</span>";
+    }
     var html =
       '<div class="hero">' +
         '<span class="hero-n">' + U.num(s.count) + "</span>" +
-        '<span class="hero-l">' + (s.count === 1 ? "book" : "books") + " read<br>" +
+        '<span class="hero-l">' + (s.count === 1 ? "book" : "books") + (heard ? " finished" : " read") + "<br>" +
           (now ? "so far this year" : "in " + s.year) + "</span>" +
-        '<span class="hero-p"><b>' + U.num(s.pages) + "</b> pages</span>" +
+        side +
       "</div>";
 
     if (s.goal) {
@@ -213,10 +229,11 @@
   var STACK_MAX = 132;   /* px — tallest month stack */
 
   /* Each month is a stack of the books you finished in it, lying flat:
-     thickness from the page count, length from the format, color from the
-     spine. It's a count you can see — and which books made it. */
+     thickness from the page count (or an audiobook's length), length from
+     the format, color from the spine. It's a count you can see — and which
+     books made it. An audiobook shows a blue end where a book shows pages. */
   function monthStacks(s, selected) {
-    var thick = function (b) { return U.clamp(Math.round((b.pages || S.DEFAULT_PAGES) / 42), 4, 13); };
+    var thick = function (b) { return U.clamp(Math.round(S.pagesEq(b) / 42), 4, 13); };
 
     /* Scale so the busiest month stands STACK_MAX tall — up as well as
        down, but never so far up that one book becomes a brick. The 2px gaps
@@ -244,10 +261,10 @@
         (showN ? '<span class="mcount">' + list.length + "</span>" : "");
       /* Newest on top, so the stack reads like you set each one down. */
       list.slice().reverse().forEach(function (b) {
-        var len = LEN[b.format] || 88;
+        var len = b.audio ? 80 : LEN[b.format] || 88;
         var off = ((U.hash(b.id + "s") % 9) - 4);
-        html += '<i style="height:' + Math.max(2, thick(b) * k).toFixed(1) + "px;width:" + len + "%;margin-left:" +
-          ((100 - len) / 2 + off) + "%;background-color:" + S.colorOf(b) + '"></i>';
+        html += "<i" + (b.audio ? ' class="au"' : "") + ' style="height:' + Math.max(2, thick(b) * k).toFixed(1) +
+          "px;width:" + len + "%;margin-left:" + ((100 - len) / 2 + off) + "%;background-color:" + S.colorOf(b) + '"></i>';
       });
       html += '</span><span class="mlabel">' + U.MONTHS[m][0] + "</span></button>";
     });
@@ -263,8 +280,9 @@
       list.map(function (b) {
         return '<button type="button" class="mitem" data-open="' + U.esc(b.id) + '">' +
           '<i style="background:' + S.colorOf(b) + '"></i>' +
-          "<span><b>" + U.esc(b.title) + "</b>" + (b.author ? " · " + U.esc(b.author) : "") + "</span>" +
-          "<em>" + U.fmtDate(b.finished, "short") + "</em></button>";
+          "<span>" + (b.audio ? '<span class="mi-au" title="Audiobook">' + U.icon("audio", 13) + "</span>" : "") +
+          "<b>" + U.esc(b.title) + "</b>" + (b.author ? " · " + U.esc(b.author) : "") + "</span>" +
+          "<em>" + (b.audio && b.minutes ? U.hm(b.minutes) + " · " : "") + U.fmtDate(b.finished, "short") + "</em></button>";
       }).join("") + "</div>";
   }
 
@@ -273,7 +291,245 @@
       (sub ? '<span class="ts">' + sub + "</span>" : "") + "</div>";
   }
 
-  function renderStats(s, selected) {
+  /* The tiles that every view shares: its busiest month and its ratings. */
+  function commonTiles(p) {
+    var t = "";
+    /* Not when every month with books ties at one: there's no busiest. */
+    if (p.busiest >= 0 && (p.months[p.busiest].length > 1 || p.count === 1)) t += tile("Busiest month", U.MONTHS[p.busiest], U.plural(p.months[p.busiest].length, "book"));
+    if (p.rated) {
+      t += tile("Average rating", p.avgRating.toFixed(1) + ' <span class="star">★</span>',
+        "across " + U.plural(p.rated, "rated book"));
+    }
+    if (p.favorite) {
+      var top = p.books.filter(function (b) { return b.rating === p.favorite.rating; }).length;
+      var stars = "★".repeat(p.favorite.rating);
+      t += top === 1
+        ? tile("Top rated", U.esc(U.spineTitle(p.favorite.title)), stars, "is-title")
+        : tile(p.favorite.rating + "-star books", U.num(top), "latest: " + U.esc(U.spineTitle(p.favorite.title)));
+    }
+    return t;
+  }
+
+  function pagesTile(p) {
+    return tile("Pages read", U.num(p.pages), p.avgPages ? "about " + U.num(p.avgPages) + " a book" : "");
+  }
+
+  function timeTile(p) {
+    if (!p.minutes) return tile("Time listened", "—", "add lengths to see it");
+    return tile("Time listened", U.hm(p.minutes),
+      p.avgMinutes ? "about " + U.hm(p.avgMinutes) + " a book" : "");
+  }
+
+  function tilesFor(s, view) {
+    var t = "";
+    if (view === "read") {
+      var r = s.read;
+      t += tile("Books read", U.num(r.count), "of " + U.plural(s.count, "book") + " finished");
+      t += pagesTile(r);
+      if (r.longest) t += tile("Longest", U.esc(U.spineTitle(r.longest.title)), U.num(r.longest.pages) + " pages", "is-title");
+      if (r.shortest && r.known > 1) t += tile("Shortest", U.esc(U.spineTitle(r.shortest.title)), U.num(r.shortest.pages) + " pages", "is-title");
+      return t + commonTiles(r);
+    }
+    if (view === "listened") {
+      var l = s.listened;
+      t += tile("Audiobooks", U.num(l.count), "of " + U.plural(s.count, "book") + " finished");
+      t += l.minutes ? tile("Time listened", U.hm(l.minutes), U.num(l.minutes) + " minutes") : timeTile(l);
+      if (l.avgMinutes && l.timed > 1) t += tile("Average listen", U.hm(l.avgMinutes), "per audiobook");
+      if (l.longestListen) t += tile("Longest listen", U.esc(U.spineTitle(l.longestListen.title)), U.hm(l.longestListen.minutes), "is-title");
+      return t + commonTiles(l);
+    }
+    if (s.pace.state === "now" && s.count) {
+      t += tile("On pace for", U.num(s.pace.projected), "books by Dec 31");
+    }
+    if (s.read.count || !s.listened.count) t += pagesTile(s);
+    if (s.listened.count) t += timeTile(s.listened);
+    if (s.longest) t += tile("Longest", U.esc(U.spineTitle(s.longest.title)), U.num(s.longest.pages) + " pages", "is-title");
+    return t + commonTiles(s);
+  }
+
+  /* Audiobooks with no length can't count toward the time listened; say so,
+     with a way to fix the first one. */
+  function nudge(s) {
+    var l = s.listened;
+    var missing = l.books.filter(function (b) { return !b.minutes; });
+    if (!missing.length) return "";
+    var n = missing.length;
+    return '<div class="nudge">' + U.icon("audio", 18) +
+      "<span>" + (n === 1 ? "<b>" + U.esc(U.spineTitle(missing[0].title)) + "</b> has" : "<b>" + n + " audiobooks</b> have") +
+      " no length yet, so " + (n === 1 ? "its" : "their") + " time isn’t counted.</span>" +
+      '<button type="button" class="nudge-btn" data-fix="' + U.esc(missing[0].id) + '">Add length</button></div>';
+  }
+
+  var VIEWS = [
+    { id: "all", label: "All" },
+    { id: "read", label: "Read", icon: "book" },
+    { id: "listened", label: "Listened", icon: "audio" },
+    { id: "compare", label: "Compare" }
+  ];
+
+  function viewSeg(view) {
+    return '<div class="stat-seg" role="tablist" aria-label="Which books">' +
+      VIEWS.map(function (v) {
+        var on = v.id === view;
+        return '<button type="button" role="tab" aria-selected="' + on + '" data-view="' + v.id + '">' +
+          (v.icon ? U.icon(v.icon, 15) : "") + "<span>" + v.label + "</span></button>";
+      }).join("") + "</div>";
+  }
+
+  /* ---------------------------------------------------- read vs listened */
+
+  var UNITS = [
+    { id: "books", label: "books" },
+    { id: "pages", label: "pages" },
+    { id: "hours", label: "hours" },
+    { id: "minutes", label: "minutes" }
+  ];
+
+  /* One side's total in a unit: side 0 is reading, 1 listening. */
+  function amount(c, unit, side) {
+    if (unit === "books") return { n: c.books[side], est: false };
+    if (unit === "pages") return { n: c.pages[side], est: c.pagesEst[side] };
+    if (unit === "hours") return { n: c.minutes[side] / 60, est: c.minutesEst[side] };
+    return { n: c.minutes[side], est: c.minutesEst[side] };
+  }
+
+  function approx(est) { return est ? '<span class="approx" title="Estimated">≈</span>' : ""; }
+
+  function fmtAmount(a, unit) {
+    var n = a.n;
+    var txt = unit === "hours" && n > 0 && n < 10 ? (Math.round(n * 10) / 10).toString() : U.num(Math.round(n));
+    return approx(a.est && n > 0) + txt;
+  }
+
+  function unitPicker(side, unit, who) {
+    return '<span class="unit"><select data-unit="' + side + '" aria-label="Show ' + who + ' in">' +
+      UNITS.map(function (u) {
+        return '<option value="' + u.id + '"' + (u.id === unit ? " selected" : "") + ">" + u.label + "</option>";
+      }).join("") + "</select></span>";
+  }
+
+  /* Read and listened side by side, each in whichever unit you like —
+     pages read against hours listened, say. */
+  function duel(c, left, right) {
+    var a = amount(c, left, 0), b = amount(c, right, 1);
+    return '<div class="duel">' +
+      '<div class="duel-side rd"><span class="duel-k">' + U.icon("book", 15) + "Read</span>" +
+        '<span class="duel-n">' + fmtAmount(a, left) + "</span>" + unitPicker("left", left, "reading") + "</div>" +
+      '<span class="duel-vs" aria-hidden="true">vs</span>' +
+      '<div class="duel-side ls"><span class="duel-k">' + U.icon("audio", 15) + "Listened</span>" +
+        '<span class="duel-n">' + fmtAmount(b, right) + "</span>" + unitPicker("right", right, "listening") + "</div>" +
+      "</div>";
+  }
+
+  function vsRow(label, l, r, shares) {
+    var bar = "";
+    if (shares) {
+      var sum = shares[0] + shares[1];
+      var pl = sum ? Math.round(shares[0] / sum * 100) : 50;
+      bar = '<div class="vs-bar" aria-hidden="true"><i class="rd" style="width:' + pl + '%"></i><i class="ls" style="width:' + (100 - pl) + '%"></i></div>';
+    }
+    return '<div class="vs-row"><span class="vs-l">' + l + '</span><span class="vs-k">' + label + '</span><span class="vs-r">' + r + "</span>" + bar + "</div>";
+  }
+
+  /* The tale of the tape: the two side by side in every unit. */
+  function tape(s, c) {
+    var r = s.read, l = s.listened;
+    var rows = "";
+    rows += vsRow("Books", U.num(c.books[0]), U.num(c.books[1]), c.books);
+    rows += vsRow("Pages", U.num(c.pages[0]), approx(c.pagesEst[1]) + U.num(c.pages[1]), c.pages);
+    rows += vsRow("Hours", approx(c.minutesEst[0]) + (c.minutes[0] ? U.hm(c.minutes[0]) : "0"),
+      c.minutes[1] ? U.hm(c.minutes[1]) : "0", c.minutes);
+    rows += vsRow("Minutes", approx(c.minutesEst[0]) + U.num(c.minutes[0]), U.num(c.minutes[1]), c.minutes);
+    if (r.avgPages || l.avgMinutes) {
+      rows += vsRow("Per book", r.avgPages ? U.num(r.avgPages) + " pages" : "—", l.avgMinutes ? U.hm(l.avgMinutes) : "—");
+    }
+    if (r.longest || l.longestListen) {
+      rows += vsRow("Longest",
+        r.longest ? '<span class="vs-t">' + U.esc(U.spineTitle(r.longest.title)) + "</span>" : "—",
+        l.longestListen ? '<span class="vs-t">' + U.esc(U.spineTitle(l.longestListen.title)) + "</span>" : "—");
+    }
+    if (r.rated || l.rated) {
+      rows += vsRow("Rating", r.rated ? r.avgRating.toFixed(1) + ' <span class="star">★</span>' : "—",
+        l.rated ? l.avgRating.toFixed(1) + ' <span class="star">★</span>' : "—");
+    }
+    return '<div class="vs"><div class="vs-head"><span class="rd">' + U.icon("book", 14) + "Read</span>" +
+      '<span class="ls">Listened' + U.icon("audio", 14) + "</span></div>" + rows + "</div>";
+  }
+
+  var CMP = [
+    { id: "books", label: "Books" },
+    { id: "pages", label: "Pages" },
+    { id: "time", label: "Time" }
+  ];
+
+  function cmpValue(mo, metric, side) {
+    return metric === "books" ? mo.books[side] : metric === "pages" ? mo.pages[side] : mo.minutes[side];
+  }
+
+  function cmpFmt(metric, n, side) {
+    if (metric === "books") return U.plural(n, "book");
+    if (metric === "pages") return (side && n ? "≈" : "") + U.num(n) + " pages";
+    return (side ? "" : n ? "≈" : "") + (n ? U.hm(n) : "0h");
+  }
+
+  /* Month by month: reading rises above the line, listening hangs below. */
+  function mirror(c, metric, sel) {
+    var max = 0;
+    c.months.forEach(function (mo) { max = Math.max(max, cmpValue(mo, metric, 0), cmpValue(mo, metric, 1)); });
+    var html = '<div class="cmp-chips" role="radiogroup" aria-label="Compare by">' +
+      CMP.map(function (o) {
+        return '<button type="button" role="radio" aria-checked="' + (o.id === metric) + '" data-cmp="' + o.id + '">' + o.label + "</button>";
+      }).join("") + "</div>";
+    html += '<div class="mirror" role="list">';
+    c.months.forEach(function (mo, m) {
+      var a = cmpValue(mo, metric, 0), b = cmpValue(mo, metric, 1);
+      var empty = !mo.books[0] && !mo.books[1];
+      var label = U.MONTHS[m] + ": " + cmpFmt(metric, a, 0) + " read, " + cmpFmt(metric, b, 1) + " listened";
+      html += '<button type="button" class="mm' + (m === sel ? " sel" : "") + '" role="listitem" data-cmonth="' + m + '"' +
+        (empty ? " disabled" : "") + ' aria-label="' + U.esc(label) + '">' +
+        '<span class="mm-up"><i style="height:' + (max ? Math.max(a ? 4 : 0, a / max * 100) : 0).toFixed(1) + '%"></i></span>' +
+        '<span class="mm-l">' + U.MONTHS[m][0] + "</span>" +
+        '<span class="mm-dn"><i style="height:' + (max ? Math.max(b ? 4 : 0, b / max * 100) : 0).toFixed(1) + '%"></i></span>' +
+        "</button>";
+    });
+    html += "</div>";
+    if (sel >= 0 && c.months[sel]) {
+      var mo = c.months[sel];
+      html += '<div class="mm-detail"><b>' + U.MONTHS[sel] + "</b>" +
+        '<span class="rd">' + U.icon("book", 13) + U.plural(mo.books[0], "book") + " · " + U.num(mo.pages[0]) + " pages" +
+          (mo.minutes[0] ? " · ≈" + U.hm(mo.minutes[0]) : "") + "</span>" +
+        '<span class="ls">' + U.icon("audio", 13) + U.plural(mo.books[1], "book") +
+          (mo.minutes[1] ? " · " + U.hm(mo.minutes[1]) : "") + "</span></div>";
+    } else {
+      html += '<p class="mhint">Tap a month to compare it.</p>';
+    }
+    return html;
+  }
+
+  function compareView(s, o) {
+    var c = S.compare(s);
+    var notes = [];
+    if (c.minutesEst[0] || c.pagesEst[1]) {
+      notes.push("≈ is an estimate. Reading time assumes about " + S.READ_PPH + " pages an hour; an audiobook’s pages are its print edition’s, or about " +
+        S.LISTEN_PPH + " for every hour of listening.");
+    }
+    if (c.missing.pages) {
+      notes.push(U.plural(c.missing.pages, "book") + " you read " + (c.missing.pages === 1 ? "has" : "have") + " no page count, so " +
+        (c.missing.pages === 1 ? "it isn’t" : "they aren’t") + " in the pages or hours.");
+    }
+    return duel(c, o.left || "pages", o.right || "hours") +
+      tape(s, c) +
+      '<h3 class="sub-title">Month by month</h3>' +
+      mirror(c, o.cmp || "books", o.cmpMonth == null ? -1 : o.cmpMonth) +
+      '<div class="mlegend"><span class="rd"><i></i>Read</span><span class="ls"><i></i>Listened</span></div>' +
+      notes.map(function (n) { return '<p class="fine vs-note">' + n + "</p>"; }).join("");
+  }
+
+  /* The year in books. o: { month, view, cmp, cmpMonth, left, right } —
+     the month picked, which books (all, read, listened, or compare), and
+     the compare view's chart and units. */
+  function renderStats(s, o) {
+    o = o || {};
     var el = $("stats");
     if (!s.count) {
       el.innerHTML = "";
@@ -281,30 +537,31 @@
       return;
     }
     el.hidden = false;
-    var tiles = "";
-    if (s.pace.state === "now" && s.count) {
-      tiles += tile("On pace for", U.num(s.pace.projected), "books by Dec 31");
-    }
-    tiles += tile("Pages read", U.num(s.pages), s.avgPages ? "about " + U.num(s.avgPages) + " a book" : "");
-    if (s.longest) tiles += tile("Longest", U.esc(U.spineTitle(s.longest.title)), U.num(s.longest.pages) + " pages", "is-title");
-    if (s.busiest >= 0) tiles += tile("Busiest month", U.MONTHS[s.busiest], U.plural(s.months[s.busiest].length, "book"));
-    if (s.rated) {
-      tiles += tile("Average rating", s.avgRating.toFixed(1) + ' <span class="star">★</span>',
-        "across " + U.plural(s.rated, "rated book"));
-    }
-    if (s.favorite) {
-      var top = s.books.filter(function (b) { return b.rating === s.favorite.rating; }).length;
-      var stars = "★".repeat(s.favorite.rating);
-      tiles += top === 1
-        ? tile("Top rated", U.esc(U.spineTitle(s.favorite.title)), stars, "is-title")
-        : tile(s.favorite.rating + "-star reads", U.num(top), "latest: " + U.esc(U.spineTitle(s.favorite.title)));
-    }
+    var heard = s.listened.count > 0;
+    var view = heard ? o.view || "all" : "all";
+    var month = o.month == null ? -1 : o.month;
+    var html = '<h2 class="sec-title">The year in books</h2>';
+    if (heard) html += viewSeg(view);
 
-    el.innerHTML =
-      '<h2 class="sec-title">The year in books</h2>' +
-      monthStacks(s, selected) +
-      '<div id="monthDetail">' + monthDetail(s, selected) + "</div>" +
-      '<div class="tiles">' + tiles + "</div>";
+    if (view === "compare") {
+      html += nudge(s) + compareView(s, o);
+    } else {
+      var p = view === "read" ? s.read : view === "listened" ? s.listened : s;
+      if (!p.count) {
+        html += '<p class="mhint part-empty">' + (view === "read"
+          ? "You haven’t finished a book in print or ebook in " + s.year + " yet — only audiobooks."
+          : "No audiobooks in " + s.year + " yet.") + "</p>";
+      } else {
+        html += monthStacks(p, month);
+        if (view === "all" && heard) {
+          html += '<div class="mlegend stack"><span class="rd"><i></i>Read</span><span class="ls"><i></i>Listened</span></div>';
+        }
+        html += '<div id="monthDetail">' + monthDetail(p, month) + "</div>";
+      }
+      if (view !== "read") html += nudge(s);
+      html += '<div class="tiles">' + tilesFor(s, view) + "</div>";
+    }
+    el.innerHTML = html;
   }
 
   /* ---------------------------------------------------------- settings */
@@ -329,6 +586,18 @@
           "<span>books</span>" +
         "</div>" +
         '<p class="fine">Each year keeps its own goal. Clear it to have none.</p>' +
+      "</section>" +
+
+      '<section class="set-group">' +
+        "<h3>Your shelf</h3>" +
+        '<div class="set-rows">' +
+          '<button type="button" class="set-row" data-act="look">' + U.icon("shelf", 20) +
+            "<span><b>Shelf style</b><em>" + U.esc(S.look(S.state.look).name) + "</em></span><i>›</i></button>" +
+          '<button type="button" class="set-row" data-act="decorate">' + U.icon("sparkle", 20) +
+            "<span><b>Decorations</b><em>" + (S.state.decor.length ? S.state.decor.length + " on the shelf" : "None yet") +
+            "</em></span><i>›</i></button>" +
+        "</div>" +
+        '<p class="fine">Decorations stay where you put them, and books fill in around them.</p>' +
       "</section>" +
 
       '<section class="set-group">' +
@@ -381,6 +650,8 @@
       else if (act === "restore") SV.app.pickFile(".json,application/json", SV.app.restoreBackup);
       else if (act === "goodreads") SV.app.pickFile(".csv,text/csv", SV.app.importGoodreads);
       else if (act === "erase") SV.app.eraseAll();
+      else if (act === "look") SV.decorate.looks();
+      else if (act === "decorate") { closeSheet(); SV.decorate.start(); }
     };
   }
 

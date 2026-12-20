@@ -1,0 +1,458 @@
+/* ==========================================================================
+   decorate.js — dressing the bookcase.
+
+   Decorate mode: the books dim and step back, every decoration shows a
+   padlock, and the decorations can be dragged to any spot on any shelf.
+   Dropping one locks it there; the books re-flow around it. Tap one for a
+   little menu: lock or unlock it, or remove it. Arrow keys move the one
+   that has focus. Done (or Escape) puts everything back.
+
+   Also here: the sheet of decorations to add, and the sheet of what the
+   bookcase is made of.
+   ========================================================================== */
+(function (root) {
+  var SV = root.SV = root.SV || {};
+  var U = SV.util, S = SV.store, UI = SV.ui;
+  var $ = function (id) { return document.getElementById(id); };
+
+  var D = SV.decorate = {
+    on: false,
+    selected: null,   /* id of the decoration whose menu is open */
+    info: null        /* the shelf's last layout: { rows, avail, padL, decor } */
+  };
+
+  var drag = null, justDragged = false, scroller = 0;
+
+  /* ------------------------------------------------------------- mode */
+
+  D.start = function (selectId) {
+    if (!D.on) {
+      D.on = true;
+      document.body.classList.add("decorating");
+      $("decoBar").hidden = false;
+      $("decoTools").hidden = false;
+    }
+    D.selected = selectId || null;
+    SV.app.refresh();
+    if (!selectId) {
+      var c = $("case").getBoundingClientRect();
+      if (c.top > innerHeight * 0.55 || c.bottom < 120) $("case").scrollIntoView({ block: "start", behavior: "smooth" });
+    }
+  };
+
+  D.stop = function () {
+    if (!D.on) return;
+    D.on = false;
+    D.selected = null;
+    drag = null;
+    document.body.classList.remove("decorating");
+    $("decoBar").hidden = true;
+    $("decoTools").hidden = true;
+    SV.app.refresh();
+  };
+
+  D.select = function (id) {
+    D.selected = id && id !== D.selected ? id : null;
+    Array.prototype.forEach.call($("case").querySelectorAll(".decor"), function (el) {
+      el.classList.toggle("sel", el.dataset.decor === D.selected);
+    });
+    placeMenu();
+  };
+
+  /* Called by app.refresh after every render of the shelf. */
+  D.after = function (info) {
+    D.info = info;
+    if (D.selected && !S.getDecor(D.selected)) D.selected = null;
+    placeMenu();
+  };
+
+  /* A tap that ended a drag isn't a tap. */
+  D.consumeDrag = function () {
+    var was = justDragged;
+    justDragged = false;
+    return was;
+  };
+
+  /* ------------------------------------------------------------- menu */
+
+  function placeMenu() {
+    var c = $("case");
+    var old = c.querySelector(".deco-menu");
+    if (old) old.remove();
+    if (!D.on || !D.selected) return;
+    var el = SV.shelf.decorFor(c, D.selected);
+    var rec = S.getDecor(D.selected);
+    var art = rec && SV.decor.get(rec.kind);
+    if (!el || !art) return;
+
+    var m = document.createElement("div");
+    m.className = "deco-menu";
+    m.setAttribute("role", "toolbar");
+    m.setAttribute("aria-label", art.name);
+    m.innerHTML =
+      '<span class="dm-name">' + U.esc(art.name) + "</span>" +
+      '<button type="button" data-dm="lock" aria-pressed="' + rec.locked + '" aria-label="' +
+        (rec.locked ? "Locked in place. Unlock it" : "Not locked. Lock it in place") + '">' +
+        U.icon(rec.locked ? "lock" : "unlock", 15) + "<span>" + (rec.locked ? "Locked" : "Unlocked") + "</span></button>" +
+      '<button type="button" data-dm="remove" aria-label="Remove ' + U.esc(art.name) + '">' + U.icon("trash", 16) + "<span>Remove</span></button>";
+    c.appendChild(m);
+
+    var cr = c.getBoundingClientRect(), r = el.getBoundingClientRect();
+    var mw = m.offsetWidth, mh = m.offsetHeight;
+    var cx = r.left - cr.left + r.width / 2;
+    var left = U.clamp(cx - mw / 2, 4, Math.max(4, cr.width - mw - 4));
+    var top = r.top - cr.top - mh - 16;
+    var below = top < 2;
+    if (below) top = r.bottom - cr.top + 14;
+    m.style.left = left + "px";
+    m.style.top = top + "px";
+    m.style.setProperty("--ax", U.clamp(cx - left, 14, mw - 14) + "px");
+    m.classList.toggle("below", below);
+  }
+
+  D.menu = function (act) {
+    var id = D.selected, rec = id && S.getDecor(id);
+    if (!rec) return;
+    var art = SV.decor.get(rec.kind);
+    if (act === "lock") {
+      if (rec.locked) {
+        S.updateDecor(id, { locked: false });
+        SV.app.refresh({ glide: true });
+        UI.toast("Unlocked. It’ll sit after your last book and move along as you add more.");
+      } else {
+        lockWhereItIs(id);
+        SV.app.refresh({ glide: true });
+        UI.toast("Locked in place. New books will fill in around it.");
+      }
+    } else if (act === "remove") {
+      var gone = S.removeDecor(id);
+      D.selected = null;
+      SV.app.refresh({ glide: true });
+      UI.toast("Removed the " + art.name.toLowerCase() + ".", {
+        action: "Undo",
+        onAction: function () {
+          var back = S.restoreDecor(gone);
+          if (back && D.on) D.selected = back.id;
+          SV.app.refresh();
+        }
+      });
+    }
+  };
+
+  /* Pin an unlocked decoration to the spot it's showing in. */
+  function lockWhereItIs(id) {
+    var rec = S.getDecor(id), art = SV.decor.get(rec.kind);
+    var pos = D.info && D.info.decor[id];
+    if (!pos) return;
+    var room = D.info.avail - art.w;
+    S.updateDecor(id, { locked: true, row: pos.row, x: room > 0 ? U.clamp(pos.x / room, 0, 1) : 0 });
+  }
+
+  /* ---------------------------------------------------------- dragging */
+
+  /* The other locked decorations on a row, in px, to keep clear of. */
+  function othersOn(row, except) {
+    var out = [];
+    S.state.decor.forEach(function (o) {
+      if (o.id === except || !o.locked || o.row !== row) return;
+      var oa = SV.decor.get(o.kind);
+      if (oa) out.push({ x: o.x * Math.max(0, D.info.avail - oa.w), w: oa.w });
+    });
+    return out;
+  }
+
+  /* Put decoration id at x px along row, or the nearest free spot to it.
+     Returns false when that shelf has no room for it. */
+  function moveTo(id, row, x) {
+    var rec = S.getDecor(id), art = SV.decor.get(rec.kind);
+    var spot = S.freeSpot(othersOn(row, id), D.info.avail, art.w, x);
+    if (spot < 0) return false;
+    var room = D.info.avail - art.w;
+    S.updateDecor(id, { locked: true, row: row, x: room > 0 ? spot / room : 0 });
+    return true;
+  }
+
+  /* Which shelf the dragged decoration is over, and how far along. A
+     little below the last shelf counts as a new shelf under it. */
+  function target(d) {
+    var rows = $("case").querySelectorAll(".row");
+    var r = d.el.getBoundingClientRect();
+    var py = r.bottom - Math.min(r.height * 0.3, 24);
+    var idx = rows.length;
+    for (var i = 0; i < rows.length; i++) {
+      if (py < rows[i].getBoundingClientRect().bottom + 8) { idx = i; break; }
+    }
+    var ref = rows[Math.min(idx, rows.length - 1)].getBoundingClientRect();
+    return { row: idx, x: r.left - ref.left - D.info.padL };
+  }
+
+  function paintDrag() {
+    if (!drag) return;
+    var dx = drag.lastX - drag.x0;
+    var dy = drag.lastY - drag.y0 + (scrollY - drag.sy0);
+    drag.el.style.transform = "translate(" + dx + "px," + dy + "px)";
+    var t = target(drag);
+    Array.prototype.forEach.call($("case").querySelectorAll(".row"), function (row, i) {
+      row.classList.toggle("drop-to", i === t.row);
+    });
+  }
+
+  /* Near the top or bottom of the screen, scroll to reach other shelves. */
+  function autoScroll() {
+    if (scroller) return;
+    function step() {
+      scroller = 0;
+      if (!drag || !drag.moved) return;
+      var v = 0, edge = 80, bottom = innerHeight - 110;
+      if (drag.lastY < edge) v = -(edge - drag.lastY) / 4;
+      else if (drag.lastY > bottom) v = (drag.lastY - bottom) / 4;
+      if (v) {
+        scrollBy(0, Math.max(-22, Math.min(22, v)));
+        paintDrag();
+      }
+      scroller = requestAnimationFrame(step);
+    }
+    scroller = requestAnimationFrame(step);
+  }
+
+  function down(ev) {
+    if (!D.on || drag) return;
+    var el = ev.target.closest(".decor");
+    if (!el || (ev.pointerType === "mouse" && ev.button !== 0)) return;
+    drag = { id: el.dataset.decor, el: el, pid: ev.pointerId, x0: ev.clientX, y0: ev.clientY,
+      lastX: ev.clientX, lastY: ev.clientY, sy0: scrollY, moved: false };
+    try { el.setPointerCapture(ev.pointerId); } catch (e) { /* synthetic pointer */ }
+  }
+
+  function move(ev) {
+    if (!drag || ev.pointerId !== drag.pid) return;
+    drag.lastX = ev.clientX;
+    drag.lastY = ev.clientY;
+    if (!drag.moved) {
+      if (Math.abs(ev.clientX - drag.x0) + Math.abs(ev.clientY - drag.y0) < 7) return;
+      drag.moved = true;
+      drag.el.classList.add("lifted");
+      $("case").classList.add("dragging");
+      var m = $("case").querySelector(".deco-menu");
+      if (m) m.remove();
+      var g = $("case").querySelector('.d-glow[data-for="' + drag.id + '"]');
+      if (g) g.style.opacity = "0";
+    }
+    ev.preventDefault();
+    paintDrag();
+    autoScroll();
+  }
+
+  function up(ev) {
+    if (!drag || ev.pointerId !== drag.pid) return;
+    var d = drag;
+    drag = null;
+    $("case").classList.remove("dragging");
+    if (!d.moved) return;   /* a tap: the click that follows selects it */
+    justDragged = true;
+    setTimeout(function () { justDragged = false; }, 450);
+    var t = target(d);
+    var rec = S.getDecor(d.id);
+    var wasLocked = rec && rec.locked;
+    if (!rec || !moveTo(d.id, t.row, t.x)) {
+      UI.toast("There’s no room for it there.");
+      SV.app.refresh({ glide: true });
+      return;
+    }
+    D.selected = d.id;
+    SV.app.refresh({ glide: true });
+    if (!wasLocked) UI.toast("Locked in place. New books will fill in around it.");
+  }
+
+  function cancel(ev) {
+    if (!drag || ev.pointerId !== drag.pid) return;
+    var moved = drag.moved;
+    drag = null;
+    $("case").classList.remove("dragging");
+    if (moved) SV.app.refresh({ glide: true });
+  }
+
+  /* Arrow keys nudge the focused decoration; up and down change shelf. */
+  function key(ev) {
+    if (!D.on) return;
+    var el = ev.target.closest && ev.target.closest(".decor");
+    if (!el) return;
+    var dir = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[ev.key];
+    if (!dir) return;
+    ev.preventDefault();
+    var id = el.dataset.decor;
+    var pos = D.info.decor[id];
+    if (!pos) return;
+    var row = U.clamp(pos.row + dir[1], 0, D.info.rows);
+    var x = pos.x + dir[0] * (ev.shiftKey ? 48 : 12);
+    if (!moveTo(id, row, x)) { UI.toast("There’s no room for it on that shelf."); return; }
+    D.selected = id;
+    SV.app.refresh({ glide: true });
+    var again = SV.shelf.decorFor($("case"), id);
+    if (again) again.focus({ preventScroll: false });
+  }
+
+  /* ------------------------------------------------- adding decorations */
+
+  function add(kind) {
+    var art = SV.decor.get(kind);
+    var rec = art && S.addDecor({ kind: kind, locked: false });
+    if (!rec) {
+      UI.toast("Your shelf is full of decorations. Remove one to add another.");
+      return;
+    }
+    UI.closeSheet();
+    if (!D.on) {
+      D.on = true;
+      document.body.classList.add("decorating");
+      $("decoBar").hidden = false;
+      $("decoTools").hidden = false;
+    }
+    D.selected = rec.id;
+    /* It arrives in the free space after the books, then stays there. */
+    SV.app.refresh();
+    lockWhereItIs(rec.id);
+    SV.app.refresh();
+    var el = SV.shelf.decorFor($("case"), rec.id);
+    if (el) {
+      el.classList.add("pop");
+      if (el.scrollIntoView) el.scrollIntoView({ block: "center", behavior: "smooth" });
+    }
+    UI.toast(art.name + " added. Drag it wherever you like.");
+  }
+
+  function tile(d, counts) {
+    var k = Math.min(54 / d.h, 64 / d.w, 1.25);
+    var n = counts[d.id] || 0;
+    return '<button type="button" class="cat-tile" data-kind="' + d.id + '" aria-label="Add ' + U.esc(d.name) +
+      (n ? " (" + n + " on your shelf)" : "") + '">' +
+      '<span class="cat-art">' + SV.decor.svg(d.id, k) + "</span>" +
+      '<span class="cat-name">' + U.esc(d.name) + "</span>" +
+      (n ? '<span class="cat-count" aria-hidden="true">' + n + "</span>" : "") +
+      "</button>";
+  }
+
+  D.catalog = function () {
+    var counts = {};
+    S.state.decor.forEach(function (d) { counts[d.kind] = (counts[d.kind] || 0) + 1; });
+    var G = SV.decor.GROUPS;
+    var body = UI.sheet(
+      '<div class="sheet-grip"></div>' +
+      '<div class="sheet-head"><h2>Add a decoration</h2><button type="button" class="text-btn" data-act="close">Done</button></div>' +
+      '<nav class="cat-chips" aria-label="Jump to">' +
+        G.map(function (g) { return '<button type="button" data-jump="' + U.esc(g) + '">' + U.esc(g) + "</button>"; }).join("") +
+      "</nav>" +
+      '<p class="fine cat-lead">Tap one to stand it on your shelf, then drag it wherever you like. Books make room for it.</p>' +
+      G.map(function (g) {
+        return '<section class="cat-group" data-group="' + U.esc(g) + '"><h3>' + U.esc(g) + "</h3>" +
+          '<div class="cat-grid">' +
+            SV.decor.ITEMS.filter(function (d) { return d.group === g; }).map(function (d) { return tile(d, counts); }).join("") +
+          "</div></section>";
+      }).join(""),
+      { cls: "tall" }
+    );
+
+    body.onclick = function (ev) {
+      var t = ev.target.closest("[data-kind]");
+      if (t) { add(t.dataset.kind); return; }
+      var j = ev.target.closest("[data-jump]");
+      if (j) {
+        var sec = body.querySelector('[data-group="' + j.dataset.jump + '"]');
+        var head = body.querySelector(".sheet-head").offsetHeight + body.querySelector(".cat-chips").offsetHeight;
+        if (sec) body.scrollTo({ top: body.scrollTop + sec.getBoundingClientRect().top - body.getBoundingClientRect().top - head - 4, behavior: "smooth" });
+        return;
+      }
+      if (ev.target.closest("[data-act=close]")) UI.closeSheet();
+    };
+  };
+
+  /* ------------------------------------------------------- shelf style */
+
+  /* A little bookcase in a given look, stocked with the colors of your own
+     books where there are some. */
+  function mini(look, colors, big) {
+    var i = 0;
+    function row(n, plant) {
+      var html = '<span class="mini-row">';
+      for (var k = 0; k < n; k++, i++) {
+        var c = colors[i % colors.length];
+        html += '<i style="background:' + c + ";height:" + (64 + (U.hash(c + i) % 30)) + '%"></i>';
+      }
+      return html + (plant ? '<b class="mini-plant">' + SV.decor.svg("fern", big ? 0.5 : 0.24) + "</b>" : "") + "</span>";
+    }
+    return '<span class="mini' + (big ? " big" : "") + '" data-look="' + look + '" aria-hidden="true">' +
+      '<span class="mini-crown"></span><span class="mini-body">' +
+        row(big ? 13 : 7, true) + '<span class="mini-board"></span>' +
+        row(big ? 9 : 5, false) + '<span class="mini-board"></span>' +
+      '</span><span class="mini-plinth"></span></span>';
+  }
+
+  function shelfColors() {
+    var list = S.arrange(S.inYear(SV.app.year), S.state.sort).map(S.colorOf);
+    S.CLOTH.forEach(function (c) { if (list.length < 14) list.push(c.bg); });
+    return list;
+  }
+
+  D.mini = mini;
+
+  D.looks = function () {
+    var colors = shelfColors();
+    var groups = [];
+    S.LOOKS.forEach(function (l) { if (groups.indexOf(l.group) < 0) groups.push(l.group); });
+
+    var body = UI.sheet(
+      '<div class="sheet-grip"></div>' +
+      '<div class="sheet-head"><h2>Shelf style</h2><button type="button" class="text-btn" data-act="close">Done</button></div>' +
+      '<div class="look-hero" id="lookHero">' + mini(S.state.look, colors, true) + "</div>" +
+      '<p class="look-now" id="lookNow" aria-live="polite">' + U.esc(S.look().name) + "</p>" +
+      '<p class="fine look-lead">Change it as often as you like. Every year’s shelf uses the same bookcase.</p>' +
+      groups.map(function (g) {
+        return '<section class="look-group"><h3>' + U.esc(g) + "</h3>" +
+          '<div class="look-grid" role="radiogroup" aria-label="' + U.esc(g) + '">' +
+          S.LOOKS.filter(function (l) { return l.group === g; }).map(function (l) {
+            return '<button type="button" role="radio" class="look-tile" data-pick="' + l.id + '" aria-checked="' + (l.id === S.state.look) + '">' +
+              mini(l.id, colors) + '<span class="lt-name">' + U.esc(l.name) + "</span>" +
+              '<span class="lt-check" aria-hidden="true">' + U.icon("check", 12) + "</span></button>";
+          }).join("") +
+          "</div></section>";
+      }).join(""),
+      { cls: "tall" }
+    );
+
+    body.onclick = function (ev) {
+      var p = ev.target.closest("[data-pick]");
+      if (p) {
+        if (!S.setLook(p.dataset.pick)) return;
+        SV.app.refresh();
+        $("lookHero").innerHTML = mini(S.state.look, colors, true);
+        $("lookNow").textContent = S.look().name;
+        Array.prototype.forEach.call(body.querySelectorAll("[data-pick]"), function (b) {
+          b.setAttribute("aria-checked", b.dataset.pick === S.state.look ? "true" : "false");
+        });
+        return;
+      }
+      if (ev.target.closest("[data-act=close]")) UI.closeSheet();
+    };
+  };
+
+  /* -------------------------------------------------------------- wire */
+
+  D.wire = function () {
+    var c = $("case");
+    c.addEventListener("pointerdown", down);
+    c.addEventListener("pointermove", move);
+    c.addEventListener("pointerup", up);
+    c.addEventListener("pointercancel", cancel);
+    c.addEventListener("keydown", key);
+    $("decorateBtn").addEventListener("click", function () { D.start(); });
+    $("decoDone").addEventListener("click", D.stop);
+    $("decoAdd").addEventListener("click", D.catalog);
+    $("decoLook").addEventListener("click", D.looks);
+    document.addEventListener("keydown", function (ev) {
+      if (ev.key === "Escape" && D.on && !UI.sheetOpen()) {
+        if (D.selected) D.select(null);
+        else D.stop();
+      }
+    });
+  };
+})(typeof window !== "undefined" ? window : globalThis);

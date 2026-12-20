@@ -3,10 +3,12 @@
 
      node test/logic.mjs
 
-   Loads util, store, palette, lookup and importer into a bare context (they
-   are plain scripts that hang off a global SV) and checks names, dates,
-   sizes, packing, arranging, stats and pace, the save, reading colors off
-   pixels, CSV and Goodreads parsing.
+   Loads util, store, decor, palette, lookup and importer into a bare
+   context (they are plain scripts that hang off a global SV) and checks
+   names, dates, sizes, packing, arranging, stats and pace, the save,
+   decorations and laying books out around them, shelf styles, audiobooks
+   and reading against listening, reading colors off pixels, CSV and
+   Goodreads parsing.
    ========================================================================== */
 
 import { readFileSync } from "node:fs";
@@ -17,7 +19,7 @@ const ROOT = join(import.meta.dirname, "..");
 
 function fresh(globals = {}) {
   const ctx = vm.createContext({ console, ...globals });
-  for (const f of ["util", "store", "palette", "lookup", "importer"]) {
+  for (const f of ["util", "store", "decor", "palette", "lookup", "importer"]) {
     vm.runInContext(readFileSync(join(ROOT, "js", f + ".js"), "utf8"), ctx, { filename: f + ".js" });
   }
   const mem = {};
@@ -419,6 +421,163 @@ function eq(name, got, want) { check(name, JSON.stringify(got) === JSON.stringif
   const ok = I.readBackup(JSON.stringify({ app: "shelved", state: { books: [{ title: "X" }], goals: { "2026": 5 } }, images: { "evil:1": "data:,x" } }));
   check("backup: parsed and normalized", ok.state.books[0].title === "X" && ok.state.goals["2026"] === 5);
   check("backup: unknown image keys ignored", Object.keys(ok.images).length === 0);
+}
+
+/* ---------------------------------------------------------- decorations */
+{
+  const { SV, mem } = fresh();
+  const S = SV.store, D = SV.decor;
+
+  check("decor: at least 50 to choose from", D.ITEMS.length >= 50, D.ITEMS.length);
+  check("decor: ids are unique", new Set(D.ITEMS.map((d) => d.id)).size === D.ITEMS.length);
+  const odd = D.ITEMS.filter((d) => !(D.GROUPS.includes(d.group) && d.name && d.w >= 10 && d.w <= 140 && d.h >= 10 && d.h <= 200));
+  eq("decor: each has a group, a name, and a size that stands on a shelf", odd.map((d) => d.id), []);
+  const badSvg = D.ITEMS.filter((d) => { const s = D.svg(d.id); return !/^<svg[\s\S]*<\/svg>$/.test(s) || /\sid=/.test(s); });
+  eq("decor: each draws, with no ids to clash on the page", badSvg.map((d) => d.id), []);
+  eq("decor: each kind is one the save accepts", D.ITEMS.filter((d) => !/^[a-z0-9-]+$/.test(d.id) || d.id.length > 30).map((d) => d.id), []);
+  check("decor: every group has some", D.GROUPS.every((g) => D.ITEMS.some((d) => d.group === g)));
+  check("decor: an unknown kind is nothing", !D.get("plaid-sofa"));
+  const glows = D.ITEMS.filter((d) => d.glow);
+  check("decor: lights glow from inside their own box", glows.length >= 3 && glows.every((d) => d.glow[0] >= 0 && d.glow[0] <= d.w && d.glow[1] >= 0 && d.glow[1] <= d.h));
+
+  eq("a new shelf has the fern, not locked", S.state.decor.map((d) => [d.kind, d.locked]), [["fern", false]]);
+  eq("a new shelf is walnut", S.state.look, "walnut");
+
+  check("shelf style: set one", S.setLook("marble") && S.state.look === "marble");
+  check("shelf style: change it again, and again", S.setLook("steel") && S.setLook("loft") && S.state.look === "loft");
+  check("shelf style: unknown ones are refused", !S.setLook("plaid") && S.state.look === "loft");
+  eq("shelf style: saved", JSON.parse(mem["shelved.v1"]).look, "loft");
+  eq("shelf style: look() names it", S.look().name, "Brick & iron");
+  check("shelf styles: plenty, and most aren't wood", S.LOOKS.length >= 20 && S.LOOKS.filter((l) => l.group !== "Wood").length >= 12);
+  check("shelf styles: unique ids", new Set(S.LOOKS.map((l) => l.id)).size === S.LOOKS.length);
+
+  const a = S.addDecor({ kind: "lamp", locked: true, row: 1, x: 0.5 });
+  check("addDecor", a && S.getDecor(a.id).kind === "lamp" && S.getDecor(a.id).locked);
+  S.updateDecor(a.id, { x: 0.2, row: 2, kind: "cactus", id: "hijack" });
+  eq("updateDecor moves it but keeps its id and kind", [S.getDecor(a.id).kind, S.getDecor(a.id).row, S.getDecor(a.id).x], ["lamp", 2, 0.2]);
+  const before = S.state.decor.map((d) => d.id);
+  const gone = S.removeDecor(a.id);
+  check("removeDecor", !S.getDecor(a.id) && gone.decor.kind === "lamp");
+  S.restoreDecor(gone);
+  eq("restoreDecor puts it back where it was", S.state.decor.map((d) => d.id), before);
+  check("restoreDecor twice doesn't double it", S.restoreDecor(gone) === null && S.state.decor.length === before.length);
+  check("addDecor: a kind the save wouldn't accept", S.addDecor({ kind: "Bad Kind!" }) === null);
+  for (let i = 0; i < S.MAX_DECOR + 5; i++) S.addDecor({ kind: "candle" });
+  eq("decorations are capped", S.state.decor.length, S.MAX_DECOR);
+  check("addDecor at the cap says no", S.addDecor({ kind: "candle" }) === null);
+
+  const n = S.normalize({ books: [], look: "plaid", decor: [
+    { id: "a", kind: "lamp", locked: true, row: 2, x: 0.3 }, { id: "a", kind: "owl" }, { kind: "NOT OK" }, null,
+    { kind: "globe", row: -3, x: 7, locked: "yes" }
+  ] });
+  eq("normalize: an unknown look falls back to walnut", n.look, "walnut");
+  eq("normalize: decorations kept, bad ones dropped", n.decor.map((d) => d.kind), ["lamp", "owl", "globe"]);
+  check("normalize: duplicate ids made unique", new Set(n.decor.map((d) => d.id)).size === 3 && n.decor[0].id === "a");
+  eq("normalize: nonsense place and lock fixed", [n.decor[2].row, n.decor[2].x, n.decor[2].locked], [0, 1, false]);
+  eq("an older save, from before decorations, gets the fern", S.normalize({ books: [] }).decor.map((d) => d.kind), ["fern"]);
+  eq("a shelf you cleared of decorations stays clear", S.normalize({ books: [], decor: [] }).decor, []);
+}
+
+/* ------------------------------------------------- books around decor */
+{
+  const { SV } = fresh();
+  const S = SV.store;
+  const W = (n, w = 20) => Array.from({ length: n }, () => w);
+  const span = (L, i, w) => [L.items[i].x, L.items[i].x + w];
+  const clear = (L, widths, key, row, x, w) => L.items.every((it, i) => it.row !== row || it.x + widths[i] <= x - S.DECOR_PAD || it.x >= x + w + S.DECOR_PAD);
+
+  const plain = S.layout(W(10), 200, { gap: 1 });
+  eq("layout: no decorations, books fill left to right", plain.items.map((i) => i.row), [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]);
+
+  const locked = [{ key: "lamp", row: 0, x: 60, w: 40 }];
+  const L = S.layout(W(10), 200, { gap: 1, locked });
+  eq("layout: a locked decoration stays put", L.decor.lamp, { row: 0, x: 60 });
+  check("layout: books step around it", clear(L, W(10), "lamp", 0, 60, 40), L.items);
+  check("layout: and carry on past it", L.items.some((it) => it.row === 0 && it.x > 100));
+  const more = S.layout(W(30), 200, { gap: 1, locked });
+  eq("layout: adding books doesn't move a locked decoration", more.decor.lamp, { row: 0, x: 60 });
+  check("layout: …they fill in around it", clear(more, W(30), "lamp", 0, 60, 40));
+
+  const deep = S.layout(W(3), 200, { gap: 1, locked: [{ key: "owl", row: 4, x: 10, w: 30 }], minRows: 3 });
+  eq("layout: a decoration on a lower shelf keeps that shelf", [deep.rows, deep.decor.owl.row], [5, 4]);
+
+  const fl = S.layout(W(4), 200, { gap: 1, floating: [{ key: "fern", w: 50 }] });
+  eq("layout: an unlocked decoration sits at the end of the last row of books", fl.decor.fern.row, 0);
+  check("layout: …at the right-hand end", fl.decor.fern.x + 50 <= 200 && fl.decor.fern.x > 120, fl.decor.fern);
+  const full = S.layout(W(9), 200, { gap: 1, floating: [{ key: "fern", w: 50 }] });
+  check("layout: …or on the next shelf when there's no room", full.decor.fern.row === 1 || full.items.filter((i) => i.row === 0).length * 21 + 14 + 50 <= 200);
+  const flMore = S.layout(W(12), 200, { gap: 1, floating: [{ key: "fern", w: 50 }] });
+  check("layout: an unlocked one moves along as books are added", flMore.decor.fern.row > fl.decor.fern.row || flMore.decor.fern.x !== fl.decor.fern.x);
+
+  const wide = S.layout([300], 200, {});
+  eq("layout: a book wider than the shelf still goes somewhere", wide.items, [{ row: 0, x: 0 }]);
+  const blocked = S.layout(W(2), 200, { locked: [{ key: "a", row: 0, x: 0, w: 196 }] });
+  check("layout: a full shelf of decoration sends books to the next", blocked.items.every((i) => i.row === 1));
+
+  eq("freeSpot: the spot you asked for, if it's clear", S.freeSpot([{ x: 100, w: 40 }], 300, 30, 20), 20);
+  const fs = S.freeSpot([{ x: 100, w: 40 }], 300, 30, 110);
+  check("freeSpot: otherwise the nearest clear spot", fs === 100 - 30 - S.DECOR_PAD || fs === 140 + S.DECOR_PAD, fs);
+  eq("freeSpot: kept on the shelf", S.freeSpot([], 300, 30, 900), 270);
+  eq("freeSpot: no room at all", S.freeSpot([{ x: 0, w: 290 }], 300, 30, 10), -1);
+}
+
+/* ------------------------------------------------------------ audiobooks */
+{
+  const { SV } = fresh();
+  const S = SV.store, U = SV.util;
+  const mk = (o) => S.normBook(Object.assign({ title: "T", id: "fixed" }, o));
+
+  const ab = mk({ audio: true, minutes: 600 });
+  eq("audiobook: kept", [ab.audio, ab.minutes], [true, 600]);
+  eq("audiobook: only a real true", mk({ audio: "yes" }).audio, false);
+  eq("audiobook: silly lengths dropped", [mk({ minutes: -5 }).minutes, mk({ minutes: 1e9 }).minutes, mk({ minutes: "x" }).minutes], [null, null, null]);
+  eq("pagesEq: pages when known", S.pagesEq(mk({ audio: true, minutes: 600, pages: 300 })), 300);
+  eq("pagesEq: else what the length comes to", S.pagesEq(ab), Math.round(10 * S.LISTEN_PPH));
+  eq("pagesEq: else the default", S.pagesEq(mk({ audio: true })), S.DEFAULT_PAGES);
+  check("audiobook: a longer listen is a thicker case", S.dims(mk({ audio: true, minutes: 1200 })).w > S.dims(mk({ audio: true, minutes: 200 })).w);
+  check("audiobook: its own height, give or take the usual few percent", Math.abs(S.dims(ab).h - S.AUDIO.h * S.SCALE) <= S.AUDIO.h * S.SCALE * 0.026, S.dims(ab).h);
+
+  eq("hm", [U.hm(2480), U.hm(45), U.hm(120), U.hm(0)], ["41h 20m", "45m", "2h", "0m"]);
+  eq("hmLong", [U.hmLong(2480), U.hmLong(60), U.hmLong(1)], ["41 hours 20 minutes", "1 hour", "1 minute"]);
+
+  [
+    { title: "Read A", pages: 300, finished: "2026-01-05", rating: 4 },
+    { title: "Read B", pages: 500, finished: "2026-03-05", rating: 5 },
+    { title: "Read C", finished: "2026-03-20" },
+    { title: "Heard A", audio: true, minutes: 600, pages: 350, finished: "2026-01-20", rating: 3 },
+    { title: "Heard B", audio: true, minutes: 900, finished: "2026-03-10" },
+    { title: "Heard C", audio: true, finished: "2026-04-10" }
+  ].forEach((b) => S.add(b));
+  const s = S.stats(2026, "2026-07-02");
+  eq("stats: everything finished counts toward the year", s.count, 6);
+  eq("stats: read and listened split", [s.read.count, s.listened.count], [3, 3]);
+  eq("stats: pages read leave out audiobooks", s.pages, 800);
+  eq("stats: the longest read isn't an audiobook", s.longest.title, "Read B");
+  eq("stats: time listened", [s.listened.minutes, s.listened.timed, s.listened.avgMinutes], [1500, 2, 750]);
+  eq("stats: longest listen", s.listened.longestListen.title, "Heard B");
+  eq("stats: per-month split", [s.read.months[2].length, s.listened.months[2].length], [2, 1]);
+
+  const c = S.compare(s);
+  eq("compare: books", c.books, [3, 3]);
+  eq("compare: pages — a print count, else an estimate from the length", c.pages, [800, 350 + Math.round(15 * S.LISTEN_PPH)]);
+  eq("compare: which are estimates", [c.pagesEst, c.minutesEst], [[false, true], [true, false]]);
+  eq("compare: minutes — reading time from pages", c.minutes, [Math.round(800 / S.READ_PPH * 60), 1500]);
+  eq("compare: what's missing", c.missing, { pages: 1, minutes: 1 });
+  eq("compare: month by month", c.months[2], { books: [2, 1], pages: [500, Math.round(15 * S.LISTEN_PPH)], minutes: [Math.round(500 / S.READ_PPH * 60), 900] });
+
+  const onlyRead = S.compare(S.stats(2025, "2026-07-02"));
+  eq("compare: an empty year is zeros", [onlyRead.books, onlyRead.pages, onlyRead.minutes], [[0, 0], [0, 0], [0, 0]]);
+}
+
+/* --------------------------------------------------- Goodreads audiobooks */
+{
+  const { SV } = fresh();
+  const I = SV.importer;
+  eq("isAudio", ["Audible Audio", "Audio CD", "MP3 CD", "Audiobook", "Hardcover", "Kindle Edition", "", undefined].map(I.isAudio),
+    [true, true, true, true, false, false, false, false]);
+  const head = "Title,Author,Binding,Number of Pages,Date Read,Exclusive Shelf,My Rating";
+  const r = I.goodreads([head, '"Project Hail Mary",Andy Weir,Audible Audio,,2026/02/02,read,5', '"Dune",Frank Herbert,Paperback,600,2026/02/03,read,4'].join("\n"), []);
+  eq("goodreads: an audiobook comes in as one", r.books.map((b) => [b.title, !!b.audio]), [["Project Hail Mary", true], ["Dune", false]]);
 }
 
 /* ---------------------------------------------------------------- done */

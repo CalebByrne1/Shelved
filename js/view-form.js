@@ -97,9 +97,18 @@
     return U.yearOf(t) === y ? t : y + "-12-31";
   }
 
+  /* A new book starts the way your last one was finished — read or
+     listened — since most people mostly do one or the other. */
+  function lastWasAudio() {
+    var last = null;
+    S.state.books.forEach(function (b) { if (!last || (b.added || 0) > (last.added || 0)) last = b; });
+    return !!(last && last.audio);
+  }
+
   function blankDraft(title) {
     return {
       id: U.uid(), title: title || "", author: "", pages: null, format: "paperback",
+      audio: lastWasAudio(), minutes: null,
       finished: defaultFinished(), rating: 0, notes: "",
       olKey: "", coverId: null, isbn: "",
       cover: false, spinePhoto: false, photoAspect: null, photoColor: null,
@@ -151,6 +160,13 @@
         '<button type="button" class="text-btn strong" data-act="save">Save</button>' +
       "</div>" +
 
+      /* First thing on the form, since it changes the spine and which
+         fields matter (length for an audiobook, pages for a book). */
+      '<div class="seg seg-2 how" role="radiogroup" aria-label="How you finished it">' +
+        '<button type="button" role="radio" data-how="read" aria-checked="' + !draft.audio + '">' + U.icon("book", 17) + "Read it</button>" +
+        '<button type="button" role="radio" data-how="audio" aria-checked="' + !!draft.audio + '">' + U.icon("audio", 17) + "Listened</button>" +
+      "</div>" +
+
       '<div class="pv">' +
         '<div class="pv-books">' +
           '<div class="pv-spine" id="pvSpine"></div>' +
@@ -167,9 +183,17 @@
         '<label class="field"><span>Author</span><input name="author" autocomplete="off" value="' + U.esc(draft.author) + '"></label>' +
         '<div class="field-row">' +
           '<label class="field"><span>Finished</span><input name="finished" type="date" max="' + today + '" value="' + draft.finished + '"></label>' +
-          '<label class="field"><span>Pages</span><input name="pages" type="number" inputmode="numeric" min="1" max="19999" placeholder="—" value="' + (draft.pages || "") + '"></label>' +
+          '<label class="field"><span id="pagesLbl">' + (draft.audio ? "Print pages" : "Pages") + '</span><input name="pages" type="number" inputmode="numeric" min="1" max="19999" placeholder="' +
+            (draft.audio ? "optional" : "—") + '" value="' + (draft.pages || "") + '"></label>' +
         "</div>" +
-        '<div class="field"><span>Format</span><div class="seg" role="radiogroup" aria-label="Format">' +
+        '<div class="field" id="lenField"' + (draft.audio ? "" : " hidden") + '><span>Length</span><div class="len">' +
+          '<label><input name="hours" type="number" inputmode="numeric" min="0" max="999" placeholder="0" aria-label="Hours" value="' +
+            (draft.minutes ? Math.floor(draft.minutes / 60) : "") + '"><span>hr</span></label>' +
+          '<label><input name="mins" type="number" inputmode="numeric" min="0" max="59" placeholder="0" aria-label="Minutes" value="' +
+            (draft.minutes ? draft.minutes % 60 : "") + '"><span>min</span></label>' +
+        "</div>" +
+        '<p class="fine">The running time your audiobook app shows. It adds up to your time listened.</p></div>' +
+        '<div class="field" id="fmtField"' + (draft.audio ? " hidden" : "") + '><span>Format</span><div class="seg" role="radiogroup" aria-label="Format">' +
           S.FORMAT_KEYS.map(function (k) {
             return '<button type="button" role="radio" data-format="' + k + '" aria-checked="' + (draft.format === k) + '">' + S.FORMATS[k].label + "</button>";
           }).join("") +
@@ -303,11 +327,32 @@
       if (t.name === "title") { draft.title = t.value; paintSpine(); if (!coverUrl) paintCover(); }
       else if (t.name === "author") { draft.author = t.value; paintSpine(); if (!coverUrl) paintCover(); }
       else if (t.name === "pages") { draft.pages = Number(t.value) || null; paintSpine(); }
+      else if (t.name === "hours" || t.name === "mins") {
+        var h = Math.max(0, Math.floor(Number(body.querySelector("input[name=hours]").value) || 0));
+        var m = Math.max(0, Math.floor(Number(body.querySelector("input[name=mins]").value) || 0));
+        draft.minutes = Math.min(59999, h * 60 + m) || null;
+        paintSpine();
+      }
       else if (t.name === "notes") draft.notes = t.value;
       else if (t.name === "finished") draft.finished = t.value;
     };
 
+    function setHow(audio) {
+      draft.audio = audio;
+      Array.prototype.forEach.call(body.querySelectorAll("[data-how]"), function (x) {
+        x.setAttribute("aria-checked", (x.dataset.how === "audio") === audio ? "true" : "false");
+      });
+      body.querySelector("#lenField").hidden = !audio;
+      body.querySelector("#fmtField").hidden = audio;
+      body.querySelector("#pagesLbl").textContent = audio ? "Print pages" : "Pages";
+      body.querySelector("input[name=pages]").placeholder = audio ? "optional" : "—";
+      paintSpine();
+      if (!coverUrl) paintCover();
+    }
+
     body.onclick = function (ev) {
+      var how = ev.target.closest("[data-how]");
+      if (how) { setHow(how.dataset.how === "audio"); return; }
       var f = ev.target.closest("[data-format]");
       if (f) {
         draft.format = f.dataset.format;
@@ -401,6 +446,8 @@
         author: (draft.author || "").trim(),
         pages: draft.pages,
         format: draft.format,
+        audio: !!draft.audio,
+        minutes: draft.audio ? draft.minutes || null : null,
         finished: draft.finished,
         rating: draft.rating,
         notes: draft.notes,

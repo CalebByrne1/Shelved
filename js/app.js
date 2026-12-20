@@ -12,7 +12,12 @@
     year: U.yearOf(U.today()),
     fresh: null,         /* id of a book that just arrived, to animate */
     pulled: null,        /* id of the book that's off the shelf (open) */
-    month: -1            /* month selected in the year-in-books chart */
+    month: -1,           /* month selected in the year-in-books chart */
+    view: "all",         /* the year in books: all | read | listened | compare */
+    cmp: "books",        /* what the compare chart measures: books | pages | time */
+    cmpMonth: -1,        /* month picked in the compare chart */
+    left: "pages",       /* units the compare view shows reading … */
+    right: "hours"       /* … and listening in */
   };
 
   /* ------------------------------------------------------------ render */
@@ -24,23 +29,45 @@
 
   function arranged() { return S.arrange(S.inYear(A.year), S.state.sort); }
 
-  A.refresh = function () {
+  /* Redraws everything. o.glide animates books and decorations from where
+     they were to where they now are. Returns the shelf's layout. */
+  A.refresh = function (o) {
+    o = o || {};
     var s = S.stats(A.year);
+    var D = SV.decorate;
     UI.renderTop(s, nav());
     UI.renderSort(S.state.sort);
     var t = U.yearOf(U.today());
-    SV.shelf.render($("case"), {
+    var info = SV.shelf.render($("case"), {
       books: arranged(),
       addSlot: A.year <= t,
       fresh: A.fresh,
       empty: A.year === t ? "Your " + A.year + " shelf is empty. Every book you finish this year goes here."
-        : A.year < t ? "Nothing on the " + A.year + " shelf. Add the books you finished that year." : ""
+        : A.year < t ? "Nothing on the " + A.year + " shelf. Add the books you finished that year." : "",
+      decor: S.state.decor,
+      look: S.state.look,
+      decorating: D.on,
+      selected: D.selected,
+      glide: !!o.glide
     });
     A.fresh = null;
-    if (A.month >= 0 && !s.months[A.month].length) A.month = -1;
-    UI.renderStats(s, A.month);
+    D.after(info);
+    renderStats(s);
     if (A.pulled) A.pull(A.pulled);
+    return info;
   };
+
+  /* The year in books, keeping the chosen view and month sensible: no
+     read/listened split for a year with no audiobooks, and no month picked
+     that the view has nothing in. */
+  function renderStats(s) {
+    s = s || S.stats(A.year);
+    if (!s.listened.count) A.view = "all";
+    var part = A.view === "read" ? s.read : A.view === "listened" ? s.listened : s;
+    if (A.month >= 0 && !part.months[A.month].length) A.month = -1;
+    UI.renderStats(s, { month: A.month, view: A.view, cmp: A.cmp, cmpMonth: A.cmpMonth, left: A.left, right: A.right });
+  }
+  A.renderStats = renderStats;
 
   /* Slide one book up out of its row, as if you'd taken hold of it. */
   A.pull = function (id) {
@@ -60,6 +87,7 @@
     if (y === A.year) return;
     A.year = y;
     A.month = -1;
+    A.cmpMonth = -1;
     var c = $("case");
     c.classList.remove("swap");
     void c.offsetWidth;
@@ -184,6 +212,8 @@
         (have ? "\n\nThis replaces the " + U.plural(have, "book") + " on this device." : "");
       if (!confirm(msg)) return;
       var before = JSON.parse(JSON.stringify(S.state));
+      if (!data.hasLook) data.state.look = S.state.look;
+      if (!data.hasDecor) data.state.decor = S.state.decor;
       return Promise.all(Object.keys(data.images).map(function (k) { return I.put(k, data.images[k]); }))
         .then(function () {
           S.replace(data.state);
@@ -230,8 +260,8 @@
   A.eraseAll = function () {
     var n = S.state.books.length;
     if (!n) { UI.toast("There’s nothing to erase."); return; }
-    if (!confirm("Erase all " + U.plural(n, "book") + " and every cover and spine photo from this device?\n\nThis can’t be undone. Save a backup first if you might want them.")) return;
-    S.replace(null);
+    if (!confirm("Erase all " + U.plural(n, "book") + " and every cover and spine photo from this device?\n\nThis can’t be undone. Save a backup first if you might want them. Your shelf style and decorations stay.")) return;
+    S.replace({ look: S.state.look, decor: S.state.decor });
     I.clear();
     UI.closeSheet();
     A.month = -1;
@@ -322,6 +352,17 @@
     });
 
     $("case").addEventListener("click", function (ev) {
+      var D = SV.decorate;
+      var dm = ev.target.closest("[data-dm]");
+      if (dm) { D.menu(dm.dataset.dm); return; }
+      var dec = ev.target.closest(".decor");
+      if (dec) {
+        if (D.consumeDrag()) return;
+        if (!D.on) D.start(dec.dataset.decor);
+        else D.select(dec.dataset.decor);
+        return;
+      }
+      if (D.on) { if (!ev.target.closest(".deco-menu")) D.select(null); return; }
       var book = ev.target.closest(".book");
       if (book) { A.openBook(book.dataset.id); return; }
       if (ev.target.closest(".add-slot")) SV.form.search();
@@ -334,13 +375,43 @@
     $("stats").addEventListener("click", function (ev) {
       var open = ev.target.closest("[data-open]");
       if (open) { A.openBook(open.dataset.open); return; }
+      var fix = ev.target.closest("[data-fix]");
+      if (fix) { SV.form.edit(fix.dataset.fix); return; }
+      var v = ev.target.closest("[data-view]");
+      if (v) {
+        if (v.dataset.view === A.view) return;
+        A.view = v.dataset.view;
+        A.month = -1;
+        renderStats();
+        return;
+      }
+      var cm = ev.target.closest("[data-cmp]");
+      if (cm) { A.cmp = cm.dataset.cmp; renderStats(); return; }
+      var cmo = ev.target.closest("[data-cmonth]");
+      if (cmo) {
+        var k = Number(cmo.dataset.cmonth);
+        A.cmpMonth = A.cmpMonth === k ? -1 : k;
+        renderStats();
+        return;
+      }
       var col = ev.target.closest("[data-month]");
       if (col) {
         var m = Number(col.dataset.month);
         A.month = A.month === m ? -1 : m;
-        UI.renderStats(S.stats(A.year), A.month);
+        renderStats();
       }
     });
+
+    $("stats").addEventListener("change", function (ev) {
+      var u = ev.target.closest("select[data-unit]");
+      if (!u) return;
+      A[u.dataset.unit === "left" ? "left" : "right"] = u.value;
+      renderStats();
+      var again = document.querySelector('#stats select[data-unit="' + u.dataset.unit + '"]');
+      if (again) again.focus({ preventScroll: true });
+    });
+
+    SV.decorate.wire();
 
     $("scrim").addEventListener("click", UI.closeSheet);
     document.addEventListener("keydown", function (ev) {

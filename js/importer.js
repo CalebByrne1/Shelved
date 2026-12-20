@@ -54,6 +54,9 @@
     return "paperback";
   }
 
+  /* "Audiobook", "Audible Audio", "Audio CD", "MP3 CD", "Audio Cassette". */
+  function isAudio(binding) { return /audio|audible|mp3|cassette/i.test(binding || ""); }
+
   function grDate(s) {
     var m = /^(\d{4})[\/-](\d{1,2})[\/-](\d{1,2})/.exec(String(s || "").trim());
     if (!m) return null;
@@ -85,6 +88,7 @@
         author: r.Author || "",
         pages: Number(r["Number of Pages"]) || null,
         format: formatOf(r.Binding),
+        audio: isAudio(r.Binding),
         finished: finished,
         rating: Number(r["My Rating"]) || 0,
         notes: r["Private Notes"] || "",
@@ -160,11 +164,16 @@
       var b = dataURLToBlob(j.images[k]);
       if (b) images[k] = b;
     });
-    return { state: SV.store.normalize(j.state), images: images, exported: j.exported || null };
+    /* A backup from before shelf styles and decorations has neither; say
+       so, so restoring it can keep the ones you have now. */
+    return {
+      state: SV.store.normalize(j.state), images: images, exported: j.exported || null,
+      hasLook: typeof j.state.look === "string", hasDecor: Array.isArray(j.state.decor)
+    };
   }
 
   SV.importer = {
-    parseCSV: parseCSV, toObjects: toObjects, goodreads: goodreads, grDate: grDate,
+    parseCSV: parseCSV, toObjects: toObjects, goodreads: goodreads, grDate: grDate, isAudio: isAudio,
     backup: backup, readBackup: readBackup,
     blobToDataURL: blobToDataURL, dataURLToBlob: dataURLToBlob
   };

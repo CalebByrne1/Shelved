@@ -11,7 +11,7 @@
   var U = SV.util, S = SV.store, UI = SV.ui;
 
   var BOOK_H = 210;
-  var RATIO = { hardcover: 0.67, paperback: 0.65, pocket: 0.6 };
+  var RATIO = { hardcover: 0.67, paperback: 0.65, pocket: 0.6, audio: 0.9 };
   var REST_ANGLE = 30;
 
   /* A cover for a book with no cover image: its spine colors, set like a
@@ -29,9 +29,10 @@
     var d = S.dims(b);
     var h = BOOK_H;
     var t = Math.max(8, Math.round(d.w * h / d.h));
-    var w = Math.round(h * (RATIO[b.format] || 0.65));
+    var kind = b.audio ? "audio" : b.format;
+    var w = Math.round(h * (RATIO[kind] || 0.65));
     return '<div class="stage3d" data-turn>' +
-      '<div class="book3d fmt-' + b.format + '" style="--w:' + w + "px;--h:" + h + "px;--t:" + t + 'px">' +
+      '<div class="book3d fmt-' + kind + '" style="--w:' + w + "px;--h:" + h + "px;--t:" + t + 'px">' +
         '<div class="b3" style="--a:' + REST_ANGLE + 'deg">' +
           '<div class="b3-face b3-front">' + (b.cover ? '<img alt="" class="b3-img">' : drawnCover(b)) + "</div>" +
           '<div class="b3-face b3-spine"></div>' +
@@ -67,14 +68,19 @@
       '<article class="card">' +
         '<h2 class="card-title">' + U.esc(b.title) + "</h2>" +
         (b.author ? '<p class="card-author">' + U.esc(b.author) + "</p>" : "") +
+        (b.audio ? '<p class="card-how">' + U.icon("audio", 15) + "Listened" + (b.minutes ? " · " + U.hmLong(b.minutes) : "") + "</p>" : "") +
         UI.stars(b.rating) +
         '<div class="card-stamp-row">' +
           '<span class="stamp"><small>Finished</small>' + U.fmtDate(b.finished, "stamp") + "</span>" +
           '<span class="card-nth">The ' + UI.ordinal(nth) + " book<br>of " + U.yearOf(b.finished) + "</span>" +
         "</div>" +
         '<dl class="card-facts">' +
-          "<div><dt>Pages</dt><dd>" + (b.pages ? U.num(b.pages) : "—") + "</dd></div>" +
-          "<div><dt>Format</dt><dd>" + F.label + "</dd></div>" +
+          (b.audio
+            ? "<div><dt>Length</dt><dd>" + (b.minutes ? U.hm(b.minutes) : '<button type="button" class="link-btn small" data-act="edit">Add it</button>') + "</dd></div>" +
+              "<div><dt>Format</dt><dd>" + S.AUDIO.label + "</dd></div>" +
+              (b.pages ? "<div><dt>Print pages</dt><dd>" + U.num(b.pages) + "</dd></div>" : "")
+            : "<div><dt>Pages</dt><dd>" + (b.pages ? U.num(b.pages) : "—") + "</dd></div>" +
+              "<div><dt>Format</dt><dd>" + F.label + "</dd></div>") +
         "</dl>" +
         (b.notes ? '<p class="card-notes">' + U.esc(b.notes).replace(/\n/g, "<br>") + "</p>" : "") +
       "</article>" +

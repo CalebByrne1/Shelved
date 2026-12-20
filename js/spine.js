@@ -178,20 +178,25 @@
 
     var html = "";
     var ink = sp.ink, accent = sp.accent;
+    /* An audiobook's label sits at the foot of the spine, where these
+       designs put an ornament: the label takes its place. */
+    var foot = !book.audio;
 
     if (D.deco === "bands") {
       html += '<span class="sp-band" style="top:5.5%"></span><span class="sp-band thin" style="top:8.4%"></span>';
-      html += '<span class="sp-band thin" style="bottom:8.4%"></span><span class="sp-band" style="bottom:5.5%"></span>';
+      if (foot) html += '<span class="sp-band thin" style="bottom:8.4%"></span><span class="sp-band" style="bottom:5.5%"></span>';
       html += zone("t", D.t, textSpan("title", tFit, tf, ink));
       html += zone("a", D.a, textSpan("author", aFit, af, readable(sp.bg, accent, ink)));
     } else if (D.deco === "foot") {
-      html += '<span class="sp-foot"><i></i></span>';
+      html += '<span class="sp-foot">' + (foot ? "<i></i>" : "") + "</span>";
       html += zone("t", D.t, textSpan("title", tFit, tf, ink));
       html += zone("a", D.a, textSpan("author", aFit, af, ink, "opacity:.72"));
     } else if (D.deco === "foil") {
       var foil = foilColor(sp.bg, accent);
-      html += '<span class="sp-orn" style="top:5%;--c:' + foil + '"></span><span class="sp-orn" style="bottom:5%;--c:' + foil + '"></span>';
-      html += '<span class="sp-rule" style="top:9.5%;--c:' + foil + '"></span><span class="sp-rule" style="bottom:9.5%;--c:' + foil + '"></span>';
+      html += '<span class="sp-orn" style="top:5%;--c:' + foil + '"></span>';
+      if (foot) html += '<span class="sp-orn" style="bottom:5%;--c:' + foil + '"></span>';
+      html += '<span class="sp-rule" style="top:9.5%;--c:' + foil + '"></span>';
+      if (foot) html += '<span class="sp-rule" style="bottom:9.5%;--c:' + foil + '"></span>';
       html += zone("t", D.t, textSpan("title foil", tFit, tf, foil));
       html += zone("a", D.a, textSpan("author", aFit, af, foil, "opacity:.9"));
     } else if (D.deco === "head") {
@@ -202,9 +207,18 @@
     } else {
       html += zone("t", D.t, textSpan("title", tFit, tf, ink));
       html += zone("a", D.a, textSpan("author", aFit, af, ink, "opacity:.66;font-weight:500"));
-      html += '<span class="sp-dot"></span>';
+      if (foot) html += '<span class="sp-dot"></span>';
     }
     return html;
+  }
+
+  /* The label libraries stick on an audiobook's spine: a cream square near
+     the foot with a pair of headphones on it. Sized to the spine, so even a
+     sliver of a book shows it. */
+  function audioLabel(d) {
+    var s = Math.round(Math.max(7, Math.min(16, d.w * 0.68)));
+    return '<span class="sp-audio" style="width:' + s + "px;height:" + Math.round(s * 1.12) + 'px" aria-hidden="true">' +
+      SV.util.icon("audio", Math.max(5, Math.round(s * 0.78))) + "</span>";
   }
 
   /* One book. opts.tag picks the element ("button" on the shelf);
@@ -214,14 +228,14 @@
     var el = document.createElement(opts.tag || "button");
     if (el.tagName === "BUTTON") el.type = "button";
     var photo = book.spinePhoto;
-    el.className = "book fmt-" + book.format + (photo ? " is-photo" : " is-drawn") + (opts.cls ? " " + opts.cls : "");
+    el.className = "book fmt-" + (book.audio ? "audio is-audio" : book.format) + (photo ? " is-photo" : " is-drawn") + (opts.cls ? " " + opts.cls : "");
     el.style.width = d.w + "px";
     el.style.height = d.h + "px";
     el.style.setProperty("--bg", photo && book.photoColor ? book.photoColor : book.spine.bg);
     el.style.setProperty("--ink", book.spine.ink);
     el.style.setProperty("--accent", book.spine.accent);
     el.dataset.id = book.id;
-    el.setAttribute("aria-label", book.title + (book.author ? ", by " + book.author : ""));
+    el.setAttribute("aria-label", book.title + (book.author ? ", by " + book.author : "") + (book.audio ? ", audiobook" : ""));
 
     var inner = "";
     if (photo) {
@@ -230,7 +244,7 @@
     } else {
       inner = drawn(book, d);
     }
-    el.innerHTML = '<span class="sp">' + inner + '</span><i class="sp-light"></i>';
+    el.innerHTML = '<span class="sp">' + inner + "</span>" + (book.audio ? audioLabel(d) : "") + '<i class="sp-light"></i>';
 
     if (photo && !(opts.photo || SV.images.cached(SV.images.spineKey(book.id)))) hydrate(el, book.id);
     return el;

@@ -76,6 +76,39 @@
 
   function plural(n, one, many) { return num(n) + " " + (n === 1 ? one : (many || one + "s")); }
 
+  /* A listening time, short: 2480 → "41h 20m", 45 → "45m", 120 → "2h". */
+  function hm(minutes) {
+    var t = Math.max(0, Math.round(Number(minutes) || 0));
+    var h = Math.floor(t / 60), m = t % 60;
+    if (!h) return m + "m";
+    return num(h) + "h" + (m ? " " + m + "m" : "");
+  }
+
+  /* The same, spelled out for screen readers: "41 hours 20 minutes". */
+  function hmLong(minutes) {
+    var t = Math.max(0, Math.round(Number(minutes) || 0));
+    var h = Math.floor(t / 60), m = t % 60;
+    return [h ? plural(h, "hour") : "", m || !h ? plural(m, "minute") : ""].filter(Boolean).join(" ");
+  }
+
+  /* Small line icons, as SVG markup, drawn in currentColor. */
+  var ICONS = {
+    book: '<path d="M4 5.5C4 4.7 4.7 4 5.5 4H11v15H5.5c-.8 0-1.5.5-1.5 1.2zM20 5.5c0-.8-.7-1.5-1.5-1.5H13v15h5.5c.8 0 1.5.5 1.5 1.2z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/>',
+    audio: '<path d="M4.5 15v-2.5a7.5 7.5 0 0 1 15 0V15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><rect x="3" y="13.5" width="5" height="7.5" rx="2" fill="currentColor"/><rect x="16" y="13.5" width="5" height="7.5" rx="2" fill="currentColor"/>',
+    lock: '<rect x="5" y="10.5" width="14" height="10" rx="2.2" fill="currentColor"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" fill="none" stroke="currentColor" stroke-width="2.2"/>',
+    unlock: '<rect x="5" y="10.5" width="14" height="10" rx="2.2" fill="currentColor"/><path d="M8 10.5V8a4 4 0 0 1 7.6-1.7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
+    trash: '<path d="M5 7h14M10 7V5h4v2M7 7l1 13h8l1-13" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/>',
+    plus: '<path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>',
+    sparkle: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" fill="currentColor"/><path d="M18.5 15l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z" fill="currentColor"/>',
+    shelf: '<path d="M4 4h16v16H4zM4 12h16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M7 7v5M9.5 6v6M14 8v4M7 15v5M10 15.5v4.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>',
+    check: '<path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>'
+  };
+
+  function icon(name, size) {
+    var s = size || 18;
+    return '<svg viewBox="0 0 24 24" width="' + s + '" height="' + s + '" aria-hidden="true" focusable="false">' + (ICONS[name] || "") + "</svg>";
+  }
+
   /* "Andy Weir" → "Weir"; "Ursula K. Le Guin" → "Le Guin"; "Plato" → "Plato".
      The first of several authors is the one a spine carries. */
   var PARTICLES = /^(van|von|de|del|della|di|da|le|la|du|des|st\.?|bin|al|el|ten|ter)$/i;
@@ -185,7 +218,7 @@
     MONTHS: MONTHS, iso: iso, today: today, parse: parse, isDate: isDate,
     yearOf: yearOf, monthOf: monthOf, fmtDate: fmtDate,
     daysInYear: daysInYear, dayOfYear: dayOfYear,
-    esc: esc, clamp: clamp, num: num, plural: plural,
+    esc: esc, clamp: clamp, num: num, plural: plural, hm: hm, hmLong: hmLong, icon: icon,
     surname: surname, spineTitle: spineTitle,
     hexToRgb: hexToRgb, rgbToHex: rgbToHex, isHex: isHex, rgbToHsl: rgbToHsl, hslToRgb: hslToRgb,
     lum: lum, contrast: contrast, mix: mix, dist: dist,
