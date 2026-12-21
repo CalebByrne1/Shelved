@@ -3,12 +3,14 @@
 
      node test/logic.mjs
 
-   Loads util, store, decor, palette, lookup and importer into a bare
-   context (they are plain scripts that hang off a global SV) and checks
-   names, dates, sizes, packing, arranging, stats and pace, the save,
-   decorations and laying books out around them, shelf styles, audiobooks
-   and reading against listening, reading colors off pixels, CSV and
-   Goodreads parsing.
+   Loads util, store, the decorations, themes, rewards, palette, lookup and
+   importer into a bare context (they are plain scripts that hang off a
+   global SV) and checks names, dates, sizes, packing, arranging, stats and
+   pace, the save, decorations and laying books out around them, shelf
+   styles, audiobooks and reading against listening, reading colors off
+   pixels, CSV and Goodreads parsing, the Reading Pass — XP, tiers,
+   challenges, coins, the shop, what's given and never given twice — and
+   What's new.
    ========================================================================== */
 
 import { readFileSync } from "node:fs";
@@ -19,7 +21,7 @@ const ROOT = join(import.meta.dirname, "..");
 
 function fresh(globals = {}) {
   const ctx = vm.createContext({ console, ...globals });
-  for (const f of ["util", "store", "decor", "palette", "lookup", "importer"]) {
+  for (const f of ["util", "store", "decor", "decor-worlds", "decor-rare", "themes", "rewards", "palette", "lookup", "importer"]) {
     vm.runInContext(readFileSync(join(ROOT, "js", f + ".js"), "utf8"), ctx, { filename: f + ".js" });
   }
   const mem = {};
@@ -578,6 +580,154 @@ function eq(name, got, want) { check(name, JSON.stringify(got) === JSON.stringif
   const head = "Title,Author,Binding,Number of Pages,Date Read,Exclusive Shelf,My Rating";
   const r = I.goodreads([head, '"Project Hail Mary",Andy Weir,Audible Audio,,2026/02/02,read,5', '"Dune",Frank Herbert,Paperback,600,2026/02/03,read,4'].join("\n"), []);
   eq("goodreads: an audiobook comes in as one", r.books.map((b) => [b.title, !!b.audio]), [["Project Hail Mary", true], ["Dune", false]]);
+}
+
+/* ------------------------------------------- the Reading Pass: what's in it */
+{
+  const { SV } = fresh();
+  const S = SV.store, R = SV.rewards, D = SV.decor, T = SV.themes;
+
+  eq("pass: a reward for every tier", R.PASS.length, R.TIERS);
+  check("pass: every tier pays coins or an item", R.PASS.every((p) => (p.coins > 0) !== !!p.item));
+  const passItems = R.PASS.filter((p) => p.item).map((p) => p.item);
+  const chItems = R.CHALLENGES.map((c) => c.item);
+  eq("pass: every prize exists, and can't be bought", passItems.concat(chItems).filter((id) => { const it = R.item(id); return !it || !it.excl || it.cost; }), []);
+  check("pass: no prize is given twice", new Set(passItems.concat(chItems)).size === passItems.length + chItems.length);
+  check("pass: the big tiers are themes", ["starlit", "wizard", "dragonkeep"].every((id) => passItems.includes(id) && R.item(id).theme));
+  const earned = S.LOOKS.filter((l) => l.excl).map((l) => l.id).concat(D.ITEMS.filter((d) => d.excl).map((d) => d.id));
+  eq("pass: everything earned-only has a way to earn it", earned.filter((id) => !R.where(id)), []);
+  eq("rare decorations are all earned-only", D.ITEMS.filter((d) => d.group === "Rare" && !d.excl).map((d) => d.id), []);
+  eq("where: a tier, or a challenge's level IV", [R.where("dragonkeep"), R.where("gramophone").challenge.id, R.where("walnut")], [{ tier: 30 }, "hours", null]);
+
+  check("challenges: nine, with unique ids", R.CHALLENGES.length === 9 && new Set(R.CHALLENGES.map((c) => c.id)).size === 9);
+  eq("challenges: four goals each, each harder", R.CHALLENGES.filter((c) => !(c.goals.length === 4 && c.goals.every((g, i) => i === 0 || g > c.goals[i - 1]))).map((c) => c.id), []);
+  check("challenges: each says its goal in words", R.CHALLENGES.every((c) => c.goals.every((g) => typeof c.say(g) === "string" && c.say(g).length > 5)));
+  eq("challenges: level rewards", [R.levelReward(R.challenge("books"), 1), R.levelReward(R.challenge("books"), 3), R.levelReward(R.challenge("books"), 4)],
+    [{ coins: 50 }, { coins: 200 }, { item: "flying-books" }]);
+  eq("label", [R.label({ tier: 4 }), R.label({ challenge: R.challenge("binge"), level: 2 })], ["Tier 4", "Binge Reader II"]);
+  eq("past tier 30, every tier is coins", R.tierReward(31), { coins: R.BONUS_COINS });
+
+  const shop = R.shop();
+  check("shop: themes, finishes and decorations", shop.themes.length >= 5 && shop.finishes.length >= 5 && shop.decor.length >= 10, shop);
+  eq("shop: everything has a price, and nothing earned-only is in it", shop.themes.concat(shop.finishes, shop.decor).filter((id) => { const it = R.item(id); return !(it.cost > 0) || it.excl; }), []);
+  check("shop: something for every budget", shop.decor.some((id) => R.item(id).cost <= 150) && shop.themes.some((id) => R.item(id).cost >= 1000));
+
+  const themes = S.LOOKS.filter((l) => l.theme);
+  check("themes: at least ten", themes.length >= 10, themes.length);
+  eq("themes: each has a topper, a tagline and something in the air", themes.filter((l) => !(T.has(l.id) && l.tag && T.fx(l.fx, 0).includes("<b"))).map((l) => l.id), []);
+  eq("themes: toppers draw, with no ids to clash on the page", themes.filter((l) => { const s = T.topper(l.id); return !/^<svg[\s\S]*<\/svg>$/.test(s) || /\sid=/.test(s); }).map((l) => l.id), []);
+  check("themes: a plain style has no topper, and nonsense is nothing", T.topper("walnut") === "" && T.topper("constructor") === "" && !T.has("constructor") && T.fx("constructor", 0) === "");
+  check("themes: the same row's particles land in the same places", T.fx("snow", 2) === T.fx("snow", 2) && T.fx("snow", 2) !== T.fx("snow", 3));
+  check("every style is in a listed group", S.LOOKS.every((l) => S.LOOK_GROUPS.includes(l.group)));
+  check("every decoration is in a listed group, including the new ones", D.ITEMS.every((d) => D.GROUPS.includes(d.group)) && ["Dragons", "Wizardry", "Faerie", "Legends", "Rare"].every((g) => D.ITEMS.filter((d) => d.group === g).length >= 6));
+  check("dragons: at least six", D.ITEMS.filter((d) => /dragon/.test(d.id)).length >= 6);
+}
+
+/* ---------------------------------------- the Reading Pass: coins & items */
+{
+  const { SV, mem, storage } = fresh();
+  const S = SV.store, R = SV.rewards;
+  const saved = () => JSON.parse(mem["shelved.v1"]);
+
+  check("free things are yours from the start", S.usable("walnut") && S.usable("fern") && S.usable("red-dragon") && S.usable("owl-letter"));
+  check("shop and earned things aren't, until you own them", !S.usable("rosethorn") && !S.usable("black-dragon") && !S.usable("dragonkeep") && !S.usable("phoenix"));
+  check("built-in names are nothing you own or were given", !S.owns("constructor") && !SV.decor.get("constructor") && !S.isClaimed("constructor") && !S.isClaimed("__proto__"));
+  check("setLook: a style you don't have is refused", !S.setLook("rosethorn") && S.state.look === "walnut");
+  check("addDecor: a decoration you don't have is refused", S.addDecor({ kind: "phoenix" }) === null);
+  check("a brand-new user didn't exist before", !S.existed);
+
+  eq("a season starts with tier 1's coins", R.sync("2026-03-01").map((g) => [g.key, g.coins]), [["2026:t:1", 100]]);
+  eq("coins are saved", saved().coins, 100);
+  eq("nothing is given twice", R.sync("2026-03-01"), []);
+
+  eq("bookXP: 200, plus a point a page", R.bookXP({ pages: 300 }), 500);
+  eq("bookXP: pages count up to 1,200", R.bookXP({ pages: 5000 }), 1400);
+  eq("bookXP: an audiobook's length counts as pages", R.bookXP({ audio: true, minutes: 600 }), 200 + Math.round(10 * S.LISTEN_PPH));
+
+  S.add({ title: "A", author: "One Author", pages: 300, finished: "2026-01-10", rating: 4 });
+  S.add({ title: "B", author: "Two Author", audio: true, minutes: 600, finished: "2026-02-03", rating: 5 });
+  const c = S.add({ title: "C", author: "Three Author", pages: 450, finished: "2026-02-20" });
+  const s = R.season(2026);
+  const lv = {};
+  s.challenges.forEach((x) => { lv[x.c.id] = [x.value, x.level]; });
+  eq("challenges: measured from the year's books", lv, {
+    books: [3, 1], pages: [750, 0], hours: [10, 1], months: [2, 0], long: [450, 1], authors: [3, 1], both: [1, 1], rated: [2, 0], binge: [2, 1]
+  });
+  const xp = 500 + (200 + Math.round(10 * S.LISTEN_PPH)) + 650 + 6 * 150;
+  eq("season: XP from books and challenge levels", [s.xp, s.tier, s.into], [xp, Math.floor(xp / 1000) + 1, xp % 1000]);
+  eq("season: the next goal", s.challenges.find((x) => x.c.id === "books").goal, 12);
+
+  const got = R.sync("2026-03-01");
+  eq("sync: tiers then challenge levels", got.map((g) => g.key), ["2026:t:2", "2026:t:3", "2026:c:books:1", "2026:c:hours:1", "2026:c:long:1", "2026:c:authors:1", "2026:c:both:1", "2026:c:binge:1"]);
+  eq("sync: tier 3 is an item", got[1].item, "emerald-dragon");
+  check("sync: the item is yours, and saved", S.owns("emerald-dragon") && S.usable("emerald-dragon") && saved().owned["emerald-dragon"] === 1);
+  eq("sync: coins add up", S.state.coins, 100 + 50 + 6 * 50);
+  check("sync: what was given is remembered", saved().claimed["2026:c:binge:1"] === 1 && S.isClaimed("2026:t:3"));
+  check("an earned decoration can go on the shelf", S.addDecor({ kind: "emerald-dragon" }) !== null);
+
+  S.remove(c.id);
+  eq("deleting a book takes nothing back", [R.sync("2026-03-01"), S.state.coins, S.owns("emerald-dragon")], [[], 450, true]);
+
+  /* Another season: a prize you already have comes as coins. */
+  for (let i = 0; i < 3; i++) S.add({ title: "Long " + i, author: "Same Person", pages: 1200, finished: "2025-05-0" + (i + 1) });
+  const old = R.sync("2025-06-01");
+  const t3 = old.find((g) => g.key === "2025:t:3");
+  eq("a prize you already own pays coins instead", [t3.item, t3.dupe, t3.coins], [null, "emerald-dragon", R.dupeCoins("emerald-dragon")]);
+  eq("dupe coins: decoration, finish, theme", [R.dupeCoins("phoenix"), R.dupeCoins("opal"), R.dupeCoins("starlit")], [250, 400, 600]);
+  const long4 = old.find((g) => g.key === "2025:c:long:4");
+  check("level IV pays its rare decoration", long4 && long4.item === "treasure-hoard" && S.owns("treasure-hoard"));
+  check("seasons are kept apart", old.every((g) => g.key.startsWith("2025:")) && R.season(2025).books === 3);
+
+  /* The shop. */
+  const before = S.state.coins;
+  eq("buy: not enough coins", S.buy("rosethorn"), before >= 1200 ? "ok" : "short");
+  const coins0 = S.state.coins;
+  eq("buy: a decoration", S.buy("black-dragon"), "ok");
+  eq("buy: it costs what it says", coins0 - S.state.coins, SV.decor.get("black-dragon").cost);
+  check("buy: it's yours, and saved", S.usable("black-dragon") && saved().owned["black-dragon"] === 1 && saved().coins === S.state.coins);
+  eq("buy: twice", S.buy("black-dragon"), "owned");
+  eq("buy: earned-only, free, or unknown things aren't for sale", [S.buy("phoenix"), S.buy("dragonkeep"), S.buy("walnut"), S.buy("fern"), S.buy("nope"), S.buy("constructor")], ["no", "no", "no", "no", "no", "no"]);
+  S.addCoins(-1e9);
+  eq("coins never go below zero", S.state.coins, 0);
+  eq("buy: with no coins", S.buy("pearl"), "short");
+  S.addCoins(1e9);
+  eq("coins are capped", S.state.coins, 9999999);
+
+  /* Loading a save. */
+  const n = S.normalize({ books: [], coins: "12.6", owned: { rosethorn: 1, "Bad Key!": 1, phoenix: 0 }, claimed: { "2026:t:1": 1, ["x".repeat(41)]: 1 }, seen: "2026-12-reading-pass",
+    look: "rosethorn", decor: [{ kind: "phoenix" }, { kind: "rosethorn" }, { kind: "fern" }] });
+  eq("normalize: coins, owned, claimed, seen", [n.coins, n.owned, n.claimed, n.seen], [13, { rosethorn: 1 }, { "2026:t:1": 1 }, "2026-12-reading-pass"]);
+  eq("normalize: a style you own is kept", n.look, "rosethorn");
+  eq("normalize: a decoration you don't own is dropped", n.decor.map((d) => d.kind), ["rosethorn", "fern"]);
+  eq("normalize: nonsense", ["coins", "owned", "claimed", "seen"].map((k) => S.normalize({ books: [], coins: -4, owned: ["a"], claimed: "x", seen: "<b>" })[k]), [0, {}, {}, ""]);
+  eq("normalize: a style you don't own falls back to walnut", S.normalize({ books: [], look: "dragonkeep" }).look, "walnut");
+  eq("normalize: an older save has none of it", ["coins", "owned", "claimed", "seen"].map((k) => S.normalize({ books: [] })[k]), [0, {}, {}, ""]);
+
+  const I = SV.importer;
+  const oldBackup = I.readBackup(JSON.stringify({ app: "shelved", state: { books: [] } }));
+  const newBackup = I.readBackup(JSON.stringify({ app: "shelved", state: { books: [], coins: 40, owned: { opal: 1 } } }));
+  eq("a backup from before the Reading Pass says so, so restoring it keeps your coins", [oldBackup.hasRewards, newBackup.hasRewards, newBackup.state.coins, newBackup.state.owned], [false, true, 40, { opal: 1 }]);
+
+  storage.setItem("shelved.v1", JSON.stringify({ v: 1, books: [] }));
+  S.load();
+  check("a save from before the update existed", S.existed);
+  S.setSeen("2026-12-reading-pass");
+  eq("setSeen is saved", saved().seen, "2026-12-reading-pass");
+}
+
+/* ----------------------------------------------------------- what's new */
+{
+  const { SV } = fresh();
+  const ctx = { console };
+  vm.createContext(ctx);
+  ctx.SV = SV;
+  vm.runInContext(readFileSync(join(ROOT, "js", "news.js"), "utf8"), ctx, { filename: "news.js" });
+  const N = ctx.SV.news, U = SV.util;
+  const ids = N.RELEASES.map((r) => r.id);
+  check("news: at least one release, newest first", ids.length >= 1 && N.latest() === N.RELEASES[0]);
+  check("news: ids are unique, and ones the save keeps", new Set(ids).size === ids.length && ids.every((id) => /^[a-z0-9-]{1,40}$/.test(id)));
+  eq("news: each item has an icon, a title and a little text", N.RELEASES.flatMap((r) => r.items).filter((it) => !(U.icon(it.icon).length > U.icon("no-such-icon").length && it.title && it.text && it.text.length < 200)).map((it) => it.title), []);
+  check("news: a short list, not an essay", N.RELEASES.every((r) => r.items.length >= 1 && r.items.length <= 6));
 }
 
 /* ---------------------------------------------------------------- done */

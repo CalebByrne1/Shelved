@@ -12,12 +12,19 @@
    Things that give off light have a `glow` ([x, y, radius] in the
    drawing's own px): the shelf paints a soft pool of light there, over the
    shadow on the shelf. A `flame` class on a flame makes it flicker (unless
-   Reduce Motion is on).
+   Reduce Motion is on). `glowColor` ("r, g, b") tints that pool, for a
+   light that isn't a flame.
+
+   Most decorations are free. One with a `cost` is bought with coins in the
+   Reading Pass shop; one marked `excl` is only ever earned — the Reading
+   Pass and the challenges (rewards.js) hand those out. The animated ones
+   move with the a-* classes in style.css.
    ========================================================================== */
 (function (root) {
   var SV = root.SV = root.SV || {};
 
-  var GROUPS = ["Plants", "Cozy", "Curios", "Art", "Animals", "Bookish", "Seasonal"];
+  /* The first five fill in from decor-worlds.js and decor-rare.js. */
+  var GROUPS = ["Dragons", "Wizardry", "Faerie", "Legends", "Rare", "Plants", "Cozy", "Curios", "Art", "Animals", "Bookish", "Seasonal"];
 
   /* Bits several drawings share. */
   function pot(x, y, w, h, body, rim) {
@@ -586,10 +593,19 @@
       '<ellipse cx="30" cy="57" rx="7" ry="2" fill="#e2dbcf"/>' }
   ];
 
-  var BY_ID = {};
+  var BY_ID = Object.create(null);   /* so "constructor" is no decoration */
   ITEMS.forEach(function (d) { BY_ID[d.id] = d; });
 
   function get(id) { return BY_ID[id] || null; }
+
+  /* More drawings, from decor-worlds.js and decor-rare.js. */
+  function register(list) {
+    list.forEach(function (d) {
+      if (BY_ID[d.id]) return;
+      BY_ID[d.id] = d;
+      ITEMS.push(d);
+    });
+  }
 
   /* The drawing at shelf size, or scaled (k) for the catalogue. */
   function svg(id, k) {
@@ -600,5 +616,8 @@
       '" aria-hidden="true" focusable="false">' + d.art + "</svg>";
   }
 
-  SV.decor = { GROUPS: GROUPS, ITEMS: ITEMS, get: get, svg: svg };
+  SV.decor = {
+    GROUPS: GROUPS, ITEMS: ITEMS, get: get, svg: svg, register: register,
+    parts: { pot: pot, flame: flame, leaf: leaf, tulip: tulip, star: star, dots: dots }
+  };
 })(typeof window !== "undefined" ? window : globalThis);

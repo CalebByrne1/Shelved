@@ -10,6 +10,10 @@
        sort:  "date",                  how the shelf is arranged
        look:  "walnut",                what the bookcase is made of (LOOKS)
        decor: [ Decor, ... ]           ornaments on the bookcase, every year
+       coins: 0,                       Reading Pass coins to spend in the shop
+       owned: { "black-dragon": 1 },   shop and reward items you have
+       claimed: { "2026:t:3": 1 },     rewards already given (rewards.js keys)
+       seen:  "2026-12-pass"           the newest What's New you've seen
      }
 
    A Decor:
@@ -109,7 +113,13 @@
   var SORTS = ["date", "color", "author", "size"];
 
   /* What the bookcase can be made of. The look of each is in style.css
-     ([data-look=…]); this is the list, its order, and its groups. */
+     ([data-look=…]); this is the list, its order, and its groups.
+
+     Most are free. One with a `cost` is bought with coins in the Reading
+     Pass shop; one marked `excl` is only ever earned (rewards.js says
+     where). A theme dresses the whole bookcase for a kind of story: a
+     topper over the crown (themes.js) and, with `fx`, something drifting
+     across the back — embers, motes, sparks, stars, snow, petals or cards (themes.js). */
   var LOOKS = [
     { id: "walnut",    name: "Walnut",        group: "Wood" },
     { id: "oak",       name: "Oak",           group: "Wood" },
@@ -134,9 +144,41 @@
     { id: "glass",     name: "Glass",         group: "Metal & stone" },
     { id: "loft",      name: "Brick & iron",  group: "Something different" },
     { id: "bamboo",    name: "Bamboo",        group: "Something different" },
-    { id: "lacquer",   name: "Red lacquer",   group: "Something different" }
+    { id: "lacquer",   name: "Red lacquer",   group: "Something different" },
+
+    { id: "dragonkeep", name: "Dragon Keep",     group: "Themes", theme: true, excl: true, fx: "embers",
+      tag: "Dragons, daggers and a fortress on the cliffs." },
+    { id: "starlit",    name: "Starlit Court",   group: "Themes", theme: true, excl: true, fx: "stars",
+      tag: "Wings at night, and a city of starlight." },
+    { id: "wizard",     name: "Wizard School",   group: "Themes", theme: true, excl: true, fx: "motes",
+      tag: "Floating candles and a castle full of spells." },
+    { id: "rosethorn",  name: "Rose & Thorn",    group: "Themes", theme: true, cost: 1200, fx: "petals",
+      tag: "Faerie bargains, roses and thorns." },
+    { id: "wardrobe",   name: "Winter Wardrobe", group: "Themes", theme: true, cost: 1200, fx: "snow",
+      tag: "Through the wardrobe and into the snow." },
+    { id: "wonderland", name: "Wonderland",      group: "Themes", theme: true, cost: 900, fx: "cards",
+      tag: "Curiouser and curiouser." },
+    { id: "lion",       name: "Lion’s Den",      group: "Themes", theme: true, cost: 700, fx: "sparks",
+      tag: "Crimson and gold, for the brave." },
+    { id: "serpent",    name: "Serpent’s Lair",  group: "Themes", theme: true, cost: 700, fx: "sparks",
+      tag: "Emerald and silver, for the ambitious." },
+    { id: "eagle",      name: "Eagle’s Tower",   group: "Themes", theme: true, cost: 700, fx: "sparks",
+      tag: "Blue and bronze, for the clever." },
+    { id: "badger",     name: "Badger’s Burrow", group: "Themes", theme: true, cost: 700, fx: "sparks",
+      tag: "Gold and black, for the loyal." },
+
+    { id: "rosegold",  name: "Rose gold",      group: "Special finishes", cost: 450 },
+    { id: "pearl",     name: "Pearl",          group: "Special finishes", cost: 450 },
+    { id: "velvet",    name: "Emerald velvet", group: "Special finishes", cost: 500 },
+    { id: "sunset",    name: "Sunset ombré",   group: "Special finishes", cost: 500 },
+    { id: "stained",   name: "Stained glass",  group: "Special finishes", cost: 600 },
+    { id: "neon",      name: "Neon",           group: "Special finishes", cost: 600 },
+    { id: "ebony",     name: "Gilded ebony",   group: "Special finishes", excl: true },
+    { id: "opal",      name: "Opal",           group: "Special finishes", excl: true },
+    { id: "aurora",    name: "Aurora",         group: "Special finishes", excl: true }
   ];
   var LOOK_IDS = LOOKS.map(function (l) { return l.id; });
+  var LOOK_GROUPS = ["Themes", "Wood", "Painted", "Metal & stone", "Something different", "Special finishes"];
 
   var MAX_DECOR = 80;
 
@@ -147,7 +189,12 @@
      shelf has always had, unlocked, so it sits where it always sat. */
   function seedDecor() { return [{ id: "plant", kind: "fern", locked: false, row: 0, x: 1 }]; }
 
-  function blank() { return { v: 1, books: [], goals: {}, sort: "date", look: "walnut", decor: seedDecor() }; }
+  function blank() {
+    return { v: 1, books: [], goals: {}, sort: "date", look: "walnut", decor: seedDecor(), coins: 0, owned: {}, claimed: {}, seen: "" };
+  }
+
+  /* true when load() found a save — someone who used the app before. */
+  var existed = false;
 
   /* --------------------------------------------------------- the spine */
 
@@ -237,19 +284,35 @@
       });
     }
     if (SORTS.indexOf(raw.sort) >= 0) s.sort = raw.sort;
-    if (LOOK_IDS.indexOf(raw.look) >= 0) s.look = raw.look;
+    var coins = Math.round(Number(raw.coins));
+    s.coins = coins > 0 && coins < 1e7 ? coins : 0;
+    s.owned = keySet(raw.owned, /^[a-z0-9-]{1,30}$/, 600);
+    s.claimed = keySet(raw.claimed, /^[a-z0-9:-]{1,40}$/, 4000);
+    s.seen = typeof raw.seen === "string" && /^[a-z0-9-]{1,40}$/.test(raw.seen) ? raw.seen : "";
+    if (LOOK_IDS.indexOf(raw.look) >= 0 && usable(raw.look, s.owned)) s.look = raw.look;
     if (Array.isArray(raw.decor)) {
       var ids = {};
       s.decor = [];
       raw.decor.forEach(function (d) {
         var n = normDecor(d);
-        if (!n || s.decor.length >= MAX_DECOR) return;
+        if (!n || s.decor.length >= MAX_DECOR || !usable(n.kind, s.owned)) return;
         while (ids[n.id]) n.id = U.uid();
         ids[n.id] = true;
         s.decor.push(n);
       });
     }
     return s;
+  }
+
+  /* { key: 1, … } with only well-formed keys, at most max of them. */
+  function keySet(raw, re, max) {
+    var out = {}, n = 0;
+    if (raw && typeof raw === "object" && !Array.isArray(raw)) {
+      Object.keys(raw).forEach(function (k) {
+        if (raw[k] && re.test(k) && n < max) { out[k] = 1; n++; }
+      });
+    }
+    return out;
   }
 
   function normDecor(d) {
@@ -274,6 +337,7 @@
   function load() {
     var raw = null;
     try { raw = JSON.parse(storage && storage.getItem(KEY)); } catch (e) { raw = null; }
+    existed = !!(raw && typeof raw === "object");
     state = normalize(raw);
     return state;
   }
@@ -347,7 +411,7 @@
   /* ------------------------------------------------- look & decorations */
 
   function setLook(id) {
-    if (LOOK_IDS.indexOf(id) < 0) return false;
+    if (LOOK_IDS.indexOf(id) < 0 || !usable(id)) return false;
     state.look = id;
     save();
     return true;
@@ -358,6 +422,49 @@
     return LOOKS[0];
   }
 
+  function findLook(id) {
+    for (var i = 0; i < LOOKS.length; i++) if (LOOKS[i].id === id) return LOOKS[i];
+    return null;
+  }
+
+  /* ------------------------------------------------ coins & collection */
+
+  /* A shelf style or decoration you can use: a free one, or one you own.
+     (A decoration kind the catalogue doesn't know is let through, so a
+     save from a newer version keeps it rather than losing it.) */
+  function usable(id, owned) {
+    owned = owned || state.owned;
+    var it = findLook(id) || (SV.decor && SV.decor.get(id));
+    if (!it) return true;
+    return !(it.cost || it.excl) || has(owned, id);
+  }
+
+  /* Own keys only, so "constructor" is never something you have. */
+  function has(set, key) { return Object.prototype.hasOwnProperty.call(set, key) && !!set[key]; }
+  function owns(id) { return has(state.owned, id); }
+
+  /* These change the save but leave saving to the caller, which may make
+     several changes at once (rewards.js). */
+  function own(id) { state.owned[id] = 1; }
+  function addCoins(n) { state.coins = Math.max(0, Math.min(9999999, state.coins + Math.round(n))); }
+  function isClaimed(key) { return has(state.claimed, key); }
+  function claim(key) { state.claimed[key] = 1; }
+
+  /* Buy a shop item. Returns "ok", "owned", "short" (not enough coins) or
+     "no" (not for sale). */
+  function buy(id) {
+    var it = findLook(id) || (SV.decor && SV.decor.get(id));
+    if (!it || !it.cost || it.excl) return "no";
+    if (owns(id)) return "owned";
+    if (state.coins < it.cost) return "short";
+    state.coins -= it.cost;
+    state.owned[id] = 1;
+    save();
+    return "ok";
+  }
+
+  function setSeen(v) { state.seen = v; save(); }
+
   function getDecor(id) {
     for (var i = 0; i < state.decor.length; i++) if (state.decor[i].id === id) return state.decor[i];
     return null;
@@ -367,7 +474,7 @@
   function addDecor(d) {
     if (state.decor.length >= MAX_DECOR) return null;
     var n = normDecor(Object.assign({ id: U.uid() }, d));
-    if (!n) return null;
+    if (!n || !usable(n.kind)) return null;
     while (getDecor(n.id)) n.id = U.uid();
     state.decor.push(n);
     save();
@@ -765,8 +872,11 @@
     KEY: KEY, FORMATS: FORMATS, FORMAT_KEYS: FORMAT_KEYS, SCALE: SCALE, MAX_H: MAX_H,
     DEFAULT_PAGES: DEFAULT_PAGES, CLOTH: CLOTH, STYLES: STYLES, SORTS: SORTS,
     AUDIO: AUDIO, READ_PPH: READ_PPH, LISTEN_PPH: LISTEN_PPH,
-    LOOKS: LOOKS, MAX_DECOR: MAX_DECOR, DECOR_PAD: DECOR_PAD,
+    LOOKS: LOOKS, LOOK_GROUPS: LOOK_GROUPS, MAX_DECOR: MAX_DECOR, DECOR_PAD: DECOR_PAD,
     get state() { return state; },
+    get existed() { return existed; },
+    findLook: findLook, usable: usable, owns: owns, own: own, addCoins: addCoins,
+    isClaimed: isClaimed, claim: claim, buy: buy, setSeen: setSeen,
     setStorage: setStorage, load: load, save: save, replace: replace, normalize: normalize,
     normBook: normBook, autoSpine: autoSpine, inkFor: inkFor,
     get: get, add: add, update: update, remove: remove, restore: restore,

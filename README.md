@@ -2,7 +2,8 @@
 
 Every book you finish in a year, read or listened to, standing spine-out on a
 bookshelf you can dress up and build from the material you like, with a running
-count at the top. Built for a phone and installed to the home screen
+count at the top. Reading earns your way up a yearly Reading Pass of coins,
+challenges, rare decorations and whole bookcase themes. Built for a phone and installed to the home screen
 like an app. Everything lives in the browser on your device and works offline.
 There is no server and there are no dependencies, only files a browser opens.
 Book details and covers come from [Open Library](https://openlibrary.org)
@@ -103,9 +104,13 @@ yet gets a reminder with an **Add length** button.
 **Decorate** at the top (or tap any decoration) dims the books and shows every
 decoration with a padlock.
 
-- **Add decoration** opens 52 of them in seven groups: plants, cozy things,
-  curios, art, animals, bookish things and seasonal ones. Tap one and it stands
-  in the first free space after your books.
+- **Add decoration** opens 106 of them in twelve groups: dragons, wizardry,
+  faerie things, legends, rare ones, plants, cozy things, curios, art,
+  animals, bookish things and seasonal ones. Tap one and it stands in the
+  first free space after your books. One with a padlock isn't yours yet: it
+  shows its price in coins, or the tier or challenge that earns it, and
+  tapping it opens its page with a way to get it (see the Reading Pass,
+  below).
 - **Drag** a decoration to any spot on any shelf, or below the last shelf to
   start a new one. Where you drop it, it **locks**. A locked decoration stays
   put, and books, including every one you add later, fill in around it.
@@ -117,17 +122,97 @@ decoration with a padlock.
 - **Done** puts everything back.
 
 **Shelf style** (in decorate mode, or **⋯ → Your shelf**) changes what the
-bookcase is made of. Change it as often as you like. There are 24:
+bookcase is made of. Change it as often as you like. There are 43:
 
+- **Themes:** the whole bookcase dressed for a kind of story, with something
+  standing on top and something drifting behind the books. Dragon Keep
+  (embers), Starlit Court (stars), Wizard School (candlelight), Rose & Thorn
+  (falling petals), Winter Wardrobe (snow), Wonderland (tumbling cards), and
+  four house colors, Lion's Den, Serpent's Lair, Eagle's Tower and Badger's
+  Burrow (sparks in their colors)
 - **Wood:** walnut, oak, cherry, mahogany, espresso, birch, pine, driftwood
 - **Painted:** chalk white, matte black, sage, navy, blush, mustard, teal
 - **Metal & stone:** brushed steel on a pegboard, brass, copper, marble,
   concrete, glass shelves
 - **Something different:** brick & iron, bamboo, red lacquer
+- **Special finishes:** rose gold, pearl, emerald velvet, sunset ombré,
+  stained glass, neon, and three that are only earned: gilded ebony, opal and
+  a moving aurora
+
+Tapping a style you don't have yet previews it at the top without changing
+your bookcase, with a **Buy it** or **How to get it** button under it.
 
 The shelf style and decorations belong to the bookcase, not a year, so every
 year's shelf shares them. Erasing your books keeps them, and a backup saves
 them.
+
+## The Reading Pass
+
+Tap the **coin button** at the top (or **⋯ → Reading Pass**). It works like a
+game's season pass: reading moves you up 30 tiers, and every tier has a
+reward.
+
+- **A season is a calendar year.** On January 1 the XP and challenges start
+  again from nothing. Everything you've earned stays yours.
+- **XP.** Finishing a book earns 200 XP, plus 1 for each page, up to 1,200 for
+  the pages. An audiobook's length counts as the pages it would be. Every
+  1,000 XP is a tier.
+- **Tiers** pay coins most of the time, and sometimes something you can't buy:
+  a dragon at tier 3, rare decorations, the three earned-only finishes, and
+  whole themes at tiers 10 (Starlit Court), 20 (Wizard School) and 30 (Dragon
+  Keep). Past tier 30, every tier is 50 coins.
+- **Challenges** are nine goals for the year, four levels each:
+
+  | Challenge | I | II | III | IV | Level IV prize |
+  |---|---|---|---|---|---|
+  | Bookworm: books finished | 3 | 12 | 24 | 52 | Flying books |
+  | Page Turner: pages read | 1,000 | 4,000 | 8,000 | 15,000 | Enchanted hourglass |
+  | All Ears: hours listened | 5 | 20 | 50 | 100 | Gramophone |
+  | Steady Reader: months with a book | 3 | 6 | 9 | 12 | Orrery |
+  | Doorstopper: one book of this many pages | 400 | 600 | 800 | 1,000 | Treasure hoard |
+  | Many Voices: different authors | 3 | 8 | 15 | 30 | Wisp lantern |
+  | Both Worlds: read this many and listen to this many | 1 | 3 | 6 | 12 | Lightning in a jar |
+  | Critic: books given stars | 3 | 10 | 25 | 50 | Enchanted rose |
+  | Binge Reader: books in one month | 2 | 3 | 5 | 8 | Hatching egg |
+
+  Levels I–III pay 50, 100 and 200 coins and 150–600 XP. Level IV pays 1,200
+  XP and a rare, animated decoration found nowhere else.
+- **The shop** sells decorations (100–300 coins), special finishes
+  (450–600) and seven of the themes (700–1,200). Buying asks first.
+- **Celebrations.** Something new opens a reveal with a **Use it now** or
+  **Place it on your shelf** button. Coins alone get a small banner at the
+  top. Either waits until you've closed whatever sheet is open.
+
+Rewards are worked out from your books, and what's been handed out is
+remembered separately, so nothing is given twice and nothing is taken back
+when you delete a book. A prize you already own (a theme earned last season)
+comes as coins instead: 250 for a decoration, 400 for a finish, 600 for a
+theme. Coins and your collection are kept through erasing your books, and
+saved in a backup. Restoring an older backup from before the Reading Pass
+keeps what you've earned.
+
+### Names inspired by books, not taken from them
+
+The themes and decorations nod to popular series (dragon riders, faerie
+courts, a school for wizards, a wardrobe into winter, Wonderland) without
+using any series' name, crest or logo. Apple rejects apps that use other
+people's trademarks or characters without permission (App Store Review
+Guideline 5.2), so everything has its own name: "Wizard School", "Lion's
+Den", "Black morningstar-tail". The names are plain strings in
+`js/store.js` and the `js/decor-*.js` files if you want to change them.
+
+## What's new
+
+After a big update, someone who already had the app sees a short **What's
+new** sheet the first time they open it: a few plain lines on what's new and
+where to find it, and a button that takes them there. Someone new doesn't see
+it. **⋯ → What's new** shows it again any time.
+
+To announce an update, add an entry to the top of `RELEASES` in
+`js/news.js` with a new `id`, a title, up to five short items (an icon, a
+title, one or two sentences) and, if you like, a button. Then bump `sw.js` as
+for any change. Small fixes, security updates and tidying don't get an entry:
+only things people will notice.
 
 ## Bringing in books you've already read
 
@@ -147,8 +232,15 @@ index.html            markup only
 style.css             all styling; the color tokens are at the top
 js/util.js            dates, colors, text helpers
 js/store.js           the book records, localStorage, sorting, sizes, stats,
-                      laying books out around decorations, shelf styles
-js/decor.js           the 52 decorations, drawn as SVG
+                      laying books out around decorations, shelf styles,
+                      coins and what you own
+js/decor.js           decorations, drawn as SVG: the original 52
+js/decor-worlds.js    dragons, wizardry, faerie and legends
+js/decor-rare.js      the rare, animated ones you can only earn
+js/themes.js          a theme's topper and the particles behind the books
+js/rewards.js         the Reading Pass rules: XP, tiers, challenges, coins
+js/pass.js            the Reading Pass screens, the shop, reveals, banners
+js/news.js            What's new, and the list of releases
 js/images.js          covers and spine photos in IndexedDB
 js/palette.js         reading a spine's colors off a cover or photo
 js/lookup.js          Open Library and Apple Books search, and covers
@@ -199,14 +291,18 @@ npm run test:browser   the real app in headless Chrome or Edge
 
 There is nothing to install. Node 22 or newer is the only requirement.
 
-**test/logic.mjs** loads util, store, decor, palette, lookup and importer into a bare
-Node context and checks the arithmetic: dates and years, surnames for sorting,
-shortening titles for a spine, book sizes and how they pack into rows, laying
-books out around locked decorations, the decorations and shelf styles and how
-they're saved, audiobook sizes and the read/listened stats and comparison, the
-color sort, pace against a goal, reading a spine color off a cover's pixels,
-Open Library and Apple Books results and how they merge, and the Goodreads
-and backup parsers.
+**test/logic.mjs** loads util, store, the decorations, themes, rewards,
+palette, lookup and importer into a bare Node context and checks the
+arithmetic: dates and years, surnames for sorting, shortening titles for a
+spine, book sizes and how they pack into rows, laying books out around locked
+decorations, the decorations and shelf styles and how they're saved,
+audiobook sizes and the read/listened stats and comparison, the color sort,
+pace against a goal, reading a spine color off a cover's pixels, Open Library
+and Apple Books results and how they merge, the Goodreads and backup parsers,
+and the Reading Pass: XP and tiers, every challenge's measure, what's handed
+out and never twice, prizes you already own paying coins, buying, what's
+locked until you own it, loading coins and collections from a save, and the
+What's new list.
 
 **test/browser.mjs** serves the repository over http, so IndexedDB and storage
 behave as they will once hosted, and drives the real screens in a headless
@@ -216,8 +312,13 @@ photographing and cropping a spine, the goal, backing up and restoring,
 importing from Goodreads, erasing, changing a spine color more than once,
 adding an audiobook and the read/listened/compare views, decorating (adding,
 dragging, locking, nudging with the keyboard, removing and undoing, and books
-flowing around a locked decoration), and switching shelf styles again and
-again. Any uncaught error in the page fails it.
+flowing around a locked decoration), switching shelf styles again and
+again, the Reading Pass (a finished book moving you up a tier and the
+celebration, the pass, challenges and shop, buying a decoration and placing
+it, a locked decoration showing how to get it, previewing a locked theme then
+buying and using it), What's new (shown once to someone who had the app, never
+to someone new, and again from settings), and coins and collections surviving
+a backup and erasing. Any uncaught error in the page fails it.
 It finds Chrome or Edge on its own; set `CHROME_PATH` to point it elsewhere.
 With no browser available it skips rather than fails.
 
@@ -276,6 +377,7 @@ var CACHE = "shelved-v2";   // was v1
 ```
 
 Otherwise phones keep serving the old copy. Your books are untouched by this.
+If the update is one people will notice, add a What's new entry too (above).
 
 ## Keeping your data
 

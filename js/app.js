@@ -54,6 +54,8 @@
     D.after(info);
     renderStats(s);
     if (A.pulled) A.pull(A.pulled);
+    /* Anything that changes the books can earn a reward. */
+    if (SV.pass) { SV.pass.pill(); SV.pass.soon(); }
     return info;
   };
 
@@ -214,6 +216,13 @@
       var before = JSON.parse(JSON.stringify(S.state));
       if (!data.hasLook) data.state.look = S.state.look;
       if (!data.hasDecor) data.state.decor = S.state.decor;
+      /* A backup from before the Reading Pass keeps what you've earned. */
+      if (!data.hasRewards) {
+        data.state.coins = S.state.coins;
+        data.state.owned = S.state.owned;
+        data.state.claimed = S.state.claimed;
+      }
+      data.state.seen = S.state.seen;
       return Promise.all(Object.keys(data.images).map(function (k) { return I.put(k, data.images[k]); }))
         .then(function () {
           S.replace(data.state);
@@ -260,8 +269,9 @@
   A.eraseAll = function () {
     var n = S.state.books.length;
     if (!n) { UI.toast("There’s nothing to erase."); return; }
-    if (!confirm("Erase all " + U.plural(n, "book") + " and every cover and spine photo from this device?\n\nThis can’t be undone. Save a backup first if you might want them. Your shelf style and decorations stay.")) return;
-    S.replace({ look: S.state.look, decor: S.state.decor });
+    if (!confirm("Erase all " + U.plural(n, "book") + " and every cover and spine photo from this device?\n\nThis can’t be undone. Save a backup first if you might want them. Your shelf style, decorations, coins and rewards stay.")) return;
+    var st = S.state;
+    S.replace({ look: st.look, decor: st.decor, coins: st.coins, owned: st.owned, claimed: st.claimed, seen: st.seen });
     I.clear();
     UI.closeSheet();
     A.month = -1;
@@ -412,6 +422,7 @@
     });
 
     SV.decorate.wire();
+    SV.pass.wire();
 
     $("scrim").addEventListener("click", UI.closeSheet);
     document.addEventListener("keydown", function (ev) {
@@ -452,6 +463,8 @@
       A.refresh();
       document.body.classList.add("ready");
       A.queueCovers();
+      /* What's new first; rewards wait for it to close. */
+      if (!SV.news.check()) SV.pass.soon(700);
     });
     I.persist();
 

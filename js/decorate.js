@@ -296,6 +296,7 @@
 
   function add(kind) {
     var art = SV.decor.get(kind);
+    if (art && !S.usable(kind)) { SV.pass.item(kind, D.catalog); return; }
     var rec = art && S.addDecor({ kind: kind, locked: false });
     if (!rec) {
       UI.toast("Your shelf is full of decorations. Remove one to add another.");
@@ -320,17 +321,35 @@
     }
     UI.toast(art.name + " added. Drag it wherever you like.");
   }
+  D.add = add;
 
+  /* A decoration you don't have yet shows what it costs, or where it's
+     earned; tapping it opens its page instead of adding it. */
   function tile(d, counts) {
     var k = Math.min(54 / d.h, 64 / d.w, 1.25);
     var n = counts[d.id] || 0;
-    return '<button type="button" class="cat-tile" data-kind="' + d.id + '" aria-label="Add ' + U.esc(d.name) +
+    var have = S.usable(d.id);
+    var from = !have && !d.cost ? SV.rewards.where(d.id) : null;
+    var price = have ? "" : d.cost ? SV.pass.coin(d.cost)
+      : from && from.tier ? '<span class="how-tag">Tier ' + from.tier + "</span>"
+      : from ? '<span class="how-tag">' + U.esc(from.challenge.name) + " IV</span>" : "";
+    return '<button type="button" class="cat-tile' + (have ? "" : " locked") + (d.excl ? " excl" : "") + '" data-kind="' + d.id + '" aria-label="' +
+      (have ? "Add " + U.esc(d.name) : U.esc(d.name) + ", " + (d.cost ? d.cost + " coins" : "a reward") + ". Show how to get it") +
       (n ? " (" + n + " on your shelf)" : "") + '">' +
       '<span class="cat-art">' + SV.decor.svg(d.id, k) + "</span>" +
       '<span class="cat-name">' + U.esc(d.name) + "</span>" +
+      (price ? '<span class="cat-price">' + U.icon("lock", 10) + price + "</span>" : "") +
       (n ? '<span class="cat-count" aria-hidden="true">' + n + "</span>" : "") +
       "</button>";
   }
+
+  var LEADS = {
+    Dragons: "From war colleges to treasure hoards.",
+    Wizardry: "For anyone still waiting on a letter.",
+    Faerie: "Courts, bargains and starlight.",
+    Legends: "Wardrobes, rabbit holes, gods and crows.",
+    Rare: "Earned in the Reading Pass and the challenges. They move."
+  };
 
   D.catalog = function () {
     var counts = {};
@@ -345,6 +364,7 @@
       '<p class="fine cat-lead">Tap one to stand it on your shelf, then drag it wherever you like. Books make room for it.</p>' +
       G.map(function (g) {
         return '<section class="cat-group" data-group="' + U.esc(g) + '"><h3>' + U.esc(g) + "</h3>" +
+          (LEADS[g] ? '<p class="fine cat-sub">' + LEADS[g] + "</p>" : "") +
           '<div class="cat-grid">' +
             SV.decor.ITEMS.filter(function (d) { return d.group === g; }).map(function (d) { return tile(d, counts); }).join("") +
           "</div></section>";
@@ -369,8 +389,9 @@
   /* ------------------------------------------------------- shelf style */
 
   /* A little bookcase in a given look, stocked with the colors of your own
-     books where there are some. */
-  function mini(look, colors, big) {
+     books where there are some. extra goes inside a theme's wrapper, so a
+     price can sit on the bookcase rather than over the topper. */
+  function mini(look, colors, big, extra) {
     var i = 0;
     function row(n, plant) {
       var html = '<span class="mini-row">';
@@ -380,11 +401,14 @@
       }
       return html + (plant ? '<b class="mini-plant">' + SV.decor.svg("fern", big ? 0.5 : 0.24) + "</b>" : "") + "</span>";
     }
-    return '<span class="mini' + (big ? " big" : "") + '" data-look="' + look + '" aria-hidden="true">' +
+    var html = '<span class="mini' + (big ? " big" : "") + '" data-look="' + look + '" aria-hidden="true">' +
       '<span class="mini-crown"></span><span class="mini-body">' +
         row(big ? 13 : 7, true) + '<span class="mini-board"></span>' +
         row(big ? 9 : 5, false) + '<span class="mini-board"></span>' +
       '</span><span class="mini-plinth"></span></span>';
+    /* A theme's topper stands above the little bookcase, as on the big one. */
+    var top = SV.themes ? SV.themes.topper(look) : "";
+    return top ? '<span class="mini-wrap' + (big ? " big" : "") + '"><span class="mini-top" aria-hidden="true">' + top + "</span>" + html + (extra || "") + "</span>" : html + (extra || "");
   }
 
   function shelfColors() {
@@ -394,43 +418,82 @@
   }
 
   D.mini = mini;
+  D.colors = shelfColors;
+
+  /* A style you don't have shows its price or where it's earned. Tapping
+     it shows it in the big preview, with how to get it underneath; tapping
+     one you have puts it on the bookcase. */
+  function lookTile(l, colors) {
+    var have = S.usable(l.id);
+    var from = !have && !l.cost ? SV.rewards.where(l.id) : null;
+    var price = have ? "" : l.cost ? SV.pass.coin(l.cost) : from ? '<span class="how-tag">Tier ' + from.tier + "</span>" : "";
+    return '<button type="button" role="radio" class="look-tile' + (have ? "" : " locked") + (l.excl ? " excl" : "") + '" data-pick="' + l.id + '" aria-checked="' + (l.id === S.state.look) + '"' +
+      (have ? "" : ' aria-label="' + U.esc(l.name) + ", " + (l.cost ? l.cost + " coins" : "a Reading Pass reward") + '. Preview"') + ">" +
+      mini(l.id, colors, false, price ? '<span class="lt-price" aria-hidden="true">' + U.icon("lock", 10) + price + "</span>" : "") +
+      '<span class="lt-name">' + U.esc(l.name) + "</span>" +
+      '<span class="lt-check" aria-hidden="true">' + U.icon("check", 12) + "</span></button>";
+  }
 
   D.looks = function () {
     var colors = shelfColors();
-    var groups = [];
-    S.LOOKS.forEach(function (l) { if (groups.indexOf(l.group) < 0) groups.push(l.group); });
+    var groups = S.LOOK_GROUPS;
+    var LEAD = { Themes: "A whole bookcase dressed for a kind of story — with something on top, and something in the air." };
 
     var body = UI.sheet(
       '<div class="sheet-grip"></div>' +
       '<div class="sheet-head"><h2>Shelf style</h2><button type="button" class="text-btn" data-act="close">Done</button></div>' +
       '<div class="look-hero" id="lookHero">' + mini(S.state.look, colors, true) + "</div>" +
       '<p class="look-now" id="lookNow" aria-live="polite">' + U.esc(S.look().name) + "</p>" +
-      '<p class="fine look-lead">Change it as often as you like. Every year’s shelf uses the same bookcase.</p>' +
+      '<div class="look-get" id="lookGet"><p class="fine look-lead">Change it as often as you like. Every year’s shelf uses the same bookcase.</p></div>' +
       groups.map(function (g) {
-        return '<section class="look-group"><h3>' + U.esc(g) + "</h3>" +
+        var list = S.LOOKS.filter(function (l) { return l.group === g; });
+        return '<section class="look-group" data-group="' + U.esc(g) + '"><h3>' + U.esc(g) + "</h3>" +
+          (LEAD[g] ? '<p class="fine cat-sub">' + LEAD[g] + "</p>" : "") +
           '<div class="look-grid" role="radiogroup" aria-label="' + U.esc(g) + '">' +
-          S.LOOKS.filter(function (l) { return l.group === g; }).map(function (l) {
-            return '<button type="button" role="radio" class="look-tile" data-pick="' + l.id + '" aria-checked="' + (l.id === S.state.look) + '">' +
-              mini(l.id, colors) + '<span class="lt-name">' + U.esc(l.name) + "</span>" +
-              '<span class="lt-check" aria-hidden="true">' + U.icon("check", 12) + "</span></button>";
-          }).join("") +
+          list.map(function (l) { return lookTile(l, colors); }).join("") +
           "</div></section>";
       }).join(""),
       { cls: "tall" }
     );
 
+    /* The style in use is the checked one; a locked one being looked at is
+       ringed as a preview. */
+    function mark(preview) {
+      Array.prototype.forEach.call(body.querySelectorAll("[data-pick]"), function (b) {
+        b.setAttribute("aria-checked", b.dataset.pick === S.state.look ? "true" : "false");
+        b.classList.toggle("previewing", b.dataset.pick === preview && preview !== S.state.look);
+      });
+    }
+
+    function show(id) {
+      var l = S.findLook(id);
+      $("lookHero").innerHTML = mini(id, colors, true);
+      $("lookNow").innerHTML = U.esc(l.name) + (l.tag ? '<span class="look-tag">' + U.esc(l.tag) + "</span>" : "");
+    }
+
     body.onclick = function (ev) {
       var p = ev.target.closest("[data-pick]");
       if (p) {
-        if (!S.setLook(p.dataset.pick)) return;
-        SV.app.refresh();
-        $("lookHero").innerHTML = mini(S.state.look, colors, true);
-        $("lookNow").textContent = S.look().name;
-        Array.prototype.forEach.call(body.querySelectorAll("[data-pick]"), function (b) {
-          b.setAttribute("aria-checked", b.dataset.pick === S.state.look ? "true" : "false");
-        });
+        var id = p.dataset.pick, l = S.findLook(id);
+        show(id);
+        if (S.usable(id)) {
+          S.setLook(id);
+          SV.app.refresh();
+          $("lookGet").innerHTML = '<p class="fine look-lead">Change it as often as you like. Every year’s shelf uses the same bookcase.</p>';
+        } else {
+          var from = SV.rewards.where(id);
+          $("lookGet").innerHTML = l.cost
+            ? '<p class="look-lock">' + U.icon("lock", 13) + "Preview — " + SV.pass.coin(l.cost) + '</p><button type="button" class="btn" data-act="get" data-id="' + id + '">' +
+                (S.state.coins >= l.cost ? "Buy it" : "How to get it") + "</button>"
+            : '<p class="look-lock">' + U.icon("lock", 13) + "Preview — a Reading Pass reward at tier " + from.tier + '</p><button type="button" class="btn ghost" data-act="get" data-id="' + id + '">How to get it</button>';
+          /* The preview, and the way to get it, are up top. */
+          if (body.scrollTop > 0) body.scrollTo({ top: 0, behavior: root.matchMedia && root.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+        }
+        mark(id);
         return;
       }
+      var g = ev.target.closest("[data-act=get]");
+      if (g) { SV.pass.item(g.dataset.id, D.looks); return; }
       if (ev.target.closest("[data-act=close]")) UI.closeSheet();
     };
   };

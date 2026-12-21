@@ -10,6 +10,8 @@
    placed at its own x along its shelf.
 
    The bookcase's material is a data-look attribute; style.css does the rest.
+   A theme also stands its topper on the crown and drifts its fx across
+   the back of each shelf (themes.js).
    ========================================================================== */
 (function (root) {
   var SV = root.SV = root.SV || {};
@@ -92,6 +94,7 @@
     var r = art.glow[2];
     g.className = "d-glow";
     g.setAttribute("aria-hidden", "true");
+    if (art.glowColor) g.style.setProperty("--g", art.glowColor);
     g.style.width = g.style.height = r * 2 + "px";
     g.style.left = left + art.glow[0] - r + "px";
     g.style.bottom = 5 + art.h - art.glow[1] - r + "px";
@@ -112,9 +115,13 @@
     var books = opts.books || [];
     var before = opts.glide ? positions(rootEl) : null;
 
-    rootEl.setAttribute("data-look", opts.look || "walnut");
+    var look = S.look(opts.look);
+    var topper = SV.themes ? SV.themes.topper(look.id) : "";
+    rootEl.setAttribute("data-look", look.id);
     rootEl.classList.toggle("decorating", !!opts.decorating);
-    rootEl.innerHTML = '<div class="case-crown"></div><div class="case-body"></div><div class="case-plinth"></div>';
+    rootEl.classList.toggle("topped", !!topper);
+    rootEl.innerHTML = (topper ? '<div class="case-topper" aria-hidden="true">' + topper + "</div>" : "") +
+      '<div class="case-crown"></div><div class="case-body"></div><div class="case-plinth"></div>';
     var body = rootEl.querySelector(".case-body");
 
     /* Measure how much room a shelf really has, padding and all. */
@@ -147,7 +154,11 @@
     });
 
     var rows = [];
-    for (var r = 0; r < L.rows; r++) rows.push(rowEl());
+    for (var r = 0; r < L.rows; r++) {
+      var rr = rowEl();
+      if (look.fx && SV.themes) rr.innerHTML = SV.themes.fx(look.fx, r);
+      rows.push(rr);
+    }
 
     items.forEach(function (it, i) {
       var p = L.items[i];

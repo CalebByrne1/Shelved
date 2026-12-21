@@ -101,7 +101,18 @@
     plus: '<path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>',
     sparkle: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" fill="currentColor"/><path d="M18.5 15l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z" fill="currentColor"/>',
     shelf: '<path d="M4 4h16v16H4zM4 12h16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M7 7v5M9.5 6v6M14 8v4M7 15v5M10 15.5v4.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>',
-    check: '<path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>'
+    check: '<path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>',
+    trophy: '<path d="M7 4h10v5a5 5 0 0 1-10 0z" fill="currentColor"/><path d="M7 6H4v1.5A3.5 3.5 0 0 0 7.5 11M17 6h3v1.5A3.5 3.5 0 0 1 16.5 11" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 14v3.5M8 20.5h8M9.5 17.5h5v3h-5z" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linejoin="round"/>',
+    coin: '<circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M8 10.2c1.4-.6 2.8-.4 4 .5 1.2-.9 2.6-1.1 4-.5v4.6c-1.4-.6-2.8-.4-4 .5-1.2-.9-2.6-1.1-4-.5z" fill="currentColor"/>',
+    target: '<circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="12" cy="12" r="4.6" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/>',
+    pages: '<path d="M6 3.5h8l4 4v13H6z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M9 11h6M9 14h6M9 17h4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>',
+    calendar: '<rect x="4" y="5.5" width="16" height="14.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M8 13.5h2v2H8zM11 13.5h2v2h-2zM14 13.5h2v2h-2z" fill="currentColor"/>',
+    brick: '<rect x="7" y="3" width="10" height="18" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M10 6.5v11M7 8h3M7 16h3" stroke="currentColor" stroke-width="1.6"/>',
+    people: '<circle cx="9" cy="8.5" r="3.2" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M3.5 19.5c.5-3.4 2.7-5.2 5.5-5.2s5 1.8 5.5 5.2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><circle cx="16.5" cy="9" r="2.6" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M16 14.4c2.6 0 4.2 1.7 4.6 4.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>',
+    both: '<path d="M3 6.5C3 5.7 3.7 5 4.5 5H9v11H4.5c-.8 0-1.5.4-1.5 1z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M13.5 15v-2a4.25 4.25 0 0 1 8.5 0v2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><rect x="12.6" y="13.6" width="2.8" height="4.6" rx="1.2" fill="currentColor"/><rect x="20.1" y="13.6" width="2.8" height="4.6" rx="1.2" fill="currentColor"/>',
+    star: '<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>',
+    bolt: '<path d="M13.5 2.5L5 13.5h6l-1.5 8 8.5-11h-6z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/>',
+    news: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M18.5 15.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z" fill="currentColor"/>'
   };
 
   function icon(name, size) {

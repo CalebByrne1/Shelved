@@ -164,11 +164,13 @@
       var b = dataURLToBlob(j.images[k]);
       if (b) images[k] = b;
     });
-    /* A backup from before shelf styles and decorations has neither; say
-       so, so restoring it can keep the ones you have now. */
+    /* A backup from before shelf styles and decorations, or before the
+       Reading Pass, hasn't got them; say so, so restoring it can keep the
+       ones you have now. */
     return {
       state: SV.store.normalize(j.state), images: images, exported: j.exported || null,
-      hasLook: typeof j.state.look === "string", hasDecor: Array.isArray(j.state.decor)
+      hasLook: typeof j.state.look === "string", hasDecor: Array.isArray(j.state.decor),
+      hasRewards: typeof j.state.coins === "number" || !!j.state.owned
     };
   }
 

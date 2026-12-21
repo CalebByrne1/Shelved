@@ -4,7 +4,8 @@
    test/browser.mjs injects this after the app's scripts. It swaps
    Open Library for a fake (so the run needs no network and always gets the
    same books), drives the real screens the way a thumb would — taps, typing,
-   dragging the crop frame and the decorations — and writes the results into #testout for
+   dragging the crop frame and the decorations, earning and buying in the
+   Reading Pass, What's new — and writes the results into #testout for
    browser.mjs to read back.
    ========================================================================== */
 (function () {
@@ -178,6 +179,9 @@
   function steps() {
     U = SV.util; S = SV.store; I = SV.images; A = SV.app;
     Y = U.yearOf(U.today());
+    /* Rewards are handed out quietly until the Reading Pass steps, so a
+       celebration doesn't pop up in the middle of something else. */
+    SV.pass.quiet = true;
     var id = null, spineBefore = 0;
 
     return Promise.resolve()
@@ -839,6 +843,191 @@
       return until(sheetClosed);
     })
 
+    /* ---- the Reading Pass: rewards for finishing books */
+    .then(function () {
+      var R = SV.rewards;
+      SV.pass.check();   /* catch up: every refresh restarts its countdown */
+      check("rewards were handed out along the way", S.state.coins > 0 && S.isClaimed(Y + ":t:1"), S.state.coins);
+      check("the coin button shows them", $("#coinCount").textContent === U.num(S.state.coins), $("#coinCount").textContent);
+      SV.pass.quiet = false;
+      var s0 = R.season(Y), coins0 = S.state.coins;
+      S.add({ title: "Up a Tier", author: "Ann Author", pages: Math.max(1, 1000 - s0.into + 20 - R.BOOK_XP), finished: U.today() });
+      A.refresh();
+      return until(function () { return (!$("#banner").hidden || SV.pass.revealOpen()) && { s0: s0, coins0: coins0, seen: true }; })
+        .then(function (st) { return st || { s0: s0, coins0: coins0 }; });
+    })
+    .then(function (st) {
+      var R = SV.rewards;
+      check("finishing a book celebrates what it earned", st.seen, { tier: [st.s0.tier, R.season(Y).tier], coins: [st.coins0, S.state.coins], sheet: SV.ui.sheetOpen(),
+        quiet: SV.pass.quiet, which: $("#sheet").className + " " + ($("#sheetBody h2") || {}).textContent + " hidden=" + $("#sheet").hidden, crop: !!document.querySelector(".crop"), dragging: $("#case").classList.contains("dragging"), banner: $("#banner").hidden });
+      var t1 = st.s0.tier + 1, r = R.tierReward(t1);
+      check("and moves you up the pass", R.season(Y).tier >= t1 && S.isClaimed(Y + ":t:" + t1));
+      if (r.item) check("an item tier unlocks it", SV.pass.revealOpen() && S.owns(r.item) && $(".rv-name").textContent === R.item(r.item).name);
+      else check("a coins tier pays them", S.state.coins >= st.coins0 + r.coins, [st.coins0, S.state.coins]);
+      check("the coin button keeps up", $("#coinCount").textContent === U.num(S.state.coins));
+      var n = S.state.coins;
+      A.refresh();
+      return sleep(1300).then(function () {
+        check("and nothing is paid twice", S.state.coins === n);
+        if (SV.pass.revealOpen()) tap("#reveal [data-rv=later]");
+        return until(function () { return !SV.pass.revealOpen(); });
+      });
+    })
+    .then(function () {
+      tap("#passBtn");
+      return until(function () { return sheetOpen() && $("#sheet").classList.contains("pass-sheet") && $("#tiers"); });
+    })
+    .then(function (ok) {
+      var R = SV.rewards, s = R.season(Y);
+      check("the coin button opens the Reading Pass", !!ok);
+      check("it shows your tier", $(".rp-badge b").textContent === String(Math.min(s.tier, R.TIERS)));
+      check("thirty tiers, the ones you've earned ticked", $$("#tiers .tier").length === 30 && $$("#tiers .tier.got").length === Math.min(s.tier, 30));
+      check("and the next one marked", s.tier >= 30 || $$("#tiers .tier.next").length === 1);
+      var wide = tooWide();
+      check("the pass fits the screen", !wide.length, wide.slice(0, 4).join(", "));
+      tap("[data-tab=challenges]");
+      check("challenges: all nine", $$("#rpBody .ch").length === 9 && $("[data-tab=challenges]").getAttribute("aria-selected") === "true");
+      wide = tooWide();
+      check("the challenges fit the screen", !wide.length, wide.slice(0, 4).join(", "));
+      tap("[data-tab=shop]");
+      var sh = R.shop();
+      check("shop: everything for sale", $$("#rpBody .shop-tile").length === sh.themes.length + sh.finishes.length + sh.decor.length);
+      wide = tooWide();
+      check("the shop fits the screen", !wide.length, wide.slice(0, 4).join(", "));
+
+      /* Buy a decoration. */
+      S.addCoins(3000);
+      S.save();
+      SV.pass.open("shop");
+      tap(".shop-tile[data-item=black-dragon]");
+      return until(function () { return $(".it-name") && /Black/.test($(".it-name").textContent) && $("[data-act=buy]"); });
+    })
+    .then(function (buy) {
+      check("a shop item opens its page", !!buy && !buy.disabled);
+      tap(buy);
+      return until(function () { return $("[data-act=yesbuy]"); });
+    })
+    .then(function (yes) {
+      check("buying asks first", !!yes && /Spend 300 coins/.test($(".it-confirm").textContent));
+      var coins0 = S.state.coins;
+      tap(yes);
+      return until(function () { return SV.pass.revealOpen() && coins0; });
+    })
+    .then(function (coins0) {
+      check("buying it shows it off", !!coins0 && /From the shop/.test($("#reveal .rv-kicker").textContent));
+      check("it's yours, for its price", S.owns("black-dragon") && S.state.coins === coins0 - 300 && $("#coinCount").textContent === U.num(S.state.coins));
+      tap("#reveal [data-rv=use]");
+      return until(function () { return D.on && S.state.decor.filter(function (d) { return d.kind === "black-dragon"; })[0]; });
+    })
+    .then(function (rec) {
+      check("and it goes straight onto the shelf", !!rec && !!SV.shelf.decorFor($("#case"), rec.id));
+      D.stop();
+
+      /* Something you haven't got, in the catalog. */
+      D.catalog();
+      return until(function () { return $(".cat-tile[data-kind=phoenix]"); });
+    })
+    .then(function (tile) {
+      check("an earned-only decoration is locked, and says where it comes from", tile.classList.contains("locked") && /Tier 22/.test($(".cat-price", tile).textContent));
+      check("a shop one shows its price", /250/.test($(".cat-tile[data-kind=navy-dragon] .cat-price").textContent));
+      var n = S.state.decor.length;
+      tap(tile);
+      return until(function () { return $(".it-name") && $(".it-name").textContent === "Phoenix" && n; });
+    })
+    .then(function (n) {
+      check("tapping it shows how to get it, instead of adding it", !!n && S.state.decor.length === n && /tier 22/.test($(".it-how").textContent));
+      tap("[data-act=back]");
+      return until(function () { return $(".cat-tile[data-kind=phoenix]"); });
+    })
+    .then(function (ok) {
+      check("and back goes back to the catalog", !!ok);
+      SV.ui.closeSheet();
+      return until(sheetClosed);
+    })
+    .then(function () {
+      D.looks();
+      return until(function () { return $(".look-tile[data-pick=rosethorn]"); });
+    })
+    .then(function (tile) {
+      var look0 = S.state.look;
+      check("a theme for sale is locked", tile.classList.contains("locked") && /1,200/.test($(".lt-price", tile).textContent));
+      tap(tile);
+      check("tapping it previews it, without changing your bookcase", S.state.look === look0 && $("#case").getAttribute("data-look") === look0 && !!$("#lookHero [data-look=rosethorn]"));
+      check("the preview is marked, not the one in use", tile.classList.contains("previewing") && tile.getAttribute("aria-checked") === "false");
+      var get = $("#lookGet [data-act=get]");
+      check("with a way to buy it", !!get && /Buy it/.test(get.textContent));
+      var wide = tooWide();
+      check("the style sheet still fits the screen", !wide.length, wide.slice(0, 4).join(", "));
+      tap(get);
+      return until(function () { return $(".it-name") && $(".it-name").textContent === "Rose & Thorn" && $("[data-act=buy]"); });
+    })
+    .then(function (buy) {
+      tap(buy);
+      return until(function () { return $("[data-act=yesbuy]"); });
+    })
+    .then(function (yes) {
+      tap(yes);
+      return until(function () { return SV.pass.revealOpen() && /theme/.test($("#rvTitle").textContent); });
+    })
+    .then(function (ok) {
+      check("a bought theme is shown off as a theme", !!ok);
+      tap("#reveal [data-rv=use]");
+      return until(function () { return S.state.look === "rosethorn" && $("#case").getAttribute("data-look") === "rosethorn"; });
+    })
+    .then(function (ok) {
+      check("and goes on the bookcase", !!ok);
+      check("with its topper over the crown", $("#case").classList.contains("topped") && !!$("#case .case-topper svg"));
+      check("and petals in every row", $$("#case .row").length > 0 && $$("#case .row").every(function (r) { return !!$(".fx-petals", r); }));
+      check("the books still stand in front", getComputedStyle($("#case .fx")).zIndex === "0");
+      check("the toast says so", /Rose & Thorn/.test(toastText()), toastText());
+      var wide = tooWide();
+      check("a themed bookcase fits the screen", !wide.length, wide.slice(0, 4).join(", "));
+      return until(sheetClosed);
+    })
+
+    /* ---- what's new */
+    .then(function () {
+      var latest = SV.news.latest();
+      check("someone new isn't shown what's new", SV.news.check() === false && sheetClosed() && S.state.seen === latest.id, [S.existed, S.state.seen, sheetClosed()]);
+      /* Someone who had the app before this release. */
+      var raw = JSON.parse(localStorage.getItem(S.KEY));
+      delete raw.seen;
+      localStorage.setItem(S.KEY, JSON.stringify(raw));
+      S.load();
+      A.refresh();
+      check("someone who had the app is", SV.news.check() === true, [S.existed, S.state.seen, SV.ui.sheetOpen()]);
+      return until(function () { return sheetOpen() && $("#sheet").classList.contains("news-sheet") && latest; });
+    })
+    .then(function (latest) {
+      check("it lists what's new, briefly", $$(".news-list li").length === latest.items.length && $(".news h2").textContent === latest.title);
+      var wide = tooWide();
+      check("what's new fits the screen", !wide.length, wide.slice(0, 4).join(", "));
+      tap(".news [data-act=close]");
+      return until(function () { return sheetClosed() && latest; });
+    })
+    .then(function (latest) {
+      check("once seen, it's remembered", S.state.seen === latest.id && JSON.parse(localStorage.getItem(S.KEY)).seen === latest.id);
+      check("and not shown again", SV.news.check() === false && sheetClosed());
+      tap("#settingsBtn");
+      return until(function () { return $("[data-act=news]"); });
+    })
+    .then(function (row) {
+      check("settings can show it again", /Reading Pass/.test(row.textContent));
+      tap(row);
+      return until(function () { return $("#sheet").classList.contains("news-sheet") && $(".news [data-act=go]"); });
+    })
+    .then(function (go) {
+      tap(go);
+      return until(function () { return sheetOpen() && $("#sheet").classList.contains("pass-sheet"); });
+    })
+    .then(function (ok) {
+      check("and its button opens the Reading Pass", !!ok);
+      SV.ui.closeSheet();
+      SV.pass.quiet = true;
+      S.state.decor.filter(function (d) { return d.kind === "black-dragon"; }).forEach(function (d) { S.removeDecor(d.id); });
+      return until(sheetClosed);
+    })
+
     /* ---- they're kept: in a backup, and through erasing the books */
     .then(function () {
       S.setLook("navy");
@@ -847,12 +1036,15 @@
     .then(function (json) {
       var st = JSON.parse(json).state;
       check("a backup keeps the shelf style and decorations", st.look === "navy" && st.decor.length === 2);
-      var decor = JSON.stringify(S.state.decor);
+      check("and coins, and everything collected", st.coins === S.state.coins && st.owned.rosethorn === 1 && st.owned["black-dragon"] === 1 && st.claimed[Y + ":t:1"] === 1);
+      var decor = JSON.stringify(S.state.decor), coins = S.state.coins;
       A.eraseAll();
-      return until(function () { return S.state.books.length === 0 && decor; });
+      return until(function () { return S.state.books.length === 0 && { decor: decor, coins: coins }; });
     })
-    .then(function (decor) {
+    .then(function (was) {
+      var decor = was.decor;
       check("erasing the books keeps the shelf style and decorations", S.state.look === "navy" && JSON.stringify(S.state.decor) === decor);
+      check("and coins, and everything collected", S.state.coins === was.coins && S.owns("rosethorn") && S.owns("black-dragon") && S.isClaimed(Y + ":t:1"));
       check("and the empty shelf still shows them", $$("#case .decor").length === 2 && $("#case").getAttribute("data-look") === "navy");
     })
 ;

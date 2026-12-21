@@ -38,17 +38,22 @@
   function sheet(html, opts) {
     opts = opts || {};
     var el = $("sheet"), body = $("sheetBody"), scrim = $("scrim");
+    /* One sheet replacing another before it had opened: only the newest
+       may open, or a stale one could reopen it after it's closed. */
+    if (opener) { cancelAnimationFrame(opener); opener = 0; }
     if (view && view.onLeave) view.onLeave();
     view = { onClose: opts.onClose || null, onLeave: opts.onLeave || null };
     var opening = el.hidden || !el.classList.contains("open");
     el.className = "sheet" + (opts.cls ? " " + opts.cls : "");
     body.onclick = body.oninput = body.onchange = body.onsubmit = null;
     body.innerHTML = html;
-    body.scrollTop = 0;
     var field = opts.focus ? body.querySelector(opts.focus) : null;
 
     el.hidden = false;
     scrim.hidden = false;
+    /* After it's shown: a hidden sheet can't scroll, and would otherwise
+       open where the last long sheet was left. */
+    body.scrollTop = 0;
     el.style.transform = "";
     if (!document.documentElement.classList.contains("locked")) restY = root.scrollY;
     document.documentElement.classList.add("locked");
@@ -91,6 +96,8 @@
         $("sheetBody").innerHTML = "";
       }
     }, 260);
+    /* A reward that waited for the sheet can show now. */
+    if (SV.pass) SV.pass.soon(450);
   }
 
   /* Pull the sheet down by its handle to close it. */
@@ -589,6 +596,19 @@
       "</section>" +
 
       '<section class="set-group">' +
+        "<h3>Reading Pass</h3>" +
+        '<div class="set-rows">' +
+          '<button type="button" class="set-row" data-act="pass">' + U.icon("trophy", 20) +
+            "<span><b>Tier " + Math.min(SV.rewards.season(U.yearOf(U.today())).tier, SV.rewards.TIERS) + "</b><em>" + U.plural(S.state.coins, "coin") +
+            "</em></span><i>›</i></button>" +
+          '<button type="button" class="set-row" data-act="challenges">' + U.icon("target", 20) +
+            "<span><b>Challenges</b><em>Nine goals for the year</em></span><i>›</i></button>" +
+          '<button type="button" class="set-row" data-act="news">' + U.icon("news", 20) +
+            "<span><b>What’s new</b><em>" + U.esc(SV.news.latest().title) + "</em></span><i>›</i></button>" +
+        "</div>" +
+      "</section>" +
+
+      '<section class="set-group">' +
         "<h3>Your shelf</h3>" +
         '<div class="set-rows">' +
           '<button type="button" class="set-row" data-act="look">' + U.icon("shelf", 20) +
@@ -652,6 +672,9 @@
       else if (act === "erase") SV.app.eraseAll();
       else if (act === "look") SV.decorate.looks();
       else if (act === "decorate") { closeSheet(); SV.decorate.start(); }
+      else if (act === "pass") SV.pass.open("pass");
+      else if (act === "challenges") SV.pass.open("challenges");
+      else if (act === "news") SV.news.show();
     };
   }
 

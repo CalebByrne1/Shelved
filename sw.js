@@ -1,7 +1,7 @@
 /* Offline cache for the app shell.
    Bump CACHE whenever you change any file below, or phones will keep
    serving the old copy. */
-var CACHE = "shelved-v5";
+var CACHE = "shelved-v6";
 
 var SHELL = [
   "./",
@@ -10,6 +10,10 @@ var SHELL = [
   "./js/util.js",
   "./js/store.js",
   "./js/decor.js",
+  "./js/decor-worlds.js",
+  "./js/decor-rare.js",
+  "./js/themes.js",
+  "./js/rewards.js",
   "./js/images.js",
   "./js/palette.js",
   "./js/lookup.js",
@@ -21,6 +25,8 @@ var SHELL = [
   "./js/view-book.js",
   "./js/view-form.js",
   "./js/decorate.js",
+  "./js/pass.js",
+  "./js/news.js",
   "./js/app.js",
   "./icon.svg",
   "./apple-touch-icon.png",
