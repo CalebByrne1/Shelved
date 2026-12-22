@@ -519,22 +519,88 @@
     });
   }
 
+  /* ----------------------------------------------------------- updates */
+
+  /* sw.js serves the saved copy at once and fetches any new version in the
+     background. When a new version takes over, reload into it, so the update
+     (and its What's new) shows now instead of at the next launch. It waits
+     until nothing would be lost or interrupted: no sheet or crop open, not
+     decorating, no undo on offer, nothing being typed, no creature mid-act,
+     and no touch for a few seconds (unless the app is in the background).
+     The year and the scroll position come back after the reload. */
+  var RESUME = "shelved.resume";
+  var lastInput = 0, updateTimer = null, reloading = false;
+  A.quiet = 3000;   /* ms without a touch before an update may reload */
+
+  A.idle = function () {
+    if (UI.sheetOpen() || SV.decorate.on || document.querySelector(".crop, .rx")) return false;
+    var t = $("toast");
+    if (t.classList.contains("show") && t.querySelector("button")) return false;
+    var f = document.activeElement;
+    if (f && (f.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName))) return false;
+    return document.hidden || Date.now() - lastInput >= A.quiet;
+  };
+
+  A.reload = function () { root.location.reload(); };
+
+  /* A new version has taken over: reload into it as soon as that's safe. */
+  A.updateReady = function () {
+    if (reloading || updateTimer) return;
+    (function attempt() {
+      updateTimer = null;
+      if (!A.idle()) { updateTimer = setTimeout(attempt, 1000); return; }
+      reloading = true;
+      try { sessionStorage.setItem(RESUME, JSON.stringify({ year: A.year, y: Math.round(root.scrollY) })); } catch (e) { /* private mode */ }
+      A.reload();
+    })();
+  };
+
+  /* After an update's reload: back on the same year's shelf. Returns where
+     the page was scrolled to, for boot to restore once the shelf is drawn. */
+  A.resume = function () {
+    var r = null;
+    try { r = JSON.parse(sessionStorage.getItem(RESUME)); sessionStorage.removeItem(RESUME); } catch (e) { /* none */ }
+    if (!r) return 0;
+    if (r.year === Math.floor(r.year) && r.year >= 1000 && r.year <= U.yearOf(U.today()) + 1) A.year = r.year;
+    return r.y > 0 ? r.y : 0;
+  };
+
+  function watchForUpdates() {
+    ["pointerdown", "keydown", "wheel", "touchmove"].forEach(function (t) {
+      document.addEventListener(t, function () { lastInput = Date.now(); }, { capture: true, passive: true });
+    });
+    if (!("serviceWorker" in navigator) || !/^https?:$/.test(location.protocol) || root.SV_NO_SW) return;
+
+    var sw = navigator.serviceWorker;
+    var had = !!sw.controller;   /* the very first install isn't an update */
+    sw.addEventListener("controllerchange", function () { if (had) A.updateReady(); });
+    sw.register("sw.js").then(function (reg) {
+      /* A home-screen app is mostly resumed, not relaunched, and only a
+         launch looks for a new version: look on resuming too. */
+      var looked = Date.now();
+      document.addEventListener("visibilitychange", function () {
+        if (document.hidden || Date.now() - looked < 10 * 60000) return;
+        looked = Date.now();
+        reg.update().catch(function () { /* offline: next time */ });
+      });
+    }).catch(function () { /* offline mode just won't engage */ });
+  }
+
   function boot() {
     S.load();
+    var backTo = A.resume();
     wire();
     fonts().then(function () {
       SV.spine.resetMeasurements();
       A.refresh();
+      if (backTo) root.scrollTo(0, backTo);
       document.body.classList.add("ready");
       A.queueCovers();
       /* What's new first; rewards wait for it to close. */
       if (!SV.news.check()) SV.pass.soon(700);
     });
     I.persist();
-
-    if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol) && !root.SV_NO_SW) {
-      navigator.serviceWorker.register("sw.js").catch(function () { /* offline mode just won't engage */ });
-    }
+    watchForUpdates();
   }
 
   A.boot = boot;

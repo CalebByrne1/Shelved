@@ -434,6 +434,14 @@ var CACHE = "shelved-v2";   // was v1
 Otherwise phones keep serving the old copy. Your books are untouched by this.
 If the update is one people will notice, add a What's new entry too (above).
 
+An open copy of the app picks up the new version by itself: it downloads in
+the background, and once it's ready the app reloads into it. It waits for a
+quiet moment so nothing is lost: no sheet open, nothing being typed, no undo
+on offer, not decorating, and a few seconds without a touch. It comes back on
+the same year's shelf, scrolled to the same place, and What's new shows if
+there's an entry. A home-screen app also checks for a new version when it's
+brought back to the front (at most every ten minutes), not only at launch.
+
 ## Keeping your data
 
 Your books are in `localStorage` and the covers and spine photos in

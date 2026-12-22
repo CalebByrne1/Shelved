@@ -1208,6 +1208,61 @@
       A.refresh();
       return until(sheetClosed);
     })
+
+    /* ---- a new version: the app reloads into it, at a quiet moment ---- */
+    .then(function () {
+      var real = A.reload, quiet = A.quiet, u = { reloads: 0, real: real, quiet: quiet };
+      A.reload = function () { u.reloads++; };
+      A.quiet = 0;
+      check("with nothing going on, an update may reload", A.idle() === true);
+      SV.decorate.start();
+      check("not while decorating", A.idle() === false);
+      SV.decorate.stop();
+      SV.ui.toast("Removed.", { action: "Undo", onAction: function () {} });
+      check("not while an undo is on offer", A.idle() === false);
+      SV.ui.toast("Saved.");
+      check("a plain message doesn't hold it up", A.idle() === true);
+      var field = document.createElement("input");
+      document.body.appendChild(field);
+      field.focus();
+      check("not while typing", A.idle() === false);
+      field.remove();
+      A.quiet = 60000;
+      document.dispatchEvent(new PointerEvent("pointerdown"));
+      check("not right after a touch", A.idle() === false);
+      A.quiet = 0;
+      SV.ui.sheet("<p>Busy</p>");
+      check("not with a sheet open", A.idle() === false);
+      A.updateReady();
+      return sleep(1300).then(function () { return u; });
+    })
+    .then(function (u) {
+      check("so an update waits while a sheet is open", u.reloads === 0, u.reloads);
+      SV.ui.closeSheet();
+      return until(function () { return u.reloads > 0 && u; }, 4000);
+    })
+    .then(function (u) {
+      check("and reloads once it's closed", u && u.reloads === 1, u && u.reloads);
+      var saved = JSON.parse(sessionStorage.getItem("shelved.resume") || "null");
+      check("remembering the year and the scroll", !!saved && saved.year === A.year && typeof saved.y === "number", saved);
+      A.updateReady();
+      check("only once", u.reloads === 1);
+      A.reload = u.real;
+      A.quiet = u.quiet;
+
+      var now = A.year;
+      sessionStorage.setItem("shelved.resume", JSON.stringify({ year: now - 3, y: 240 }));
+      var y = A.resume();
+      check("after the reload it's back on that year, at that place", A.year === now - 3 && y === 240, [A.year, y]);
+      check("just the once", sessionStorage.getItem("shelved.resume") === null && A.resume() === 0);
+      A.year = now;
+      sessionStorage.setItem("shelved.resume", JSON.stringify({ year: 99999, y: -5 }));
+      check("a nonsense year or place is ignored", A.resume() === 0 && A.year === now, A.year);
+      sessionStorage.setItem("shelved.resume", "{oops");
+      check("and so is a garbled one", A.resume() === 0 && A.year === now);
+      A.refresh();
+      return until(sheetClosed);
+    })
 ;
   }
 

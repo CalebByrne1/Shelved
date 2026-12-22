@@ -1,7 +1,8 @@
 /* Offline cache for the app shell.
    Bump CACHE whenever you change any file below, or phones will keep
-   serving the old copy. */
-var CACHE = "shelved-v7";
+   serving the old copy. An open app reloads into the new copy by itself
+   once it's safe to (app.js, "updates"). */
+var CACHE = "shelved-v8";
 
 var SHELL = [
   "./",
@@ -41,7 +42,11 @@ var FONT_HOSTS = ["fonts.googleapis.com", "fonts.gstatic.com"];
 
 self.addEventListener("install", function (ev) {
   ev.waitUntil(
-    caches.open(CACHE).then(function (c) { return c.addAll(SHELL); }).then(function () {
+    /* Straight from the server: the browser's own cache could hand back
+       files from before the update. */
+    caches.open(CACHE).then(function (c) {
+      return c.addAll(SHELL.map(function (u) { return new Request(u, { cache: "reload" }); }));
+    }).then(function () {
       return self.skipWaiting();
     })
   );
