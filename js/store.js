@@ -13,8 +13,20 @@
        coins: 0,                       Reading Pass coins to spend in the shop
        owned: { "black-dragon": 1 },   shop and reward items you have
        claimed: { "2026:t:3": 1 },     rewards already given (rewards.js keys)
-       seen:  "2026-12-pass"           the newest What's New you've seen
+       seen:  "2026-12-pass",          the newest What's New you've seen
+       tbr:   [ Tbr, ... ]             To Be Read: books you mean to read,
+                                       next one first — never on the shelf
      }
+
+   A Tbr (a book on your To Be Read list):
+
+     id          random, stable — kept when it moves to the shelf, so a cover
+                 it found ("cover:<id>") comes along with it
+     title, author, pages, olKey, coverId, isbn   as for a Book
+     coverSrc    a cover's web address from search (https only)
+     cover       true when a cover image is stored
+     coverTried  as for a Book
+     added       ms timestamp
 
    A Decor:
 
@@ -53,6 +65,8 @@
                    src: "cover"  colors read off the cover
                         "auto"   no cover; picked from CLOTH by the title
                         "custom" chosen by hand — never overwritten
+     faceOut     true: stands with its front cover facing out, the way a
+                 favorite goes on display, instead of spine out
      added       ms timestamp; breaks ties between books finished the same day
 
    Images are NOT in here: they live in IndexedDB (images.js) so this stays
@@ -181,6 +195,10 @@
   var LOOK_GROUPS = ["Themes", "Wood", "Painted", "Metal & stone", "Something different", "Special finishes"];
 
   var MAX_DECOR = 80;
+  var MAX_TBR = 500;
+
+  /* A front cover's width ÷ height, for a book standing face out. */
+  var COVER_RATIO = { hardcover: 0.67, paperback: 0.65, pocket: 0.6, audio: 0.9 };
 
   var storage = root.localStorage || null;
   var state = blank();
@@ -190,7 +208,7 @@
   function seedDecor() { return [{ id: "plant", kind: "fern", locked: false, row: 0, x: 1 }]; }
 
   function blank() {
-    return { v: 1, books: [], goals: {}, sort: "date", look: "walnut", decor: seedDecor(), coins: 0, owned: {}, claimed: {}, seen: "" };
+    return { v: 1, books: [], goals: {}, sort: "date", look: "walnut", decor: seedDecor(), coins: 0, owned: {}, claimed: {}, seen: "", tbr: [] };
   }
 
   /* true when load() found a save — someone who used the app before. */
@@ -259,6 +277,7 @@
       photoAspect: Number(b.photoAspect) > 0 ? Number(b.photoAspect) : null,
       photoColor: U.isHex(b.photoColor) ? b.photoColor : null,
       spine: null,
+      faceOut: b.faceOut === true,
       added: Number(b.added) > 0 ? Number(b.added) : Date.now()
     };
     out.spine = normSpine(b.spine, out.title);
@@ -301,7 +320,38 @@
         s.decor.push(n);
       });
     }
+    if (Array.isArray(raw.tbr)) {
+      var tids = {};
+      raw.tbr.forEach(function (t) {
+        var n = normTbr(t);
+        if (!n || s.tbr.length >= MAX_TBR) return;
+        while (tids[n.id]) n.id = U.uid();
+        tids[n.id] = true;
+        s.tbr.push(n);
+      });
+    }
     return s;
+  }
+
+  function normTbr(t) {
+    if (!t || typeof t !== "object") return null;
+    var title = str(t.title, 300);
+    if (!title) return null;
+    var pages = Math.round(Number(t.pages));
+    var src = str(t.coverSrc, 600);
+    return {
+      id: str(t.id, 40) || U.uid(),
+      title: title,
+      author: str(t.author, 200),
+      pages: pages > 0 && pages < 20000 ? pages : null,
+      olKey: str(t.olKey, 80),
+      coverId: Number(t.coverId) > 0 ? Number(t.coverId) : null,
+      isbn: str(t.isbn, 20).replace(/[^0-9Xx]/g, ""),
+      coverSrc: /^https:\/\//.test(src) ? src : "",
+      cover: !!t.cover,
+      coverTried: !!t.coverTried,
+      added: Number(t.added) > 0 ? Number(t.added) : Date.now()
+    };
   }
 
   /* { key: 1, … } with only well-formed keys, at most max of them. */
@@ -508,6 +558,76 @@
     return n;
   }
 
+  /* ------------------------------------------------------ to be read */
+
+  function getTbr(id) {
+    for (var i = 0; i < state.tbr.length; i++) if (state.tbr[i].id === id) return state.tbr[i];
+    return null;
+  }
+
+  /* Added to the end — the bottom of the pile. Returns null when the list
+     is full or the book has no title. An id already used by a book on the
+     shelf is changed too, so the two can never share a cover. */
+  function addTbr(t) {
+    if (state.tbr.length >= MAX_TBR) return null;
+    var n = normTbr(t);
+    if (!n) return null;
+    while (getTbr(n.id) || get(n.id)) n.id = U.uid();
+    state.tbr.push(n);
+    save();
+    return n;
+  }
+
+  function updateTbr(id, patch) {
+    var t = getTbr(id);
+    if (!t) return null;
+    var n = normTbr(Object.assign({}, t, patch, { id: t.id, added: t.added }));
+    state.tbr[state.tbr.indexOf(t)] = n;
+    save();
+    return n;
+  }
+
+  /* Returns what was removed and where it was, for undo. */
+  function removeTbr(id) {
+    var t = getTbr(id);
+    if (!t) return null;
+    var at = state.tbr.indexOf(t);
+    state.tbr.splice(at, 1);
+    save();
+    return { item: t, at: at };
+  }
+
+  function restoreTbr(gone) {
+    if (!gone || !gone.item || getTbr(gone.item.id)) return null;
+    var n = normTbr(gone.item);
+    state.tbr.splice(Math.min(gone.at, state.tbr.length), 0, n);
+    save();
+    return n;
+  }
+
+  /* Move to position `to` (0 = up next). */
+  function moveTbr(id, to) {
+    var t = getTbr(id);
+    if (!t) return false;
+    state.tbr.splice(state.tbr.indexOf(t), 1);
+    state.tbr.splice(U.clamp(Math.round(to) || 0, 0, state.tbr.length), 0, t);
+    save();
+    return true;
+  }
+
+  /* The TBR entry with this title and author, if there is one — so the
+     same book isn't added twice. */
+  function sameBook(a, b) {
+    function k(s) { return String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, ""); }
+    return k(U.spineTitle(a.title)) === k(U.spineTitle(b.title)) &&
+      (!a.author || !b.author || k(a.author) === k(b.author));
+  }
+  function findTbr(title, author) {
+    var want = { title: title, author: author };
+    for (var i = 0; i < state.tbr.length; i++) if (sameBook(state.tbr[i], want)) return state.tbr[i];
+    return null;
+  }
+
   /* -------------------------------------------------------- the years */
 
   function inYear(year) {
@@ -590,6 +710,16 @@
     if (b.pages) return b.pages;
     if (b.audio && b.minutes) return Math.round(b.minutes / 60 * LISTEN_PPH);
     return DEFAULT_PAGES;
+  }
+
+  /* The space a book takes on the shelf: its spine, or — standing face
+     out — its front cover, as tall as the spine and as wide as the cover's
+     proportions make it. */
+  function shelfDims(b) {
+    var d = dims(b);
+    if (!b.faceOut) return d;
+    var ratio = b.audio ? COVER_RATIO.audio : COVER_RATIO[b.format] || COVER_RATIO.paperback;
+    return { w: Math.round(d.h * ratio), h: d.h, face: true };
   }
 
   /* Fill shelves left to right. Returns rows of indexes into widths. */
@@ -873,6 +1003,7 @@
     DEFAULT_PAGES: DEFAULT_PAGES, CLOTH: CLOTH, STYLES: STYLES, SORTS: SORTS,
     AUDIO: AUDIO, READ_PPH: READ_PPH, LISTEN_PPH: LISTEN_PPH,
     LOOKS: LOOKS, LOOK_GROUPS: LOOK_GROUPS, MAX_DECOR: MAX_DECOR, DECOR_PAD: DECOR_PAD,
+    MAX_TBR: MAX_TBR, COVER_RATIO: COVER_RATIO,
     get state() { return state; },
     get existed() { return existed; },
     findLook: findLook, usable: usable, owns: owns, own: own, addCoins: addCoins,
@@ -884,8 +1015,10 @@
     setLook: setLook, look: look,
     getDecor: getDecor, addDecor: addDecor, updateDecor: updateDecor,
     removeDecor: removeDecor, restoreDecor: restoreDecor,
+    normTbr: normTbr, getTbr: getTbr, addTbr: addTbr, updateTbr: updateTbr,
+    removeTbr: removeTbr, restoreTbr: restoreTbr, moveTbr: moveTbr, findTbr: findTbr, sameBook: sameBook,
     inYear: inYear, years: years, arrange: arrange, colorOf: colorOf,
-    dims: dims, pagesEq: pagesEq, pack: pack, layout: layout, freeSpot: freeSpot,
+    dims: dims, shelfDims: shelfDims, pagesEq: pagesEq, pack: pack, layout: layout, freeSpot: freeSpot,
     stats: stats, part: part, compare: compare, pace: pace
   };
 })(typeof window !== "undefined" ? window : globalThis);

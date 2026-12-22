@@ -1012,16 +1012,16 @@
       return until(function () { return $("[data-act=news]"); });
     })
     .then(function (row) {
-      check("settings can show it again", /Reading Pass/.test(row.textContent));
+      check("settings can show it again", /TBR/.test(row.textContent), row.textContent);
       tap(row);
       return until(function () { return $("#sheet").classList.contains("news-sheet") && $(".news [data-act=go]"); });
     })
     .then(function (go) {
       tap(go);
-      return until(function () { return sheetOpen() && $("#sheet").classList.contains("pass-sheet"); });
+      return until(function () { return sheetOpen() && $("#sheet").classList.contains("tbr-sheet"); });
     })
     .then(function (ok) {
-      check("and its button opens the Reading Pass", !!ok);
+      check("and its button opens the TBR", !!ok);
       SV.ui.closeSheet();
       SV.pass.quiet = true;
       S.state.decor.filter(function (d) { return d.kind === "black-dragon"; }).forEach(function (d) { S.removeDecor(d.id); });
@@ -1046,6 +1046,167 @@
       check("erasing the books keeps the shelf style and decorations", S.state.look === "navy" && JSON.stringify(S.state.decor) === decor);
       check("and coins, and everything collected", S.state.coins === was.coins && S.owns("rosethorn") && S.owns("black-dragon") && S.isClaimed(Y + ":t:1"));
       check("and the empty shelf still shows them", $$("#case .decor").length === 2 && $("#case").getAttribute("data-look") === "navy");
+    })
+
+    /* ---- the TBR */
+    .then(function () {
+      check("the TBR pill is by the year", !!$(".year-row #tbrBtn") && /TBR/.test($("#tbrBtn").textContent));
+      check("erasing everything empties the TBR too", S.state.tbr.length === 0 && !$("#tbrBtn .tbr-count"));
+      tap("#tbrBtn");
+      return until(function () { return sheetOpen() && $("#sheet").classList.contains("tbr-sheet") && $(".tbr-empty"); });
+    })
+    .then(function (ok) {
+      check("it opens a list, labelled TBR, empty to start", !!ok && $(".tbr-h").textContent === "TBR" && /To be read/.test($(".tbr-sub").textContent));
+      tap(".tbr-sheet [data-act=add]");
+      return until(function () { return $("#q") && /Add to your TBR/.test($(".sheet-head h2").textContent); });
+    })
+    .then(function (ok) {
+      check("adding to it uses the book search", !!ok);
+      type("#q", "overstory");
+      return until(function () { return $("[data-result]"); });
+    })
+    .then(function (row) {
+      tap(row);
+      return until(function () { return $("#sheet").classList.contains("tbr-sheet") && S.state.tbr.length === 1 && $(".tbr-row"); });
+    })
+    .then(function (ok) {
+      var t = S.state.tbr[0];
+      check("a search result goes on the TBR", !!ok && t.title === "The Overstory" && t.coverId === 101 && t.pages === 502, t);
+      check("not on the shelf", S.state.books.length === 0 && !$("#case .book"));
+      check("it's up next", /Up next/.test($(".tbr-row").textContent));
+      check("the pill counts it", $("#tbrBtn .tbr-count") && $("#tbrBtn .tbr-count").textContent === "1" && /1 book/.test($("#tbrBtn").getAttribute("aria-label")));
+      return until(function () { return S.state.tbr[0] && S.state.tbr[0].cover && $(".tbr-row .tbr-img:not([hidden])"); }, 8000);
+    })
+    .then(function (ok) {
+      check("its cover is fetched for the list", !!ok);
+      SV.tbr.manual("Hand Written");
+      return until(function () { return $("input[name=author]"); });
+    })
+    .then(function () {
+      type("input[name=author]", "Ann Author");
+      type("input[name=pages]", "210");
+      tap(".btn.primary[data-act=save]");
+      return until(function () { return S.state.tbr.length === 2 && $$(".tbr-row").length === 2; });
+    })
+    .then(function (ok) {
+      check("one can be added by hand, to the bottom", !!ok && S.state.tbr[1].title === "Hand Written" && S.state.tbr[1].pages === 210);
+      var wide = tooWide();
+      check("the TBR fits the screen", !wide.length, wide.slice(0, 4).join(", "));
+      SV.tbr.addResult({ title: "Hand Written", author: "Ann Author" });
+      check("the same book isn't added twice", S.state.tbr.length === 2 && /already on your TBR/.test(toastText()), toastText());
+      var id2 = S.state.tbr[1].id;
+      tap('.tbr-row [data-act=more][data-id="' + id2 + '"]');
+      tap('[data-act=top][data-id="' + id2 + '"]');
+      check("one can be moved up next", S.state.tbr[0].id === id2 && /up next/.test(toastText()));
+      tap('.tbr-row [data-act=more][data-id="' + id2 + '"]');
+      tap('[data-act=remove][data-id="' + id2 + '"]');
+      check("and removed", S.state.tbr.length === 1 && $$(".tbr-row").length === 1);
+      tap("#toast button");
+      check("with undo, back where it was", S.state.tbr.length === 2 && S.state.tbr[0].id === id2);
+      var over = S.state.tbr.filter(function (t) { return t.title === "The Overstory"; })[0];
+      tap('[data-act=finish][data-id="' + over.id + '"]');
+      return until(function () { return $("input[name=title]") && over; });
+    })
+    .then(function (over) {
+      check("finishing one opens the new-book form, filled in", $(".sheet-head h2").textContent === "Finished it!" &&
+        $("input[name=title]").value === "The Overstory" && $("input[name=pages]").value === "502" && $("input[name=finished]").value === U.today());
+      return until(function () { return $("#pvCover img") && over; });
+    })
+    .then(function (over) {
+      check("with its cover", !!over);
+      tap(".btn.primary[data-act=save]");
+      return until(function () { return S.get(over.id) && over; });
+    })
+    .then(function (over) {
+      var b = S.get(over.id);
+      check("saving puts it on the shelf, cover and all", b && b.cover && b.spine.src === "cover" && b.finished === U.today() && !!SV.shelf.elFor($("#case"), b.id));
+      check("and takes it off the TBR", !S.getTbr(over.id) && S.state.tbr.length === 1 && $("#tbrBtn .tbr-count").textContent === "1");
+      check("the toast says so", /One off your TBR/.test(toastText()), toastText());
+
+      /* ---- cover out */
+      A.openBook(b.id);
+      return until(function () { return $(".shelf-way [data-face='1']") && b; });
+    })
+    .then(function (b) {
+      check("a book's card offers spine out or cover out", $(".shelf-way [data-face='0']").getAttribute("aria-checked") === "true");
+      var w0 = SV.shelf.elFor($("#case"), b.id).offsetWidth;
+      tap(".shelf-way [data-face='1']");
+      var el = SV.shelf.elFor($("#case"), b.id);
+      check("cover out turns it round on the shelf", S.get(b.id).faceOut === true && el.classList.contains("face") && $(".shelf-way [data-face='1']").getAttribute("aria-checked") === "true");
+      check("showing its cover, wider than its spine", el.offsetWidth > w0 * 2 && el.offsetWidth === S.shelfDims(S.get(b.id)).w, [w0, el.offsetWidth]);
+      check("and says so to a screen reader", /cover out/.test(el.getAttribute("aria-label")));
+      return until(function () { var img = $(".fo-img", SV.shelf.elFor($("#case"), b.id)); return img && img.complete && img.naturalWidth > 0 && b; });
+    })
+    .then(function (b) {
+      check("the cover picture is on the shelf", !!b);
+      SV.ui.closeSheet();
+      for (var i = 0; i < 6; i++) S.add({ title: "More " + i, pages: 280 + i * 30, finished: U.today() });
+      A.refresh();
+      var el = SV.shelf.elFor($("#case"), b.id);
+      var crowd = $$(".book", el.parentElement).filter(function (o) {
+        return o !== el && o.offsetLeft + o.offsetWidth > el.offsetLeft + 0.5 && o.offsetLeft < el.offsetLeft + el.offsetWidth - 0.5;
+      });
+      check("the books beside it make room", !crowd.length);
+      var wide = tooWide();
+      check("a cover-out book fits the screen", !wide.length, wide.slice(0, 4).join(", "));
+      S.update(b.id, { faceOut: false });
+      A.refresh();
+      check("and it can stand spine out again", !SV.shelf.elFor($("#case"), b.id).classList.contains("face"));
+      return until(sheetClosed);
+    })
+
+    /* ---- tap a creature */
+    .then(function () {
+      D = SV.decorate;
+      var dragon = S.addDecor({ kind: "red-dragon", locked: true, row: 1, x: 0.95 });
+      var cat = S.addDecor({ kind: "black-cat", locked: true, row: 1, x: 0 });
+      A.refresh();
+      var del = SV.shelf.decorFor($("#case"), dragon.id);
+      check("a creature says what a tap does", /breathes fire/.test(del.getAttribute("aria-label")) && /hold/.test(del.getAttribute("aria-label")), del.getAttribute("aria-label"));
+      tap(del);
+      check("tapping a dragon doesn't start decorating", !D.on);
+      var fx = $(".rx", del.parentElement);
+      check("it breathes fire, from where it stands", !!fx && !!$(".rx-breath", fx) && Math.abs(parseFloat(fx.style.left) - parseFloat(del.style.left)) < 1, fx && [fx.style.left, del.style.left]);
+      var wide = tooWide();
+      check("fire past the end of the shelf doesn't widen the page", !wide.length, wide.slice(0, 4).join(", "));
+      var cel = SV.shelf.decorFor($("#case"), cat.id);
+      tap(cel);
+      var say = $(".rx-say", cel.parentElement);
+      check("the cat meows", !!say && say.textContent === "Meow!" && cel.classList.contains("rx-m-hop"));
+      tap(cel);
+      check("tapping again starts it over, not twice", $$(".rx-say", cel.parentElement).length === 1);
+      return until(function () { return !$("#case .rx") && !$("#case .rx-say") && !cel.classList.contains("rx-on") && { dragon: dragon, cat: cat }; }, 4000);
+    })
+    .then(function (d) {
+      check("and then it's all tidied away", !!d);
+      var cel = SV.shelf.decorFor($("#case"), d.cat.id), r = cel.getBoundingClientRect();
+      pointer(cel, "pointerdown", r.left + 10, r.top + 10);
+      return sleep(700).then(function () { return d; });
+    })
+    .then(function (d) {
+      check("press and hold starts decorating, with it picked", D.on && D.selected === d.cat.id);
+      var cel = SV.shelf.decorFor($("#case"), d.cat.id), r = cel.getBoundingClientRect();
+      pointer(cel, "pointerup", r.left + 10, r.top + 10);
+      tap(cel.parentElement);
+      check("letting go doesn't drop it again", D.on && D.selected === d.cat.id);
+      tap("#decoDone");
+      var lamp = S.state.decor.filter(function (x) { return x.kind === "lamp"; })[0];
+      var lel = lamp && SV.shelf.decorFor($("#case"), lamp.id);
+      if (lel) { tap(lel); check("a decoration that doesn't react still starts decorating", D.on && D.selected === lamp.id); tap("#decoDone"); }
+
+      /* On an item's page, it can be tried out. */
+      SV.pass.item("red-dragon");
+      return until(function () { return $(".it-stage .rx-host") && d; });
+    })
+    .then(function (d) {
+      check("an item's page says what it does", /breathes fire/.test($(".it-hint").textContent));
+      tap(".it-stage .rx-host");
+      check("and tapping it there shows you", !!$(".it-stage .rx .rx-breath"));
+      SV.ui.closeSheet();
+      S.removeDecor(d.dragon.id);
+      S.removeDecor(d.cat.id);
+      A.refresh();
+      return until(sheetClosed);
     })
 ;
   }

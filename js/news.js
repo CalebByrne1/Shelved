@@ -17,6 +17,23 @@
 
   var RELEASES = [
     {
+      id: "2026-12-tbr-cover-out",
+      title: "Your TBR, cover-out books & creatures that move",
+      items: [
+        { icon: "stack", title: "Your TBR",
+          text: "A list of the books you mean to read next. Tap TBR by the year to add some. They stay off the shelf until you finish one — then a tap shelves it." },
+        { icon: "book", title: "Cover out",
+          text: "Show off a favorite: tap a book, then Cover out, and it stands on the shelf with its front cover facing the room." },
+        { icon: "tap", title: "Tap a creature",
+          text: "Dragons breathe fire, the cat meows, the ghost says boo. Tap one on your shelf to see. To move it, press and hold." },
+        { icon: "sparkle", title: "Enchanted decorations",
+          text: "A lava lamp, a firefly jar, a swirling portal, a mimic chest, a rocket that blasts off and more. Decorate → Add decoration." },
+        { icon: "flame", title: "New pets & a baby dragon",
+          text: "A puppy that wags, a hamster in its wheel, an aquarium of fish and a baby dragon that puffs fireballs." }
+      ],
+      cta: { label: "Open your TBR", run: function () { SV.tbr.open(); } }
+    },
+    {
       id: "2026-12-reading-pass",
       title: "Reading Pass, challenges & themes",
       items: [

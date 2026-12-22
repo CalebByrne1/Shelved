@@ -5,13 +5,14 @@
    real 3D object (spine, cover, page edges) built from the same spine the
    shelf draws and the stored cover. Drag it to turn it yourself. Below it, a
    library card: title, author, when you finished it, your rating and notes.
+   And how it stands on the shelf: spine out, or cover out for a favorite.
    ========================================================================== */
 (function (root) {
   var SV = root.SV = root.SV || {};
   var U = SV.util, S = SV.store, UI = SV.ui;
 
   var BOOK_H = 210;
-  var RATIO = { hardcover: 0.67, paperback: 0.65, pocket: 0.6, audio: 0.9 };
+  var RATIO = S.COVER_RATIO;
   var REST_ANGLE = 30;
 
   /* A cover for a book with no cover image: its spine colors, set like a
@@ -84,6 +85,14 @@
         "</dl>" +
         (b.notes ? '<p class="card-notes">' + U.esc(b.notes).replace(/\n/g, "<br>") + "</p>" : "") +
       "</article>" +
+      '<section class="shelf-way">' +
+        '<p class="pv-label" id="wayLabel">On your shelf</p>' +
+        '<div class="seg seg-2" role="radiogroup" aria-labelledby="wayLabel">' +
+          wayBtn(false, b.faceOut, spineIcon() + "Spine out") +
+          wayBtn(true, b.faceOut, coverIcon() + "Cover out") +
+        "</div>" +
+        '<p class="fine">Cover out stands it facing the room, the way you’d show off a favorite. It takes up more of the shelf.</p>' +
+      "</section>" +
       '<section class="spine-note">' +
         (b.spinePhoto
           ? "<p><b>Spine:</b> your photo of the real one.</p>" +
@@ -129,6 +138,8 @@
         SV.app.refresh({ keepSheet: true });
         return;
       }
+      var way = ev.target.closest("[data-face]");
+      if (way) { setFace(body, id, way.dataset.face === "1"); return; }
       var a = ev.target.closest("[data-act]");
       if (!a) return;
       var act = a.dataset.act;
@@ -140,6 +151,35 @@
       else if (act === "photo") SV.app.photographSpine(id, function () { show(id, order); });
       else if (act === "drawn") SV.app.dropSpinePhoto(id, function () { show(id, order); });
     };
+  }
+
+  function wayBtn(face, cur, label) {
+    return '<button type="button" role="radio" data-face="' + (face ? 1 : 0) + '" aria-checked="' + (face === !!cur) + '">' + label + "</button>";
+  }
+  function spineIcon() {
+    return '<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><rect x="3" y="3" width="4" height="14" rx="1" fill="currentColor"/><rect x="8.5" y="5" width="3.5" height="12" rx="1" fill="currentColor" opacity=".6"/><rect x="13.5" y="2" width="4" height="15" rx="1" fill="currentColor"/></svg>';
+  }
+  function coverIcon() {
+    return '<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><rect x="4" y="2" width="12" height="16" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M7 7 H13 M7 10 H11" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
+  }
+
+  /* Turn it round on the shelf — and turn the book in your hand to match
+     for a moment, cover or spine to the front. */
+  function setFace(body, id, face) {
+    var b = S.get(id);
+    if (!b || b.faceOut === face) return;
+    S.update(id, { faceOut: face });
+    Array.prototype.forEach.call(body.querySelectorAll("[data-face]"), function (btn) {
+      btn.setAttribute("aria-checked", String((btn.dataset.face === "1") === face));
+    });
+    SV.app.refresh({ keepSheet: true, glide: true });
+    var b3 = body.querySelector(".b3");
+    if (b3) {
+      b3.style.setProperty("--a", (face ? 0 : 90) + "deg");
+      clearTimeout(b3._settle);
+      b3._settle = setTimeout(function () { b3.style.setProperty("--a", REST_ANGLE + "deg"); }, 1100);
+    }
+    UI.toast(face ? "Standing cover out on your shelf." : "Back to spine out.");
   }
 
   /* Drag sideways to turn the book; it settles back when you let go. */

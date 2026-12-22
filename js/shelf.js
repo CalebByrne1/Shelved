@@ -75,8 +75,10 @@
     el.style.width = art.w + "px";
     el.style.height = art.h + "px";
     var state = d.locked ? "locked in place" : "moves along after your books";
+    var does = SV.react && SV.react.does(art.id);
     el.setAttribute("aria-label", opts.decorating
       ? art.name + ", " + state + ". Drag to move it, or arrow keys; tap for options."
+      : does ? art.name + ". Tap and it " + does + ". Press and hold to decorate your shelf."
       : art.name + ". Tap to decorate your shelf.");
     var html = SV.decor.svg(art.id);
     if (opts.decorating) {
@@ -133,7 +135,7 @@
     body.removeChild(probe);
     if (!(avail > 40)) avail = 300;
 
-    var items = books.map(function (b) { return { book: b, d: S.dims(b) }; });
+    var items = books.map(function (b) { return { book: b, d: S.shelfDims(b) }; });
     var slotH = Math.round(S.FORMATS.paperback.h * S.SCALE);
     if (opts.addSlot) items.push({ slot: true, d: { w: SLOT_W, h: slotH } });
 
@@ -172,7 +174,7 @@
         el.setAttribute("aria-label", "Add a book");
         el.innerHTML = "<span>+</span>";
       } else {
-        el = SV.spine.render(it.book, it.d, { cls: it.book.id === opts.fresh ? "arrive" : "" });
+        el = SV.spine[it.book.faceOut ? "face" : "render"](it.book, it.d, { cls: it.book.id === opts.fresh ? "arrive" : "" });
       }
       el.style.left = padL + p.x + "px";
       rows[p.row].appendChild(el);

@@ -23,8 +23,9 @@
 (function (root) {
   var SV = root.SV = root.SV || {};
 
-  /* The first five fill in from decor-worlds.js and decor-rare.js. */
-  var GROUPS = ["Dragons", "Wizardry", "Faerie", "Legends", "Rare", "Plants", "Cozy", "Curios", "Art", "Animals", "Bookish", "Seasonal"];
+  /* The first six fill in from decor-enchanted.js, decor-worlds.js and
+     decor-rare.js (and decor-enchanted.js adds to Dragons and Animals). */
+  var GROUPS = ["Enchanted", "Dragons", "Wizardry", "Faerie", "Legends", "Rare", "Plants", "Cozy", "Curios", "Art", "Animals", "Bookish", "Seasonal"];
 
   /* Bits several drawings share. */
   function pot(x, y, w, h, body, rim) {
@@ -598,7 +599,7 @@
 
   function get(id) { return BY_ID[id] || null; }
 
-  /* More drawings, from decor-worlds.js and decor-rare.js. */
+  /* More drawings, from decor-worlds.js, decor-rare.js and decor-enchanted.js. */
   function register(list) {
     list.forEach(function (d) {
       if (BY_ID[d.id]) return;

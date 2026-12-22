@@ -6,6 +6,10 @@
      drawn   built from the book's colors, in one of five designs, with
              the title and author set sideways and sized to fit
 
+   A book can also stand face out (book.faceOut), showing its front cover
+   the way a favorite goes on display: face() draws that — the cover
+   photo, or a drawn cover if there isn't one.
+
    Text runs top to bottom, the way English-language spines are printed
    (writing-mode: vertical-rl). Sizes are measured on a canvas, so a long
    title shrinks, goes onto two lines on a fat spine, or loses words with an
@@ -258,9 +262,49 @@
     });
   }
 
+  /* ------------------------------------------------------- face out */
+
+  /* A book standing with its front cover to the room. d is its size on
+     the shelf (store.shelfDims). */
+  function face(book, d, opts) {
+    opts = opts || {};
+    var el = document.createElement(opts.tag || "button");
+    if (el.tagName === "BUTTON") el.type = "button";
+    el.className = "book face fmt-" + (book.audio ? "audio is-audio" : book.format) + (opts.cls ? " " + opts.cls : "");
+    el.style.width = d.w + "px";
+    el.style.height = d.h + "px";
+    el.style.setProperty("--bg", book.spine.bg);
+    el.style.setProperty("--ink", book.spine.ink);
+    el.style.setProperty("--accent", book.spine.accent);
+    el.dataset.id = book.id;
+    el.setAttribute("aria-label", book.title + (book.author ? ", by " + book.author : "") + (book.audio ? ", audiobook" : "") + ", cover out");
+    var key = SV.images.coverKey(book.id);
+    var src = book.cover ? SV.images.cached(key) : "";
+    el.innerHTML = '<span class="fo">' + (src ? '<img class="fo-img" alt="" draggable="false" src="' + src + '">' : drawnFace(book, d)) + "</span>" +
+      (book.audio ? audioLabel({ w: Math.min(22, d.w * 0.16) }) : "") + '<i class="fo-light"></i>';
+    if (book.cover && !src) {
+      SV.images.url(key).then(function (u) {
+        var fo = el.querySelector(".fo");
+        if (u && fo) fo.innerHTML = '<img class="fo-img" alt="" draggable="false" src="' + u + '">';
+      });
+    }
+    return el;
+  }
+
+  /* A cover for a book with no picture of one: its spine colors, a frame,
+     the title and the author, sized to the cover. */
+  function drawnFace(book, d) {
+    var t = U.spineTitle(book.title);
+    var fs = Math.max(8, Math.min(18, d.w * (t.length > 28 ? 0.105 : t.length > 14 ? 0.125 : 0.15)));
+    return '<span class="fo-drawn" style="font-size:' + fs.toFixed(1) + 'px">' +
+      '<span class="fo-frame"></span>' +
+      '<span class="fo-title">' + U.esc(t) + "</span>" +
+      (book.author ? '<span class="fo-author">' + U.esc(book.author) + "</span>" : "") + "</span>";
+  }
+
   SV.spine = {
     DESIGNS: DESIGNS, FONTS: FONTS,
-    render: render, fit: fit, measure: measure, halves: halves,
+    render: render, face: face, fit: fit, measure: measure, halves: halves,
     resetMeasurements: resetMeasurements
   };
 })(typeof window !== "undefined" ? window : globalThis);

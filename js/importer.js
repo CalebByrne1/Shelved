@@ -68,8 +68,11 @@
 
   /* Books on the "read" shelf with a Date Read. Ones with no date can't be
      put in a year, so they're counted and left out. Anything already on
-     your shelves (same title, same finish date) is skipped. */
-  function goodreads(text, existing) {
+     your shelves (same title, same finish date) is skipped.
+
+     Books on the "to-read" shelf go on your TBR (tbr), in the order you
+     added them on Goodreads, skipping any already on it. */
+  function goodreads(text, existing, existingTbr) {
     var rows = toObjects(parseCSV(text));
     if (!rows.length || !("Title" in rows[0]) || !("Exclusive Shelf" in rows[0])) {
       throw new Error("That doesn't look like a Goodreads export. It should be the file called goodreads_library_export.csv.");
@@ -77,8 +80,11 @@
     var have = {};
     (existing || []).forEach(function (b) { have[key(b)] = true; });
 
-    var out = [], undated = 0, dupes = 0, unread = 0;
+    var out = [], undated = 0, dupes = 0, unread = 0, tbr = [], tbrDupes = 0;
+    var onTbr = (existingTbr || []).slice();
+    var toRead = [];
     rows.forEach(function (r) {
+      if (r["Exclusive Shelf"] === "to-read") { toRead.push(r); return; }
       if (r["Exclusive Shelf"] !== "read") { unread++; return; }
       var finished = grDate(r["Date Read"]);
       if (!finished) { undated++; return; }
@@ -100,7 +106,23 @@
       have[key(b)] = true;
       out.push(b);
     });
-    return { books: out, undated: undated, dupes: dupes, unread: unread };
+    /* Oldest first, so the one you've wanted longest is up next. */
+    toRead.sort(function (a, b) { return String(a["Date Added"] || "").localeCompare(String(b["Date Added"] || "")); });
+    toRead.forEach(function (r) {
+      var t = {
+        id: U.uid(),
+        title: r.Title,
+        author: r.Author || "",
+        pages: Number(r["Number of Pages"]) || null,
+        isbn: cleanIsbn(r.ISBN13) || cleanIsbn(r.ISBN),
+        added: Date.now() + tbr.length
+      };
+      if (!t.title) return;
+      if (onTbr.some(function (x) { return SV.store.sameBook(x, t); })) { tbrDupes++; return; }
+      onTbr.push(t);
+      tbr.push(t);
+    });
+    return { books: out, tbr: tbr, undated: undated, dupes: dupes, unread: unread, tbrDupes: tbrDupes };
   }
 
   /* ----------------------------------------------------------- backups */
@@ -124,13 +146,16 @@
   }
 
   /* Everything: the save, and every cover and spine photo for a book that's
-     still on a shelf. */
+     still on a shelf or on your TBR. */
   function backup() {
     var state = SV.store.state;
     var wanted = [];
     state.books.forEach(function (b) {
       if (b.cover) wanted.push(SV.images.coverKey(b.id));
       if (b.spinePhoto) wanted.push(SV.images.spineKey(b.id));
+    });
+    (state.tbr || []).forEach(function (t) {
+      if (t.cover) wanted.push(SV.images.coverKey(t.id));
     });
     var images = {};
     return wanted.reduce(function (p, k) {
@@ -170,7 +195,8 @@
     return {
       state: SV.store.normalize(j.state), images: images, exported: j.exported || null,
       hasLook: typeof j.state.look === "string", hasDecor: Array.isArray(j.state.decor),
-      hasRewards: typeof j.state.coins === "number" || !!j.state.owned
+      hasRewards: typeof j.state.coins === "number" || !!j.state.owned,
+      hasTbr: Array.isArray(j.state.tbr)
     };
   }
 

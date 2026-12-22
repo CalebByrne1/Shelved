@@ -246,11 +246,20 @@
       act = '<button type="button" class="btn ghost" data-act="challenges">See the challenges</button>';
     }
 
+    /* A creature that reacts can be tried out right here. */
+    var does = it.kind !== "look" && SV.react && SV.react.does(id);
+    var pic = art(id, it.kind === "look" ? 200 : 120);
+    if (does) {
+      pic = '<span class="it-react"><button type="button" class="rx-host" data-act="react" aria-label="Tap ' + U.esc(it.name) +
+        " and it " + U.esc(does) + '">' + pic + "</button></span>";
+    }
+
     var body = UI.sheet(
       '<div class="sheet-grip"></div>' +
       '<div class="sheet-head">' + (back ? '<button type="button" class="text-btn" data-act="back">‹ Back</button>' : "<span></span>") +
         "<h2>" + whatKind(it) + '</h2><button type="button" class="text-btn" data-act="close">Done</button></div>' +
-      '<div class="it-stage' + (it.excl ? " excl" : "") + (it.kind === "look" ? " is-look" : "") + '">' + art(id, it.kind === "look" ? 200 : 120) + "</div>" +
+      '<div class="it-stage' + (it.excl ? " excl" : "") + (it.kind === "look" ? " is-look" : "") + (does ? " reacts" : "") + '">' + pic + "</div>" +
+      (does ? '<p class="it-hint">' + U.icon("tap", 16) + "Tap it — it " + U.esc(does) + ". It does that on your shelf, too.</p>" : "") +
       '<h3 class="it-name">' + U.esc(it.name) + "</h3>" +
       (it.tag ? '<p class="it-tag">' + U.esc(it.tag) + "</p>" : "") +
       '<div class="it-status">' + status + act + "</div>",
@@ -262,6 +271,7 @@
       if (!a) return;
       var k = a.dataset.act;
       if (k === "close") UI.closeSheet();
+      else if (k === "react") SV.react.play(a, id);
       else if (k === "back") back();
       else if (k === "pass") P.open("pass");
       else if (k === "challenges") P.open("challenges");

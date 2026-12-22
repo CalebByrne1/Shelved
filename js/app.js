@@ -56,6 +56,7 @@
     if (A.pulled) A.pull(A.pulled);
     /* Anything that changes the books can earn a reward. */
     if (SV.pass) { SV.pass.pill(); SV.pass.soon(); }
+    if (SV.tbr) SV.tbr.pill();
     return info;
   };
 
@@ -97,15 +98,16 @@
     A.refresh();
   };
 
-  /* A new book is saved: show its year, drop it onto the shelf, say so. */
-  A.shelved = function (b) {
+  /* A new book is saved: show its year, drop it onto the shelf, say so
+     (and anything else worth saying, like "One off your TBR!"). */
+  A.shelved = function (b, more) {
     A.year = U.yearOf(b.finished);
     A.fresh = b.id;
     A.refresh();
     var n = S.inYear(A.year).indexOf(S.get(b.id)) + 1;
     var el = SV.shelf.elFor($("case"), b.id);
     if (el && el.scrollIntoView) el.scrollIntoView({ block: "center", behavior: "smooth" });
-    UI.toast("Shelved — your " + UI.ordinal(n) + " book of " + A.year + ".");
+    UI.toast("Shelved — your " + UI.ordinal(n) + " book of " + A.year + "." + (more ? " " + more : ""));
   };
 
   /* ------------------------------------------------------------ actions */
@@ -209,7 +211,8 @@
       var data = SV.importer.readBackup(text);
       var n = data.state.books.length;
       var have = S.state.books.length;
-      var msg = "Restore " + U.plural(n, "book") + " from this backup" +
+      var nt = data.hasTbr ? data.state.tbr.length : 0;
+      var msg = "Restore " + U.plural(n, "book") + (nt ? " and " + nt + " on your TBR" : "") + " from this backup" +
         (data.exported ? " (made " + U.fmtDate(data.exported.slice(0, 10)) + ")" : "") + "?" +
         (have ? "\n\nThis replaces the " + U.plural(have, "book") + " on this device." : "");
       if (!confirm(msg)) return;
@@ -223,6 +226,8 @@
         data.state.claimed = S.state.claimed;
       }
       data.state.seen = S.state.seen;
+      /* A backup from before the TBR keeps the one you have. */
+      if (!data.hasTbr) data.state.tbr = S.state.tbr;
       return Promise.all(Object.keys(data.images).map(function (k) { return I.put(k, data.images[k]); }))
         .then(function () {
           S.replace(data.state);
@@ -233,6 +238,7 @@
             action: "Undo",
             onAction: function () { S.replace(before); A.refresh(); }
           });
+          A.queueCovers();
         });
     }).catch(function (e) {
       alert(e && e.message ? e.message : "That backup couldn’t be read.");
@@ -241,25 +247,33 @@
 
   A.importGoodreads = function (file) {
     file.text().then(function (text) {
-      var r = SV.importer.goodreads(text, S.state.books);
-      if (!r.books.length) {
+      var r = SV.importer.goodreads(text, S.state.books, S.state.tbr);
+      var room = Math.max(0, S.MAX_TBR - S.state.tbr.length);
+      var tbr = r.tbr.slice(0, room);
+      if (!r.books.length && !tbr.length) {
         alert("Nothing new to add." +
           (r.undated ? "\n\n" + U.plural(r.undated, "book") + " on your read shelf had no date read, so there was no year to put them in." : "") +
-          (r.dupes ? "\n\n" + U.plural(r.dupes, "book") + " were already here." : ""));
+          (r.dupes ? "\n\n" + U.plural(r.dupes, "book") + " were already here." : "") +
+          (r.tbrDupes ? "\n\n" + U.plural(r.tbrDupes, "book") + " from your want-to-read list were already on your TBR." : ""));
         return;
       }
       var years = {};
       r.books.forEach(function (b) { var y = U.yearOf(b.finished); years[y] = (years[y] || 0) + 1; });
       var summary = Object.keys(years).sort().reverse().map(function (y) { return y + ": " + years[y]; }).join(", ");
-      var msg = "Add " + U.plural(r.books.length, "book") + " from Goodreads?\n\n" + summary +
+      var msg = (r.books.length ? "Add " + U.plural(r.books.length, "book") + " from Goodreads?\n\n" + summary
+          : "Add your Goodreads want-to-read list to your TBR?") +
+        (tbr.length ? (r.books.length ? "\n\nAnd " : "\n\n") + tbr.length + " from your want-to-read list go on your TBR (they don’t go on the shelf)." : "") +
         (r.undated ? "\n\n" + U.plural(r.undated, "book") + " with no date read will be left out." : "") +
         (r.dupes ? "\n" + U.plural(r.dupes, "book") + " already here will be skipped." : "") +
+        (r.tbr.length > tbr.length ? "\n" + (r.tbr.length - tbr.length) + " won’t fit: a TBR holds " + S.MAX_TBR + "." : "") +
         "\n\nCovers download in the background — keep the app open for a minute.";
       if (!confirm(msg)) return;
       r.books.forEach(function (b) { S.add(b); });
+      tbr.forEach(function (t) { S.addTbr(t); });
       UI.closeSheet();
       A.refresh();
-      UI.toast("Added " + U.plural(r.books.length, "book") + ". Fetching covers…");
+      UI.toast("Added " + (r.books.length ? U.plural(r.books.length, "book") : "") +
+        (r.books.length && tbr.length ? " and " : "") + (tbr.length ? tbr.length + " to your TBR" : "") + ". Fetching covers…");
       A.queueCovers();
     }).catch(function (e) {
       alert(e && e.message ? e.message : "That file couldn’t be read.");
@@ -267,16 +281,17 @@
   };
 
   A.eraseAll = function () {
-    var n = S.state.books.length;
-    if (!n) { UI.toast("There’s nothing to erase."); return; }
-    if (!confirm("Erase all " + U.plural(n, "book") + " and every cover and spine photo from this device?\n\nThis can’t be undone. Save a backup first if you might want them. Your shelf style, decorations, coins and rewards stay.")) return;
+    var n = S.state.books.length, nt = S.state.tbr.length;
+    if (!n && !nt) { UI.toast("There’s nothing to erase."); return; }
+    var what = n ? "all " + U.plural(n, "book") + (nt ? ", your TBR (" + nt + ")," : "") : "your TBR (" + nt + ")";
+    if (!confirm("Erase " + what + " and every cover and spine photo from this device?\n\nThis can’t be undone. Save a backup first if you might want them. Your shelf style, decorations, coins and rewards stay.")) return;
     var st = S.state;
     S.replace({ look: st.look, decor: st.decor, coins: st.coins, owned: st.owned, claimed: st.claimed, seen: st.seen });
     I.clear();
     UI.closeSheet();
     A.month = -1;
     A.refresh();
-    UI.toast("Every book erased.");
+    UI.toast(n ? "Every book erased." : "Your TBR is erased.");
   };
 
   /* ------------------------------------------------- covers in background */
@@ -293,6 +308,13 @@
         queue.push(b.id);
       }
     });
+    /* And the books on your TBR ("t:" + id), for their thumbnails. */
+    S.state.tbr.forEach(function (t) {
+      if (!t.cover && !t.coverTried && !queued["t:" + t.id]) {
+        queued["t:" + t.id] = true;
+        queue.push("t:" + t.id);
+      }
+    });
     pump();
   };
 
@@ -307,6 +329,7 @@
   }
 
   function findCover(id) {
+    if (id.slice(0, 2) === "t:") return findTbrCover(id.slice(2));
     var b = S.get(id);
     if (!b || b.cover) return Promise.resolve();
     var info = b.coverId ? Promise.resolve({ coverId: b.coverId, isbn: b.isbn })
@@ -336,6 +359,37 @@
     });
   }
 
+  /* A TBR book's cover: just the picture, no spine colors to set. */
+  function findTbrCover(id) {
+    var t = S.getTbr(id);
+    if (!t || t.cover) return Promise.resolve();
+    var info = t.coverId || t.coverSrc ? Promise.resolve({ coverId: t.coverId, coverSrc: t.coverSrc, isbn: t.isbn })
+      : SV.lookup.match(t.title, t.author).then(function (m) {
+        return m ? { coverId: m.coverId, isbn: t.isbn || m.isbn, olKey: m.olKey, pages: m.pages } : { isbn: t.isbn };
+      });
+    return info.then(function (i) {
+      return SV.lookup.fetchCover(i).then(function (blob) {
+        var cur = S.getTbr(id);
+        if (!cur) return;
+        var patch = { coverTried: true, coverId: cur.coverId || i.coverId || null, olKey: cur.olKey || i.olKey || "" };
+        if (!cur.pages && i.pages) patch.pages = i.pages;
+        if (!blob) { S.updateTbr(id, patch); SV.tbr.update(); return; }
+        return I.put(I.coverKey(id), blob).then(function () {
+          if (!S.getTbr(id)) return;
+          patch.cover = true;
+          S.updateTbr(id, patch);
+          SV.tbr.update();
+        });
+      });
+    });
+  }
+  A.queueTbrCover = function (id) {
+    if (queued["t:" + id]) return;
+    queued["t:" + id] = true;
+    queue.push("t:" + id);
+    pump();
+  };
+
   /* ---------------------------------------------------------------- boot */
 
   function wire() {
@@ -349,6 +403,7 @@
     });
     $("addBtn").addEventListener("click", function () { SV.form.search(); });
     $("settingsBtn").addEventListener("click", function () { UI.settings(A.year); });
+    $("tbrBtn").addEventListener("click", function () { SV.tbr.open(); });
 
     $("sortbar").addEventListener("click", function (ev) {
       var b = ev.target.closest("[data-sort]");
@@ -363,13 +418,22 @@
 
     $("case").addEventListener("click", function (ev) {
       var D = SV.decorate;
+      /* The click that ends press-and-hold (which started decorating). */
+      if (D.consumeHold()) return;
       var dm = ev.target.closest("[data-dm]");
       if (dm) { D.menu(dm.dataset.dm); return; }
       var dec = ev.target.closest(".decor");
       if (dec) {
         if (D.consumeDrag()) return;
-        if (!D.on) D.start(dec.dataset.decor);
-        else D.select(dec.dataset.decor);
+        if (D.on) { D.select(dec.dataset.decor); return; }
+        /* A creature does its thing; anything else starts decorating. */
+        var rec = S.getDecor(dec.dataset.decor);
+        if (rec && SV.react.has(rec.kind)) {
+          SV.react.play(dec, rec.kind);
+          D.holdHint();
+        } else {
+          D.start(dec.dataset.decor);
+        }
         return;
       }
       if (D.on) { if (!ev.target.closest(".deco-menu")) D.select(null); return; }

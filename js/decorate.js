@@ -7,6 +7,9 @@
    little menu: lock or unlock it, or remove it. Arrow keys move the one
    that has focus. Done (or Escape) puts everything back.
 
+   Outside decorate mode, pressing and holding a decoration starts it, with
+   that one picked; a quick tap makes a creature react (react.js).
+
    Also here: the sheet of decorations to add, and the sheet of what the
    bookcase is made of.
    ========================================================================== */
@@ -71,6 +74,53 @@
     var was = justDragged;
     justDragged = false;
     return was;
+  };
+
+  /* Pressing and holding a decoration on the shelf starts decorating with
+     it picked — tapping one that reacts (react.js) makes it react instead.
+     The click that ends the hold isn't a tap either. */
+  var hold = null, justHeld = false, HOLD_MS = 520;
+
+  function holdStart(ev) {
+    if (D.on || hold) return;
+    var el = ev.target.closest(".decor");
+    if (!el || (ev.pointerType === "mouse" && ev.button !== 0)) return;
+    hold = { pid: ev.pointerId, x: ev.clientX, y: ev.clientY, id: el.dataset.decor };
+    hold.timer = setTimeout(function () {
+      var id = hold && hold.id;
+      hold = null;
+      if (!id || D.on) return;
+      justHeld = true;
+      setTimeout(function () { justHeld = false; }, 700);
+      if (navigator.vibrate) { try { navigator.vibrate(12); } catch (e) { /* not allowed */ } }
+      var el2 = SV.shelf.decorFor($("case"), id);
+      if (el2 && SV.react) SV.react.stop(el2);
+      D.start(id);
+    }, HOLD_MS);
+  }
+  function holdMove(ev) {
+    if (hold && ev.pointerId === hold.pid && Math.abs(ev.clientX - hold.x) + Math.abs(ev.clientY - hold.y) > 10) holdEnd();
+  }
+  function holdEnd() {
+    if (!hold) return;
+    clearTimeout(hold.timer);
+    hold = null;
+  }
+
+  D.consumeHold = function () {
+    var was = justHeld;
+    justHeld = false;
+    return was;
+  };
+
+  /* Once, the first time a creature is tapped: how to move it. */
+  var hinted = false;
+  D.holdHint = function () {
+    if (hinted) return;
+    hinted = true;
+    var k = "shelved.holdHint";
+    try { if (localStorage.getItem(k)) return; localStorage.setItem(k, "1"); } catch (e) { return; }
+    setTimeout(function () { UI.toast("Press and hold a decoration to move it."); }, 1400);
   };
 
   /* ------------------------------------------------------------- menu */
@@ -335,15 +385,18 @@
       : from ? '<span class="how-tag">' + U.esc(from.challenge.name) + " IV</span>" : "";
     return '<button type="button" class="cat-tile' + (have ? "" : " locked") + (d.excl ? " excl" : "") + '" data-kind="' + d.id + '" aria-label="' +
       (have ? "Add " + U.esc(d.name) : U.esc(d.name) + ", " + (d.cost ? d.cost + " coins" : "a reward") + ". Show how to get it") +
-      (n ? " (" + n + " on your shelf)" : "") + '">' +
+      (n ? " (" + n + " on your shelf)" : "") +
+      (SV.react && SV.react.has(d.id) ? ". Tap it on your shelf and it " + SV.react.does(d.id) : "") + '">' +
       '<span class="cat-art">' + SV.decor.svg(d.id, k) + "</span>" +
       '<span class="cat-name">' + U.esc(d.name) + "</span>" +
       (price ? '<span class="cat-price">' + U.icon("lock", 10) + price + "</span>" : "") +
       (n ? '<span class="cat-count" aria-hidden="true">' + n + "</span>" : "") +
+      (SV.react && SV.react.has(d.id) ? '<span class="cat-react" title="Tap it on your shelf">' + U.icon("tap", 14) + "</span>" : "") +
       "</button>";
   }
 
   var LEADS = {
+    Enchanted: "Lava, fireflies, a portal and a rocket. Most of them do something when you tap them.",
     Dragons: "From war colleges to treasure hoards.",
     Wizardry: "For anyone still waiting on a letter.",
     Faerie: "Courts, bargains and starlight.",
@@ -507,6 +560,13 @@
     c.addEventListener("pointerup", up);
     c.addEventListener("pointercancel", cancel);
     c.addEventListener("keydown", key);
+    c.addEventListener("pointerdown", holdStart);
+    c.addEventListener("pointermove", holdMove);
+    c.addEventListener("pointerup", holdEnd);
+    c.addEventListener("pointercancel", holdEnd);
+    root.addEventListener("scroll", holdEnd, { passive: true });
+    /* No "copy image" menu over a decoration being held. */
+    c.addEventListener("contextmenu", function (ev) { if (ev.target.closest(".decor")) ev.preventDefault(); });
     $("decorateBtn").addEventListener("click", function () { D.start(); });
     $("decoDone").addEventListener("click", D.stop);
     $("decoAdd").addEventListener("click", D.catalog);

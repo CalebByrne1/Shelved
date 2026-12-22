@@ -21,7 +21,7 @@ const ROOT = join(import.meta.dirname, "..");
 
 function fresh(globals = {}) {
   const ctx = vm.createContext({ console, ...globals });
-  for (const f of ["util", "store", "decor", "decor-worlds", "decor-rare", "themes", "rewards", "palette", "lookup", "importer"]) {
+  for (const f of ["util", "store", "decor", "decor-worlds", "decor-rare", "decor-enchanted", "react", "themes", "rewards", "palette", "lookup", "importer"]) {
     vm.runInContext(readFileSync(join(ROOT, "js", f + ".js"), "utf8"), ctx, { filename: f + ".js" });
   }
   const mem = {};
@@ -713,6 +713,108 @@ function eq(name, got, want) { check(name, JSON.stringify(got) === JSON.stringif
   check("a save from before the update existed", S.existed);
   S.setSeen("2026-12-reading-pass");
   eq("setSeen is saved", saved().seen, "2026-12-reading-pass");
+}
+
+/* ------------------------------------------------------------------- TBR */
+{
+  const { SV, storage } = fresh();
+  const S = SV.store;
+  const saved = () => JSON.parse(storage.getItem(S.KEY));
+
+  eq("tbr: a new save has an empty TBR", S.state.tbr, []);
+  const a = S.addTbr({ title: "Piranesi", author: "Susanna Clarke", pages: 272, coverId: 101, coverSrc: "https://example.com/c.jpg" });
+  const b = S.addTbr({ title: "The Hobbit", author: "J.R.R. Tolkien" });
+  const c = S.addTbr({ title: "Dune", author: "Frank Herbert", coverSrc: "http://insecure.example/c.jpg", pages: -3 });
+  eq("tbr: added to the bottom, in order", S.state.tbr.map((t) => t.title), ["Piranesi", "The Hobbit", "Dune"]);
+  eq("tbr: fields kept, junk dropped", [a.pages, a.coverId, a.coverSrc, c.coverSrc, c.pages, a.cover], [272, 101, "https://example.com/c.jpg", "", null, false]);
+  eq("tbr: it's saved", saved().tbr.map((t) => t.title), ["Piranesi", "The Hobbit", "Dune"]);
+  check("tbr: a book needs a title", S.addTbr({ title: "  " }) === null);
+  check("tbr: the books on it aren't on the shelf", S.state.books.length === 0);
+
+  S.moveTbr(c.id, 0);
+  eq("tbr: move one to up next", S.state.tbr.map((t) => t.title), ["Dune", "Piranesi", "The Hobbit"]);
+  const gone = S.removeTbr(a.id);
+  eq("tbr: remove says what and where", [gone.item.title, gone.at, S.state.tbr.length], ["Piranesi", 1, 2]);
+  S.restoreTbr(gone);
+  eq("tbr: undo puts it back where it was", S.state.tbr.map((t) => t.title), ["Dune", "Piranesi", "The Hobbit"]);
+  check("tbr: restoring twice doesn't duplicate", S.restoreTbr(gone) === null && S.state.tbr.length === 3);
+  S.updateTbr(b.id, { cover: true, coverTried: true, id: "hijack", added: 1 });
+  const nb = S.getTbr(b.id);
+  check("tbr: update keeps its id and when it was added", nb && nb.cover && nb.coverTried && nb.added === b.added && !S.getTbr("hijack"));
+
+  check("tbr: find by title and author, ignoring case and subtitles", S.findTbr("piranesi: a novel", "SUSANNA CLARKE") && S.findTbr("Piranesi", "")
+    && !S.findTbr("Piranesi", "Someone Else") && !S.findTbr("Pira", "Susanna Clarke"));
+
+  const book = S.add({ title: "On the shelf", finished: "2026-03-01" });
+  const clash = S.addTbr({ id: book.id, title: "Same id" });
+  check("tbr: never shares an id with a shelf book (they'd share a cover)", clash.id !== book.id);
+
+  const n = S.normalize({ books: [], tbr: [{ title: "Ok", id: "x" }, { title: "" }, "junk", null, { title: "Dup", id: "x" }] });
+  eq("tbr: normalize keeps good entries and makes ids unique", [n.tbr.length, n.tbr[0].id === n.tbr[1].id], [2, false]);
+  eq("tbr: an older save has none", S.normalize({ books: [] }).tbr, []);
+  const many = S.normalize({ books: [], tbr: Array.from({ length: S.MAX_TBR + 20 }, (_, i) => ({ title: "B" + i })) });
+  eq("tbr: at most MAX_TBR", many.tbr.length, S.MAX_TBR);
+
+  const I = SV.importer;
+  eq("tbr: a backup says whether it has a TBR", [
+    I.readBackup(JSON.stringify({ app: "shelved", state: { books: [] } })).hasTbr,
+    I.readBackup(JSON.stringify({ app: "shelved", state: { books: [], tbr: [{ title: "X" }] } })).hasTbr
+  ], [false, true]);
+
+  const head = "Title,Author,ISBN13,Number of Pages,Date Read,Date Added,Exclusive Shelf,My Rating,Binding";
+  const r = I.goodreads([head,
+    '"Wanted Later",Author B,,320,,2025/06/01,to-read,0,Paperback',
+    '"Wanted First",Author A,"=""9780000000001""",,,2024/01/15,to-read,0,Hardcover',
+    '"Piranesi",Susanna Clarke,,,,2025/01/01,to-read,0,Hardcover',
+    '"Read One",Someone,,200,2026/02/02,2026/01/01,read,4,Paperback',
+    '"Reading Now",Someone,,200,,2026/01/01,currently-reading,0,Paperback'
+  ].join("\n"), [], S.state.tbr);
+  eq("goodreads: want-to-read goes on the TBR, oldest first, minus what's on it", r.tbr.map((t) => t.title), ["Wanted First", "Wanted Later"]);
+  eq("goodreads: TBR counts and fields", [r.tbrDupes, r.unread, r.books.length, r.tbr[0].isbn, r.tbr[1].pages], [1, 1, 1, "9780000000001", 320]);
+}
+
+/* -------------------------------------------------------------- cover out */
+{
+  const { SV } = fresh();
+  const S = SV.store;
+  const pb = S.add({ title: "Spine", format: "paperback", pages: 300, finished: "2026-02-01" });
+  const fo = S.add({ title: "Face", format: "hardcover", pages: 300, finished: "2026-02-01", faceOut: true });
+  const au = S.add({ title: "Heard", audio: true, minutes: 600, finished: "2026-02-01", faceOut: true });
+  eq("face out: only true means true", [pb.faceOut, fo.faceOut, S.normBook({ title: "x", faceOut: "yes" }).faceOut], [false, true, false]);
+  eq("face out: a spine-out book takes its spine's width", S.shelfDims(pb), S.dims(pb));
+  const d = S.shelfDims(fo);
+  eq("face out: as tall as the book, as wide as its cover", [d.h, d.w, !!d.face], [S.dims(fo).h, Math.round(S.dims(fo).h * S.COVER_RATIO.hardcover), true]);
+  eq("face out: an audiobook's cover is nearly square", S.shelfDims(au).w, Math.round(S.dims(au).h * S.COVER_RATIO.audio));
+  check("face out: wider than its spine, so it takes more of the shelf", d.w > S.dims(fo).w);
+  S.update(fo.id, { faceOut: false });
+  check("face out: turned back", S.get(fo.id).faceOut === false);
+}
+
+/* -------------------------------------------- enchanted decorations, taps */
+{
+  const { SV } = fresh();
+  const D = SV.decor, R = SV.react;
+  const ench = D.ITEMS.filter((d) => d.group === "Enchanted");
+  check("enchanted: a dozen or more", ench.length >= 12, ench.length);
+  check("enchanted: listed first in the catalogue", D.GROUPS[0] === "Enchanted");
+  eq("enchanted: each one moves", ench.filter((d) => !/class="(e-|a-|flame|mm-|hw-|rk-)/.test(d.art)).map((d) => d.id), []);
+  check("enchanted: some free, so everyone gets a few", ench.filter((d) => !d.cost && !d.excl).length >= 3);
+  for (const id of ["puppy", "hamster", "aquarium", "baby-dragon"]) check("new decoration: " + id, !!D.get(id));
+  eq("enchanted: balanced tags", D.ITEMS.filter((d) => (d.art.match(/<g[\s>]/g) || []).length !== (d.art.match(/<\/g>/g) || []).length).map((d) => d.id), []);
+
+  const kinds = Object.keys(R.TABLE);
+  eq("react: only decorations that exist", kinds.filter((k) => !D.get(k)), []);
+  eq("react: each says what it does", kinds.filter((k) => !(R.does(k) && R.does(k).length < 40)), []);
+  eq("react: each does something", kinds.filter((k) => { const r = R.TABLE[k]; return !(r.fx || r.move || r.say); }), []);
+  eq("react: every effect exists", kinds.filter((k) => R.TABLE[k].fx && !R.FX[R.TABLE[k].fx]), []);
+  eq("react: effects start on the drawing", kinds.filter((k) => {
+    const r = R.TABLE[k], d = D.get(k);
+    return r.fx && !(r.at && r.at[0] >= -10 && r.at[0] <= d.w + 10 && r.at[1] >= -10 && r.at[1] <= d.h + 10);
+  }), []);
+  eq("react: effects draw, with no ids", Object.keys(R.FX).filter((f) => { const s = R.FX[f]({ colors: null }); return typeof s !== "string" || !s || /\sid=/.test(s); }), []);
+  check("react: dragons breathe fire, cats meow", R.TABLE["red-dragon"].fx === "fire" && R.TABLE["black-cat"].say === "Meow!");
+  check("react: not everything reacts (a lamp still starts decorating)", !R.has("lamp") && !R.has("fern") && !R.has("constructor"));
+  check("react: plenty of creatures do", ["sleeping-cat", "owl", "dinosaur", "duck", "teddy", "fishbowl", "elephant", "bunny", "pegasus", "navy-dragon", "storm-dragon", "phoenix"].every((k) => R.has(k)));
 }
 
 /* ----------------------------------------------------------- what's new */

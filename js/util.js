@@ -112,7 +112,10 @@
     both: '<path d="M3 6.5C3 5.7 3.7 5 4.5 5H9v11H4.5c-.8 0-1.5.4-1.5 1z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M13.5 15v-2a4.25 4.25 0 0 1 8.5 0v2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><rect x="12.6" y="13.6" width="2.8" height="4.6" rx="1.2" fill="currentColor"/><rect x="20.1" y="13.6" width="2.8" height="4.6" rx="1.2" fill="currentColor"/>',
     star: '<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>',
     bolt: '<path d="M13.5 2.5L5 13.5h6l-1.5 8 8.5-11h-6z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/>',
-    news: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M18.5 15.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z" fill="currentColor"/>'
+    news: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M18.5 15.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z" fill="currentColor"/>',
+    stack: '<rect x="3.5" y="15.5" width="17" height="4.5" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="5" y="10" width="14" height="4.5" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="4" y="4.5" width="15" height="4.5" rx="1.2" fill="currentColor"/>',
+    tap: '<path d="M9.5 11V5.8a1.6 1.6 0 0 1 3.2 0V11l3.6.6c1.4.3 2.3 1.5 2.1 2.9l-.6 3.6c-.3 1.6-1.6 2.9-3.3 2.9h-2.6c-1 0-2-.5-2.6-1.3L6 16.4a1.5 1.5 0 0 1 2.2-2l1.3 1.3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/><path d="M6.5 5.5 5 4.6M15.5 5.5 17 4.6M11 2V.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
+    flame: '<path d="M12 2.5c1 3.2 5.5 5.6 5.5 11a5.5 5.5 0 0 1-11 0c0-2.6 1.2-4.2 2.6-5.6.3 1.6 1 2.6 2 3-.4-3 .1-5.8.9-8.4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>'
   };
 
   function icon(name, size) {

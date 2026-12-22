@@ -5,6 +5,10 @@
    in, with the cover downloading and the spine taking its colors from it.
    Or skip the search and type it in by hand.
 
+   The same search adds to your TBR (search({ tbr: true })): a result goes
+   on the list instead of into the form (tbr.js). Finishing a book on the
+   TBR comes back here, to the form, with it filled in.
+
    The form edits a draft; nothing touches the shelf until you save. The
    spine preview at the top redraws as you change anything that shows on it.
    ========================================================================== */
@@ -14,13 +18,16 @@
 
   /* ------------------------------------------------------------ search */
 
-  function search() {
+  function search(o) {
+    o = o || {};
     var ctl = null;
     var results = [];
 
     var body = UI.sheet(
       '<div class="sheet-grip"></div>' +
-      '<div class="sheet-head"><h2>Add a book</h2><button type="button" class="text-btn" data-act="close">Cancel</button></div>' +
+      (o.tbr
+        ? '<div class="sheet-head"><button type="button" class="text-btn" data-act="close">‹ TBR</button><h2>Add to your TBR</h2><span class="head-gap"></span></div>'
+        : '<div class="sheet-head"><h2>Add a book</h2><button type="button" class="text-btn" data-act="close">Cancel</button></div>') +
       '<form class="searchbox" role="search" action="#">' +
         '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>' +
         '<input id="q" type="search" placeholder="Title, author or ISBN" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search" aria-label="Search for a book">' +
@@ -62,13 +69,19 @@
       var r = ev.target.closest("[data-result]");
       if (r) {
         var res = results[Number(r.dataset.result)];
-        if (res) form(fromResult(res), "add");
+        if (res) {
+          if (o.tbr) SV.tbr.addResult(res);
+          else form(fromResult(res), "add");
+        }
         return;
       }
       var a = ev.target.closest("[data-act]");
       if (!a) return;
-      if (a.dataset.act === "close") UI.closeSheet();
-      else if (a.dataset.act === "manual") form(blankDraft(input.value.trim()), "add");
+      if (a.dataset.act === "close") { if (o.tbr) SV.tbr.open(); else UI.closeSheet(); }
+      else if (a.dataset.act === "manual") {
+        if (o.tbr) SV.tbr.manual(input.value.trim());
+        else form(blankDraft(input.value.trim()), "add");
+      }
     };
   }
 
@@ -142,7 +155,10 @@
     if (b) form(fromBook(b), "edit", order);
   }
 
-  function form(draft, mode, order) {
+  /* opts (all optional): heading, back (what ‹ does), backLabel, and
+     tbrId — the TBR entry this book comes off once it's on the shelf. */
+  function form(draft, mode, order, opts) {
+    opts = opts || {};
     var ctl = new AbortController();
     var urls = [];          /* object URLs made for this form, freed on leave */
     var coverUrl = null, photoUrl = null;
@@ -155,8 +171,8 @@
     var body = UI.sheet(
       '<div class="sheet-grip"></div>' +
       '<div class="sheet-head">' +
-        '<button type="button" class="text-btn" data-act="back">' + (mode === "add" ? "‹ Search" : "Cancel") + "</button>" +
-        "<h2>" + (mode === "add" ? "New book" : "Edit") + "</h2>" +
+        '<button type="button" class="text-btn" data-act="back">' + (opts.backLabel || (mode === "add" ? "‹ Search" : "Cancel")) + "</button>" +
+        "<h2>" + (opts.heading || (mode === "add" ? "New book" : "Edit")) + "</h2>" +
         '<button type="button" class="text-btn strong" data-act="save">Save</button>' +
       "</div>" +
 
@@ -386,7 +402,8 @@
       if (!a) return;
       var act = a.dataset.act;
       if (act === "back") {
-        if (mode === "add") search();
+        if (opts.back) opts.back();
+        else if (mode === "add") search();
         else SV.bookView.show(draft.id, order);
       } else if (act === "save") save();
       else if (act === "design-next" || act === "design-prev") {
@@ -476,7 +493,8 @@
           record.added = draft.added;
           var b = S.add(record);
           UI.closeSheet();
-          SV.app.shelved(b);
+          if (opts.tbrId && b) SV.tbr.shelvedFrom(opts.tbrId);
+          SV.app.shelved(b, opts.tbrId ? "One off your TBR!" : "");
         } else {
           S.update(id, record);
           SV.app.refresh();

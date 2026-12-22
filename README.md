@@ -1,8 +1,9 @@
 # Shelved
 
-Every book you finish in a year, read or listened to, standing spine-out on a
-bookshelf you can dress up and build from the material you like, with a running
-count at the top. Reading earns your way up a yearly Reading Pass of coins,
+Every book you finish in a year, read or listened to, standing spine-out (or
+cover-out, for a favorite) on a bookshelf you can dress up and build from the
+material you like, with a running count at the top, and a TBR of the books
+you mean to read next. Reading earns your way up a yearly Reading Pass of coins,
 challenges, rare decorations and whole bookcase themes. Built for a phone and installed to the home screen
 like an app. Everything lives in the browser on your device and works offline.
 There is no server and there are no dependencies, only files a browser opens.
@@ -71,6 +72,11 @@ from its length (about 33 pages for every hour).
 - **Arrange** orders the books by date finished, color (a rainbow, with blacks,
   greys and creams at the end), author surname, or height.
 - The dashed slot at the end of the last row is a shortcut to Add a book.
+- **Cover out.** Tap a book, then **Cover out** under its card, and it stands
+  on the shelf facing the room with its front cover showing (its cover photo,
+  or a drawn cover if it has none), the way you'd show off a favorite. It's as
+  tall as the book and as wide as its cover, so it takes more of the shelf;
+  the books beside it make room. **Spine out** turns it back.
 - Below the shelf: a goal meter (one mark per book, filled as you read
   them, with whether you're ahead or behind pace), a month-by-month chart of
   little book stacks (tap a month to list its books), and tiles for pages read,
@@ -78,6 +84,24 @@ from its length (about 33 pages for every hour).
 
 The goal is set in **⋯ → Reading goal**. Clear it to have none. Audiobooks
 count toward it like any other book.
+
+### Your TBR
+
+**TBR** (To Be Read), the pill at the end of the year row, opens the list of
+books you mean to read next, with a count of how many are waiting. They're a
+list, not a shelf: nothing on it stands on any shelf until you finish it.
+
+- **Add to your TBR** uses the same search as adding a book (or add one by
+  hand). A book already on the list isn't added twice. Covers are fetched in
+  the background for the list's thumbnails.
+- The top of the list is **Up next**. **⋯ → Read it next** moves a book to the
+  top; **Remove from TBR** takes it off, with Undo.
+- **Finished** opens the usual new-book form, already filled in, with today's
+  date and the cover it found. Saving puts it on the shelf and takes it off
+  the list; backing out changes nothing.
+
+The TBR belongs to the app, not a year. A backup saves it, with its covers;
+erasing your books erases it too.
 
 ### Read and listened
 
@@ -101,12 +125,12 @@ yet gets a reminder with an **Add length** button.
 
 ## Decorating the shelf
 
-**Decorate** at the top (or tap any decoration) dims the books and shows every
-decoration with a padlock.
+**Decorate** at the top (or press and hold any decoration, or tap one that
+doesn't react) dims the books and shows every decoration with a padlock.
 
-- **Add decoration** opens 106 of them in twelve groups: dragons, wizardry,
-  faerie things, legends, rare ones, plants, cozy things, curios, art,
-  animals, bookish things and seasonal ones. Tap one and it stands in the
+- **Add decoration** opens 124 of them in thirteen groups: enchanted ones,
+  dragons, wizardry, faerie things, legends, rare ones, plants, cozy things,
+  curios, art, animals, bookish things and seasonal ones. Tap one and it stands in the
   first free space after your books. One with a padlock isn't yours yet: it
   shows its price in coins, or the tier or challenge that earns it, and
   tapping it opens its page with a way to get it (see the Reading Pass,
@@ -120,6 +144,23 @@ decoration with a padlock.
 - With a keyboard: arrow keys move the focused decoration, Shift moves it
   further, and up and down change shelves. Escape lets go of it, then leaves.
 - **Done** puts everything back.
+
+**Enchanted** decorations put on a show: a lava lamp, a jar of fireflies, a
+hot-air balloon, a plasma globe, a swirling portal, a galaxy in a jar, a
+campfire, a toy rocket, a music box with a dancer, a floating island with a
+waterfall, a mimic chest that peeks, a friendly ghost, a jellyfish tank and a
+star whale. Animals gained a puppy that wags, a hamster in its wheel and an
+aquarium; Dragons gained a hovering baby dragon.
+
+**Tap a creature** on the shelf (outside decorate mode) and it reacts: the
+dragons breathe fire, frost, green fire, shadow-fire or lightning, the cat
+meows, the owl hoots, the dinosaur roars, the elephant toots, the ghost says
+Boo!, the mimic chomps, the rocket blasts off and lands again, and so on.
+47 decorations do something; the catalog marks them with a little
+hand, and a decoration's page lets you try it. `js/react.js` has the list:
+each reaction is an effect drawn over the shelf (fire, hearts, bubbles,
+sparks…), a movement of the drawing, a speech bubble, or a mix. With Reduce
+Motion on, it just says what it does.
 
 **Shelf style** (in decorate mode, or **⋯ → Your shelf**) changes what the
 bookcase is made of. Change it as often as you like. There are 43:
@@ -222,8 +263,9 @@ that have a date read come in, each on its year's shelf, with page counts,
 ratings, format and ISBN. Audible, audio CD and MP3 editions come in as
 audiobooks (Goodreads doesn't export their length, so add it when you like). A
 book already on the shelf with the same finish
-date is skipped, so importing the same file twice is harmless. Covers and
-spine colors are fetched in the background, two at a time.
+date is skipped, so importing the same file twice is harmless. Books on your
+*want to read* shelf go on your TBR, oldest first, skipping any already on
+it. Covers and spine colors are fetched in the background, two at a time.
 
 ## Files
 
@@ -237,6 +279,8 @@ js/store.js           the book records, localStorage, sorting, sizes, stats,
 js/decor.js           decorations, drawn as SVG: the original 52
 js/decor-worlds.js    dragons, wizardry, faerie and legends
 js/decor-rare.js      the rare, animated ones you can only earn
+js/decor-enchanted.js the enchanted ones, the new pets and the baby dragon
+js/react.js           what a decoration does when you tap it on the shelf
 js/themes.js          a theme's topper and the particles behind the books
 js/rewards.js         the Reading Pass rules: XP, tiers, challenges, coins
 js/pass.js            the Reading Pass screens, the shop, reveals, banners
@@ -244,7 +288,8 @@ js/news.js            What's new, and the list of releases
 js/images.js          covers and spine photos in IndexedDB
 js/palette.js         reading a spine's colors off a cover or photo
 js/lookup.js          Open Library and Apple Books search, and covers
-js/spine.js           drawing a spine and fitting its type
+js/spine.js           drawing a spine and fitting its type, and a book
+                      standing cover-out
 js/shelf.js           the bookcase: placing books and decorations on shelves
 js/cropper.js         framing a spine photo
 js/importer.js        Goodreads CSV, and backup files
@@ -252,6 +297,7 @@ js/ui.js              the sheet, toasts, the count, the year's stats (read,
                       listened, compare), settings
 js/view-book.js       a book taken off the shelf
 js/view-form.js       search and the add/edit form
+js/tbr.js             your TBR: the list, adding to it, finishing a book
 js/decorate.js        decorate mode: dragging, locking, the decoration
                       catalog and the shelf-style picker
 js/app.js             event wiring and boot
@@ -279,7 +325,10 @@ them.
 - **Pinch-zoom still works**, for anyone who needs the text bigger.
 - Sheets close with a pull down on the grip, or with Done.
 - Respects *Reduce Motion*: books land on the shelf and sheets open without
-  animating.
+  animating, decorations hold still, and a tapped creature just says what it
+  does.
+- **Press and hold** a decoration to move it; a quick tap makes a creature
+  react.
 
 ## Tests
 
@@ -301,8 +350,11 @@ pace against a goal, reading a spine color off a cover's pixels, Open Library
 and Apple Books results and how they merge, the Goodreads and backup parsers,
 and the Reading Pass: XP and tiers, every challenge's measure, what's handed
 out and never twice, prizes you already own paying coins, buying, what's
-locked until you own it, loading coins and collections from a save, and the
-What's new list.
+locked until you own it, loading coins and collections from a save, the
+What's new list, the TBR (adding, ordering, removing and undoing, no
+duplicates, saving and loading, Goodreads want-to-read), cover-out sizes, and
+the enchanted decorations and the tap reactions (every one belongs to a real
+decoration, starts on its drawing and draws).
 
 **test/browser.mjs** serves the repository over http, so IndexedDB and storage
 behave as they will once hosted, and drives the real screens in a headless
@@ -317,8 +369,11 @@ again, the Reading Pass (a finished book moving you up a tier and the
 celebration, the pass, challenges and shop, buying a decoration and placing
 it, a locked decoration showing how to get it, previewing a locked theme then
 buying and using it), What's new (shown once to someone who had the app, never
-to someone new, and again from settings), and coins and collections surviving
-a backup and erasing. Any uncaught error in the page fails it.
+to someone new, and again from settings), coins and collections surviving
+a backup and erasing, the TBR (adding from search and by hand, its cover,
+reordering, removing and undoing, and finishing a book onto the shelf),
+standing a book cover-out, and tapping creatures (a dragon's fire, a cat's
+meow, press-and-hold to decorate, trying one out on its page). Any uncaught error in the page fails it.
 It finds Chrome or Edge on its own; set `CHROME_PATH` to point it elsewhere.
 With no browser available it skips rather than fails.
 
@@ -388,7 +443,7 @@ IndexedDB, both on the phone only.
   data to free up space. **⋯** tells you whether that was granted. An app on
   the home screen is the likeliest to get a yes.
 - **Backups.** **⋯ → Save a backup…** opens the share sheet with one file
-  holding every book, cover and spine photo. Save it to Files or iCloud Drive, or
+  holding every book, cover and spine photo, and your TBR. Save it to Files or iCloud Drive, or
   email it to yourself. **Restore from a backup** brings it all back on any
   device, with an Undo in case you picked the wrong file. A backup is the only
   copy that survives losing the phone or deleting the app, so make one now and
