@@ -616,6 +616,10 @@
           '<button type="button" class="set-row" data-act="decorate">' + U.icon("sparkle", 20) +
             "<span><b>Decorations</b><em>" + (S.state.decor.length ? S.state.decor.length + " on the shelf" : "None yet") +
             "</em></span><i>›</i></button>" +
+          (SV.spineart.waiting().length
+            ? '<button type="button" class="set-row" data-act="spines">' + U.icon("book", 20) +
+              "<span><b>Spines from covers</b><em>Make them for " + U.plural(SV.spineart.waiting().length, "older book") + "</em></span><i>›</i></button>"
+            : "") +
         "</div>" +
         '<p class="fine">Decorations stay where you put them, and books fill in around them.</p>' +
       "</section>" +
@@ -638,7 +642,8 @@
         '<button type="button" class="btn danger" data-act="erase">Erase every book</button>' +
       "</section>" +
 
-      '<p class="credit">Book details and covers from <a href="https://openlibrary.org" target="_blank" rel="noopener">Open Library</a> and Apple Books.</p>',
+      '<p class="credit">Book details and covers from <a href="https://openlibrary.org" target="_blank" rel="noopener">Open Library</a>' + (SV.lookup.USE_APPLE ? " and Apple Books" : "") + ". " +
+        "Covers belong to their publishers. Shelf Esteem isn’t connected to or endorsed by any publisher, author, bookshop or website named here.</p>",
       { cls: "tall" }
     );
 
@@ -646,7 +651,7 @@
       var n = document.getElementById("persistNote");
       if (!n) return;
       n.textContent = p === true ? "Stored safely — the browser won't clear it to free up space."
-        : p === false ? "Not yet protected from browser clean-up — adding Shelved to your Home Screen helps." : "";
+        : p === false ? "Not yet protected from browser clean-up — adding Shelf Esteem to your Home Screen helps." : "";
     });
 
     var input = body.querySelector("#goalIn");
@@ -670,6 +675,7 @@
       else if (act === "restore") SV.app.pickFile(".json,application/json", SV.app.restoreBackup);
       else if (act === "goodreads") SV.app.pickFile(".csv,text/csv", SV.app.importGoodreads);
       else if (act === "erase") SV.app.eraseAll();
+      else if (act === "spines") { closeSheet(); SV.app.coverSpines(); }
       else if (act === "look") SV.decorate.looks();
       else if (act === "decorate") { closeSheet(); SV.decorate.start(); }
       else if (act === "pass") SV.pass.open("pass");

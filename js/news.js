@@ -17,6 +17,27 @@
 
   var RELEASES = [
     {
+      id: "2026-12-dragons-spines",
+      title: "New name, new dragons & spines that make themselves",
+      items: [
+        { icon: "sparkle", title: "Shelved is now Shelf Esteem",
+          text: "Same app, new name. Your books, coins and decorations are right where you left them." },
+        { icon: "flame", title: "Sixteen new dragons",
+          text: "A library dragon in glasses, one made of brass, one that’s all bones, a mother with eggs and more. No two look or act alike. Decorate → Add decoration." },
+        { icon: "tap", title: "Whole-screen magic",
+          text: "Tap a dragon and its fire fills the screen. Others flood it, freeze it or turn out the lights. The ghost, rocket, phoenix and aquarium do more, too." },
+        { icon: "book", title: "Spines from the cover",
+          text: "Add a book and its spine is made from the cover for you. No photo needed, though you can still use one." },
+        { icon: "shelf", title: "A new look for some favorites",
+          text: "The first dragons each have their own horns, wings and name now, and the four animal themes have new colors." }
+      ],
+      cta: function () {
+        var n = SV.spineart.waiting().length;
+        return n ? { label: "Make spines for my " + U.plural(n, "book"), run: function () { SV.app.coverSpines(); } }
+          : { label: "See the dragons", run: function () { SV.decorate.catalog("Dragons"); } };
+      }
+    },
+    {
       id: "2026-12-tbr-cover-out",
       title: "Your TBR, cover-out books & creatures that move",
       items: [
@@ -57,6 +78,7 @@
   /* Show the newest release. */
   function show() {
     var r = latest();
+    var cta = typeof r.cta === "function" ? r.cta() : r.cta;
     var go = false;
     var body = UI.sheet(
       '<div class="sheet-grip"></div>' +
@@ -67,15 +89,15 @@
           return '<li><span class="news-ic">' + U.icon(it.icon, 20) + "</span><div><b>" + U.esc(it.title) + "</b><p>" + U.esc(it.text) + "</p></div></li>";
         }).join("") + "</ul>" +
         '<div class="btn-col">' +
-          (r.cta ? '<button type="button" class="btn" data-act="go">' + U.esc(r.cta.label) + "</button>" : "") +
-          '<button type="button" class="' + (r.cta ? "link-btn" : "btn") + '" data-act="close">Got it</button>' +
+          (cta ? '<button type="button" class="btn" data-act="go">' + U.esc(cta.label) + "</button>" : "") +
+          '<button type="button" class="' + (cta ? "link-btn" : "btn") + '" data-act="close">Got it</button>' +
         "</div>" +
       "</div>",
       {
         cls: "news-sheet",
         onClose: function () {
           if (S.state.seen !== r.id) S.setSeen(r.id);
-          if (go) setTimeout(r.cta.run, 280);
+          if (go) setTimeout(cta.run, 280);
         }
       }
     );

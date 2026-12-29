@@ -1,4 +1,4 @@
-# Shelved
+# Shelf Esteem
 
 Every book you finish in a year, read or listened to, standing spine-out (or
 cover-out, for a favorite) on a bookshelf you can dress up and build from the
@@ -37,25 +37,40 @@ it was. **Edit** and **Remove** are there too. Remove has an Undo.
 
 ## The spines
 
-Shelves of actual spines are the whole point. No public catalogue has spine
-images, though. Open Library, Google Books and the rest only have front
-covers. So each book gets one of two kinds of spine.
+Shelves of actual spines are the whole point. We found no public catalogue
+with pictures of spines, though: they only have front covers. So a book's spine
+is made from its cover, with nothing for you to do, and you can photograph the
+real one if you want to.
+
+**Cover art, made for you.** As soon as a book's cover is found, the app looks
+over it for the part with the most picture and the least lettering
+(`js/spineart.js`). If there's a clear strip, it runs the length of the spine
+with the title and author set over it. If not, a piece of the picture goes at the
+head or foot, and the title goes on the cover's own color. A cover that's nearly
+all lettering has no picture to use, so its spine is drawn instead (below).
+Books that were on your shelf before the app did this can have it too: **⋯ → Your
+shelf → Spines from covers**. It leaves alone any spine you photographed or
+picked the color of, and it can be undone.
+
+The strip is stored on your device next to the cover. It isn't in backups,
+since it's made again from the cover whenever it's missing.
 
 **The real one, photographed.** On a book's card, **Photograph the real
 spine** opens the camera. Stand the book up, take the picture, and a cropper
 opens: **Turn** rotates by a quarter, **Straighten** levels a crooked shot, and
 you drag the frame to fit just the spine. **Use spine** puts it on the shelf. The
 photo's shape sets the book's width on the shelf, and its color is kept for
-sorting. **Use the drawn spine** goes back to the drawn spine.
+sorting. **Use the drawn spine** goes back to the one before it.
 
-**A drawn one, until then.** It's colored from the book's own cover. The cover's
+**A drawn one.** For a book with no cover, or no picture on it, or because you
+like it better. It's colored from the book's own cover. The cover's
 left edge is where it wraps round onto the spine, so that strip's color is used
 when one color has most of it. Otherwise the cover's most common color is used.
 The accent (bands, ornaments, the author) is the commonest color that is clearly
 different. The title and author are set to fit the spine, in two lines when the
 book is thick enough. In the form you can override the color with
-one of twelve cloth colors and pick one of five designs: Classic, Bold, Foil,
-Split and Minimal.
+one of twelve cloth colors and pick one of the drawn designs (Classic, Bold,
+Foil, Split and Minimal) or Cover art.
 
 **Size.** Height comes from the format (hardcover, paperback, pocket) and
 thickness from the page count, at real proportions. A 900-page hardcover is a
@@ -128,7 +143,7 @@ yet gets a reminder with an **Add length** button.
 **Decorate** at the top (or press and hold any decoration, or tap one that
 doesn't react) dims the books and shows every decoration with a padlock.
 
-- **Add decoration** opens 124 of them in thirteen groups: enchanted ones,
+- **Add decoration** opens 140 of them in thirteen groups: enchanted ones,
   dragons, wizardry, faerie things, legends, rare ones, plants, cozy things,
   curios, art, animals, bookish things and seasonal ones. Tap one and it stands in the
   first free space after your books. One with a padlock isn't yours yet: it
@@ -150,17 +165,23 @@ hot-air balloon, a plasma globe, a swirling portal, a galaxy in a jar, a
 campfire, a toy rocket, a music box with a dancer, a floating island with a
 waterfall, a mimic chest that peeks, a friendly ghost, a jellyfish tank and a
 star whale. Animals gained a puppy that wags, a hamster in its wheel and an
-aquarium; Dragons gained a hovering baby dragon.
+aquarium.
 
-**Tap a creature** on the shelf (outside decorate mode) and it reacts: the
-dragons breathe fire, frost, green fire, shadow-fire or lightning, the cat
-meows, the owl hoots, the dinosaur roars, the elephant toots, the ghost says
-Boo!, the mimic chomps, the rocket blasts off and lands again, and so on.
-47 decorations do something; the catalog marks them with a little
-hand, and a decoration's page lets you try it. `js/react.js` has the list:
-each reaction is an effect drawn over the shelf (fire, hearts, bubbles,
-sparks…), a movement of the drawing, a speech bubble, or a mix. With Reduce
-Motion on, it just says what it does.
+**Dragons** each have their own name, shape and trick: Folio lets the pages out
+of its book, Kilnback erupts, Tidecurl brings the sea in, Hush turns out the
+lights, Windlass takes off and flies over you, Bicker & Snap argue about fire or
+ice, and so on.
+
+**Tap a creature** on the shelf (outside decorate mode) and it reacts. 63
+decorations do something; the catalog marks them with a little hand, and a
+decoration's page lets you try it. `js/react.js` has the list. A reaction is a
+mix of a small effect (hearts, bubbles, sparks…), a movement of the drawing, a
+speech bubble, and, for 37 of them, an effect that **covers the whole screen**
+(`js/spectacle.js`): fire, a blizzard, a wave, falling gold, a flock of crows.
+All of it is drawn on a layer over the page, not inside the bookcase, so nothing
+is cut off at a shelf's edge. It never blocks a tap, lasts a few seconds at most,
+and stops if you open something. With Reduce Motion on, nothing moves and the
+creature just says what it does.
 
 **Shelf style** (in decorate mode, or **⋯ → Your shelf**) changes what the
 bookcase is made of. Change it as often as you like. There are 43:
@@ -168,9 +189,9 @@ bookcase is made of. Change it as often as you like. There are 43:
 - **Themes:** the whole bookcase dressed for a kind of story, with something
   standing on top and something drifting behind the books. Dragon Keep
   (embers), Starlit Court (stars), Wizard School (candlelight), Rose & Thorn
-  (falling petals), Winter Wardrobe (snow), Wonderland (tumbling cards), and
-  four house colors, Lion's Den, Serpent's Lair, Eagle's Tower and Badger's
-  Burrow (sparks in their colors)
+  (falling petals), Lamplit Wood (snow), Wonderland (tumbling cards), and
+  four animal lodges, Fox Hollow, Stag's Glade, Heron's Lake and Honeybear
+  Lodge (sparks in their colors)
 - **Wood:** walnut, oak, cherry, mahogany, espresso, birch, pine, driftwood
 - **Painted:** chalk white, matte black, sage, navy, blush, mustard, teal
 - **Metal & stone:** brushed steel on a pegboard, brass, copper, marble,
@@ -213,7 +234,7 @@ reward.
   | Doorstopper: one book of this many pages | 400 | 600 | 800 | 1,000 | Treasure hoard |
   | Many Voices: different authors | 3 | 8 | 15 | 30 | Wisp lantern |
   | Both Worlds: read this many and listen to this many | 1 | 3 | 6 | 12 | Lightning in a jar |
-  | Critic: books given stars | 3 | 10 | 25 | 50 | Enchanted rose |
+  | Critic: books given stars | 3 | 10 | 25 | 50 | Moonlit rose |
   | Binge Reader: books in one month | 2 | 3 | 5 | 8 | Hatching egg |
 
   Levels I–III pay 50, 100 and 200 coins and 150–600 XP. Level IV pays 1,200
@@ -234,13 +255,26 @@ keeps what you've earned.
 
 ### Names inspired by books, not taken from them
 
-The themes and decorations nod to popular series (dragon riders, faerie
-courts, a school for wizards, a wardrobe into winter, Wonderland) without
-using any series' name, crest or logo. Apple rejects apps that use other
-people's trademarks or characters without permission (App Store Review
-Guideline 5.2), so everything has its own name: "Wizard School", "Lion's
-Den", "Black morningstar-tail". The names are plain strings in
-`js/store.js` and the `js/decor-*.js` files if you want to change them.
+The themes and decorations share a mood with popular kinds of story (dragon
+riders, faerie courts, a school for wizards, snowy woods) without using any
+series' name, characters, creatures, crests or color schemes. Apple rejects apps
+that use other people's trademarks or characters without permission (App Store
+Review Guideline 5.2). When adding one, use a plain fantasy idea and a name made
+up here. The names are plain strings in `js/store.js` and the `js/decor-*.js`
+files. The ids next to them never change, because saves are written with them.
+
+### Before selling it or putting it in a store
+
+- **Apple Books covers.** Apple's terms for the search the app uses allow its
+  artwork only for promoting what Apple sells, next to a badge linking to the
+  store. Showing them on a shelf isn't that. Set `USE_APPLE = false` at the top
+  of `js/lookup.js` and the app uses Open Library alone.
+- **Covers in general** belong to their publishers, and spines made from them
+  reuse the same picture. Settings says so. Ask a lawyer about this one.
+- **The name.** The app was called Shelved until December 2026, when it turned
+  out the App Store already had a book app by that name. A web search found no
+  app called Shelf Esteem, but did find book podcasts. Before relying on it,
+  check the trademark database, the App Store itself and the social handles.
 
 ## What's new
 
@@ -277,16 +311,19 @@ js/store.js           the book records, localStorage, sorting, sizes, stats,
                       laying books out around decorations, shelf styles,
                       coins and what you own
 js/decor.js           decorations, drawn as SVG: the original 52
-js/decor-worlds.js    dragons, wizardry, faerie and legends
+js/decor-worlds.js    the first dragons, wizardry, faerie and legends
+js/decor-dragons.js   sixteen more dragons
 js/decor-rare.js      the rare, animated ones you can only earn
 js/decor-enchanted.js the enchanted ones, the new pets and the baby dragon
 js/react.js           what a decoration does when you tap it on the shelf
+js/spectacle.js       the effects that cover the whole screen
 js/themes.js          a theme's topper and the particles behind the books
 js/rewards.js         the Reading Pass rules: XP, tiers, challenges, coins
 js/pass.js            the Reading Pass screens, the shop, reveals, banners
 js/news.js            What's new, and the list of releases
 js/images.js          covers and spine photos in IndexedDB
 js/palette.js         reading a spine's colors off a cover or photo
+js/spineart.js        making a spine from a book's cover
 js/lookup.js          Open Library and Apple Books search, and covers
 js/spine.js           drawing a spine and fitting its type, and a book
                       standing cover-out
@@ -341,12 +378,13 @@ npm run test:browser   the real app in headless Chrome or Edge
 There is nothing to install. Node 22 or newer is the only requirement.
 
 **test/logic.mjs** loads util, store, the decorations, themes, rewards,
-palette, lookup and importer into a bare Node context and checks the
+spine art, palette, lookup and importer into a bare Node context and checks the
 arithmetic: dates and years, surnames for sorting, shortening titles for a
 spine, book sizes and how they pack into rows, laying books out around locked
 decorations, the decorations and shelf styles and how they're saved,
 audiobook sizes and the read/listened stats and comparison, the color sort,
-pace against a goal, reading a spine color off a cover's pixels, Open Library
+pace against a goal, reading a spine color off a cover's pixels, finding the
+part of a cover to make a spine from, Open Library
 and Apple Books results and how they merge, the Goodreads and backup parsers,
 and the Reading Pass: XP and tiers, every challenge's measure, what's handed
 out and never twice, prizes you already own paying coins, buying, what's
@@ -354,12 +392,14 @@ locked until you own it, loading coins and collections from a save, the
 What's new list, the TBR (adding, ordering, removing and undoing, no
 duplicates, saving and loading, Goodreads want-to-read), cover-out sizes, and
 the enchanted decorations and the tap reactions (every one belongs to a real
-decoration, starts on its drawing and draws).
+decoration, starts on its drawing and draws, and no two dragons share a name, a
+drawing or a trick).
 
 **test/browser.mjs** serves the repository over http, so IndexedDB and storage
 behave as they will once hosted, and drives the real screens in a headless
-browser against a fake Open Library and Apple Books: searching and adding, the spine designs
-and colors, editing, removing and undoing, switching years, sorting,
+browser against a fake Open Library and Apple Books: searching and adding, spines
+made from covers (for new books, imported ones and ones already there), the
+spine designs and colors, editing, removing and undoing, switching years, sorting,
 photographing and cropping a spine, the goal, backing up and restoring,
 importing from Goodreads, erasing, changing a spine color more than once,
 adding an audiobook and the read/listened/compare views, decorating (adding,
@@ -372,8 +412,8 @@ buying and using it), What's new (shown once to someone who had the app, never
 to someone new, and again from settings), coins and collections surviving
 a backup and erasing, the TBR (adding from search and by hand, its cover,
 reordering, removing and undoing, and finishing a book onto the shelf),
-standing a book cover-out, and tapping creatures (a dragon's fire, a cat's
-meow, press-and-hold to decorate, trying one out on its page). Any uncaught error in the page fails it.
+standing a book cover-out, and tapping creatures (a dragon's fire filling the
+screen, a rocket leaving the shelf, a cat's meow, press-and-hold to decorate, trying one out on its page). Any uncaught error in the page fails it.
 It finds Chrome or Edge on its own; set `CHROME_PATH` to point it elsewhere.
 With no browser available it skips rather than fails.
 
@@ -394,7 +434,7 @@ HTTPS (which offline mode requires), and the URL never changes.
 ```bash
 git init
 git add .
-git commit -m "Shelved"
+git commit -m "Shelf Esteem"
 git branch -M main
 git remote add origin https://github.com/<you>/<repo>.git
 git push -u origin main
@@ -421,6 +461,11 @@ signal. Searching for new books needs a connection. Your shelf doesn't.
 storage, separate from Safari's, so books added in a Safari tab won't show up in
 the installed app. If you've already added some in Safari, save a backup there
 and restore it in the installed app.
+
+**The old name lives on inside.** Books, covers and backups are still filed
+under `shelved` (`KEY` in `js/store.js`, `DB_NAME` in `js/images.js`, `app` in a
+backup). Nobody sees it. Don't change these: the app would open on an empty shelf
+and refuse older backups.
 
 ### After you deploy an update
 

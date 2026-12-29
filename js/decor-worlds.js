@@ -2,10 +2,13 @@
    decor-worlds.js — decorations for the stories people love: dragons,
    wizardry, the faerie courts, and the classics everybody knows.
 
-   Drawn to call a story to mind without borrowing anything that belongs to
-   it: no names, crests or logos — a black dragon with a spiked tail, a
-   snowy owl with a letter, a scarf in red and gold. Same rules as
-   decor.js: shelf-scale px, bottom edge on the shelf, no ids.
+   Drawn to call a kind of story to mind without borrowing anything that
+   belongs to one: no names, crests or logos, and nothing you'd recognize as
+   a particular character's or place's — not even by its colors. A dragon is
+   anybody's; one series' dragon isn't. (README, "Names inspired by books".)
+   Same rules as decor.js: shelf-scale px, bottom edge on the shelf, no ids.
+
+   More dragons, each with a body of its own, are in decor-dragons.js.
 
    Some are free; the ones with a `cost` are in the Reading Pass shop.
    ========================================================================== */
@@ -17,47 +20,57 @@
 
   /* What a dragon's tail ends in, at (7, 62), pointing up. */
   var TAILS = {
-    sword: function (c) { return '<path d="M8.5 64 C4 57 3.5 49 5.5 41 C9 48 11 56 10 63Z" fill="' + c + '"/><path d="M8.5 63 C6 57 5.6 50 6.2 45" stroke="#fff" stroke-opacity=".25" stroke-width=".8" fill="none"/>'; },
-    dagger: function (c) { return '<path d="M8 64 C5.5 59 5.5 54 7.5 49 C10 54 11 59 10 63Z" fill="' + c + '"/>'; },
+    spade: function (c) { return '<path d="M9 64 C7 60 1 58 1.5 52 C2 48 6 47 8 41 C10 47 14 48 14.5 52 C15 58 11 60 9 64Z" fill="' + c + '"/><path d="M8.4 60 V48" stroke="#fff" stroke-opacity=".22" stroke-width=".9"/>'; },
+    scythe: function (c) { return '<path d="M10 63 C5 58 4 50 9 44 C13 39.4 20 39 25 42 C19 42 14 45 12.6 50 C11.6 54 11.6 59 12 62Z" fill="' + c + '"/><path d="M7 53 C7.6 48 11 43.6 16 42.4" stroke="#fff" stroke-opacity=".25" stroke-width=".9" fill="none"/>'; },
+    fork: function (c, c2) { return '<path d="M9 64 C2 60 -2 52 0 43 C4 47 7 50 8.6 54 C9.6 49 13 45 17 43 C18 52 15 60 9 64Z" fill="' + c2 + '"/><path d="M9 62 C5 57 2.6 51 1.6 46 M9.4 61 C11.6 56 14 50 16 46" stroke="' + c + '" stroke-width="1.1" fill="none"/>'; },
     club: function (c) { return '<circle cx="7.5" cy="58" r="5.2" fill="' + c + '"/><circle cx="6" cy="56.4" r="1.8" fill="#fff" opacity=".14"/>'; },
-    mace: function (c) {
-      var s = "";
-      for (var i = 0; i < 8; i++) {
-        var a = i * Math.PI / 4, x = 7.5 + Math.cos(a) * 4.2, y = 58 + Math.sin(a) * 4.2;
-        var x2 = 7.5 + Math.cos(a) * 7.6, y2 = 58 + Math.sin(a) * 7.6;
-        var nx = -Math.sin(a) * 1.4, ny = Math.cos(a) * 1.4;
-        s += '<path d="M' + (x + nx).toFixed(1) + " " + (y + ny).toFixed(1) + " L" + x2.toFixed(1) + " " + y2.toFixed(1) + " L" + (x - nx).toFixed(1) + " " + (y - ny).toFixed(1) + 'Z" fill="' + c + '"/>';
-      }
-      return s + '<circle cx="7.5" cy="58" r="4.6" fill="' + c + '"/><circle cx="6.2" cy="56.6" r="1.5" fill="#fff" opacity=".16"/>';
-    },
-    scorpion: function (c) { return '<path d="M8 64 C3 57 4 48 12 46 C14 46 16 47 17 49 C14 48 11 49 10 52 C9 55 10 59 11 62Z" fill="' + c + '"/><path d="M17 49 L20 47 L17.5 51Z" fill="' + c + '"/>'; },
-    feather: function (c, c2) {
-      return '<g transform="translate(7.5 62)">' +
-        '<ellipse cx="-4" cy="-8" rx="2.6" ry="8" transform="rotate(-28 -4 -8)" fill="' + c2 + '"/>' +
-        '<ellipse cx="0" cy="-10" rx="2.8" ry="9" fill="' + c + '"/>' +
-        '<ellipse cx="4" cy="-8" rx="2.6" ry="8" transform="rotate(28 4 -8)" fill="' + c2 + '"/>' +
-        '<path d="M0 0 V-17 M-4 -1 L-8 -14 M4 -1 L8 -14" stroke="#fff" stroke-opacity=".35" stroke-width=".6"/></g>';
-    }
+    leaf: function (c, c2) { return '<path d="M9 64 C1 58 0 47 8 38 C16 47 16 58 9 64Z" fill="' + c2 + '"/><path d="M9 63 L8 42 M8.8 57 L4.6 52 M8.8 57 L12.6 51.6 M8.4 51 L5.4 47.4 M8.4 51 L11 46.6" stroke="' + c + '" stroke-width=".9" fill="none"/>'; },
+    tuft: function (c, c2) { return '<path d="M10 65 C1 62 0 54 4 48 C4.6 51 6 52 7.4 52 C5.4 46 8 41 12 37 C11.4 43 16 46 16.6 52 C17 58 14.6 62 10 65Z" fill="' + c + '"/><path d="M10 63 C6 60 6 56 8.4 53 C9 55.4 10.4 55.6 11 54 C13.4 57 13 61 10 63Z" fill="' + c2 + '"/>'; },
+    bolt: function (c, c2) { return '<path d="M10 64 L3 55 L8 54 L2 43 L15 53 L10.4 54.4 L14 62Z" fill="' + c2 + '"/>'; }
+  };
+
+  /* What makes one sitting dragon a different animal from the next: its
+     horns, its back, and the skin of its wings. */
+  var CRESTS = {
+    swept: function (h) { return '<path d="M65.5 11 C61.5 6.5 58 4 53.5 2.5 C57 6 59.5 9.5 62.5 13.5Z" fill="' + h + '"/><path d="M69.5 9.5 C68.5 6 67 3.5 64 1.5 C66.5 4.5 68 7.5 70.5 11Z" fill="' + h + '"/>'; },
+    ram: function (h) { return '<path d="M69 9 C64 1 53 2 53 10.6 C53 17 61 18 61.6 12.4" stroke="' + h + '" stroke-width="4.2" fill="none" stroke-linecap="round"/><path d="M55 5.6 L57 7.8 M52.4 11 L55.4 11 M60.6 3.6 L61 6.4" stroke="#000" stroke-opacity=".3" stroke-width=".8"/>'; },
+    crown: function (h) { return '<path d="M64 17 L51 15 L62.6 12.4Z M64.4 13 L52.6 6.4 L66 9.6Z M66.4 10.4 L59.6 -1 L70 8.4Z M70 9 L69.4 -3 L74.4 8.6Z" fill="' + h + '"/>'; },
+    antler: function (h) { return '<path d="M67 11 C63 5 59 1 53 -1 M62.4 4.8 C62 1 61 -2 59 -4.6 M57.4 1 L52.6 4 M71 10 C71 4 69.6 0 67 -3 M70.6 3 L74 -1.6" stroke="' + h + '" stroke-width="1.9" fill="none" stroke-linecap="round"/>'; },
+    unicorn: function (h) { return '<path d="M72 10.6 L79 -6 L77.4 11.4Z" fill="' + h + '"/><path d="M74.4 5.4 L77.8 6.4 M76.2 1 L78.2 1.8" stroke="#000" stroke-opacity=".25" stroke-width=".7"/>'; },
+    frill: function (h, c) { return '<path d="M67 10 C62 3 55 0 47 1 C50 4.6 49 8 44 10 C49 12 49.6 16 45.6 20 C51 20.4 53 24 51.6 29 C57 28 61 25 64 20Z" fill="' + c + '"/><path d="M66 12 L47 1 M65 14 L44 10 M64.4 17 L45.6 20 M64 19 L51.6 29" stroke="' + h + '" stroke-width="1"/>'; }
+  };
+  var BACKS = {
+    spines: function (c) { return '<path d="M61 21 L55.5 20 L59.5 25Z M57 29 L51.5 29 L56 33Z M53.5 36 L48 37.5 L53 40Z M45 43 L40 46.5 L45.5 46.5Z M38 48 L33 52.5 L38.5 52Z" fill="' + c + '"/>'; },
+    plates: function (c) { return '<path d="M62 19 L52 14.6 L52.6 22 L58 27Z M57.6 28 L46.6 25 L47.4 33 L53.4 36.6Z M52 38 L40 36 L40.6 42.4 L46 44.6Z M43 44 L30.6 45 L32.4 51.6 L37 52.6Z M34.4 53 L24.6 56 L27 62 L31.4 62Z" fill="' + c + '"/>'; },
+    mane: function (c) { return '<path d="M66 11 C58 12 55 17 57 20 C51 20 49 25 51.6 28.4 C46 29 44 34 47 37 C40 37 36 42 38.6 45.6 C32 47 29 53 32 56 L40 50 L52 40 L60 26 L66 17Z" fill="' + c + '"/><path d="M62 15 C59 17 58 20 59 22 M57 23 C54 25 53.6 28 55 30.6 M52 32 C49.6 34 49 36 50 38.6" stroke="#000" stroke-opacity=".18" stroke-width="1" fill="none"/>'; },
+    fin: function (c) { return '<path d="M65 13 C55 13 49 20 48.6 28 C42 30 38 36 38 42 C31 44 26 52 28 62 L34 58 L48 43 L56 32Z" fill="' + c + '"/><path d="M60 23 L51 21 M56 31 L44 32 M49 40 L36.6 45 M39 49 L28 56" stroke="#000" stroke-opacity=".25" stroke-width="1"/>'; },
+    smooth: function () { return ''; }
+  };
+  /* Shoulder at (53, 42), wrist at (47, 10). */
+  var WINGS = {
+    bat: function (W, D) { return '<path d="M57 40 L56 13 L41 6 C44 11 44 15 42 19 C46 21 48 25 46 29 C50 31 52 35 52 40Z" fill="' + D + '"/><path d="M53 42 L47 10 L21 4 C25 10 26 14 24 18 C29 20 31 24 28 29 C34 31 36 35 34 40 C39 41 43 44 45 48Z" fill="' + W + '"/><path d="M47 10 L24 18 M47 10 L28 29 M47 10 L34 40" stroke="' + D + '" stroke-width="1.1" fill="none" opacity=".75"/><path d="M53 42 L47 10 L21 4" stroke="' + D + '" stroke-width="2.4" fill="none" stroke-linejoin="round" stroke-linecap="round"/>'; },
+    leaf: function (W, D) { return '<path d="M56 42 C44 36 40 20 48 4 C58 14 62 30 56 42Z" fill="' + D + '"/><path d="M53 44 C34 44 20 30 18 8 C38 12 52 26 53 44Z" fill="' + W + '"/><path d="M53 44 C44 30 32 18 20 10 M44 31 L42 20 M37 24 L35 14.6 M45 32 L33 34 M37 24 L26 26 M30 17.6 L22.6 18.6" stroke="' + D + '" stroke-width="1.1" fill="none" opacity=".75"/>'; },
+    stub: function (W, D) { return '<path d="M56 42 L54 24 L44 20 C46 25 46 28 44 31 C48 33 50 37 50 42Z" fill="' + D + '"/><path d="M52 44 L45 24 L28 22 C31 27 31 30 29 34 C35 35 38 39 38 44 C43 44 46 46 48 49Z" fill="' + W + '"/><path d="M52 44 L45 24 L28 22 M45 24 L29 34 M45 24 L38 44" stroke="' + D + '" stroke-width="1.8" fill="none" stroke-linejoin="round"/>'; },
+    torn: function (W, D) { return '<path d="M57 40 L58 8 L44 -1 L46 10 L41 13 L47 20 L44 27 L50 30 L51 40Z" fill="' + D + '"/><path d="M53 42 L47 6 L17 -1 L25 9 L15 12 L26 19 L18 27 L30 28 L25 37 L36 36 L36 45 L45 48Z" fill="' + W + '"/><path d="M47 6 L15 12 M47 6 L18 27 M47 6 L25 37 M47 6 L36 45" stroke="' + D + '" stroke-width="1.1" fill="none" opacity=".75"/><path d="M53 42 L47 6 L17 -1" stroke="' + D + '" stroke-width="2.6" fill="none" stroke-linejoin="round" stroke-linecap="round"/>'; },
+    fan: function (W, D) { return '<path d="M57 40 C62 26 58 10 48 2 C48 10 44 16 46 22 C46 30 50 36 52 40Z" fill="' + D + '"/><path d="M53 43 C54 28 48 10 34 -2 C33 4 29 6 24 5 C25 11 22 15 16 15 C19 21 18 25 13 28 C18 32 19 36 16 41 C28 40 42 42 50 47Z" fill="' + W + '"/><path d="M51 43 L34 -2 M49 42 L24 5 M47 42 L16 15 M45 42 L13 28 M42 42 L16 41" stroke="' + D + '" stroke-width="1.1" fill="none" opacity=".7"/>'; }
   };
 
   /* A dragon sitting up, wings half raised, looking right. 90 × 84.
-     o: body, dark, belly, wing, horn, eye, tail (a TAILS key). */
+     o: body, dark, belly, wing, horn, eye, tail (a TAILS key), and what sets
+     it apart: crest (CRESTS), back (BACKS) and wings (WINGS). */
   function dragon(o) {
     var B = o.body, D = o.dark, L = o.belly, W = o.wing, H = o.horn || "#e8dcc2", E = o.eye || "#f2c14e";
     return (
       /* far wing, then the near one */
-      '<path d="M57 40 L56 13 L41 6 C44 11 44 15 42 19 C46 21 48 25 46 29 C50 31 52 35 52 40Z" fill="' + D + '"/>' +
-      '<path d="M53 42 L47 10 L21 4 C25 10 26 14 24 18 C29 20 31 24 28 29 C34 31 36 35 34 40 C39 41 43 44 45 48Z" fill="' + W + '"/>' +
-      '<path d="M47 10 L24 18 M47 10 L28 29 M47 10 L34 40" stroke="' + D + '" stroke-width="1.1" fill="none" opacity=".75"/>' +
-      '<path d="M53 42 L47 10 L21 4" stroke="' + D + '" stroke-width="2.4" fill="none" stroke-linejoin="round" stroke-linecap="round"/>' +
-      /* tail, curling round to its weapon */
+      (WINGS[o.wings] || WINGS.bat)(W, D) +
+      /* tail, curling round to its tip */
       '<path d="M33 66 C27 72 19 76 13 72 C10 70 8.5 66 8 62 C5 70 6 80 14 82 C22 84 31 82 36 78Z" fill="' + B + '"/>' +
       '<path d="M14 82 C22 84 31 82 36 78 L35 75 C30 79 22 80 15 79Z" fill="#000" opacity=".2"/>' +
-      (TAILS[o.tail] || TAILS.dagger)(o.tip || D, o.tip2 || L) +
+      (TAILS[o.tail] || TAILS.spade)(o.tip || D, o.tip2 || L) +
+      /* its back, behind the body so only the edge shows */
+      (BACKS[o.back] || BACKS.spines)(o.ridge || D) +
       /* body and neck in one */
       '<path d="M64 16 C58 24 55 34 50 40 C40 44 31 54 30 68 C30 76 34 82 44 82 L54 82 C60 76 63 68 64 58 C65 46 68 34 74 22Z" fill="' + B + '"/>' +
-      /* spines down the neck and back */
-      '<path d="M61 21 L55.5 20 L59.5 25Z M57 29 L51.5 29 L56 33Z M53.5 36 L48 37.5 L53 40Z M45 43 L40 46.5 L45.5 46.5Z M38 48 L33 52.5 L38.5 52Z" fill="' + D + '"/>' +
       /* belly plates */
       '<path d="M62 62 C64 50 67 36 72 24 L75 25.5 C71 37 68 50 66.5 63 C65 71 61 78 57 81.5 L54.5 81.5 C58.5 76 61 70 62 62Z" fill="' + L + '"/>' +
       '<path d="M66.6 36 L71.4 37.6 M65.2 44 L69.6 45.2 M64.2 52 L68.4 52.8 M63.4 60 L67.2 60.4 M62 68 L65.6 68.4 M59.4 75 L63 75.6" stroke="' + D + '" stroke-width=".8" opacity=".45"/>' +
@@ -72,8 +85,7 @@
       '<path d="M56.5 79.5 H68 L70.5 84 H55.5Z" fill="' + D + '"/>' +
       '<path d="M70.5 84 L72.5 81.5 M66 84 L67.5 81" stroke="' + H + '" stroke-width="1.1" stroke-linecap="round"/>' +
       /* head */
-      '<path d="M65.5 11 C61.5 6.5 58 4 53.5 2.5 C57 6 59.5 9.5 62.5 13.5Z" fill="' + H + '"/>' +
-      '<path d="M69.5 9.5 C68.5 6 67 3.5 64 1.5 C66.5 4.5 68 7.5 70.5 11Z" fill="' + H + '"/>' +
+      (CRESTS[o.crest] || CRESTS.swept)(H, o.ridge || D) +
       '<path d="M62 13 C66 8 74 8 79 11 L88 15 C90 17 89.5 20 87.5 21 L78 23 C72 25 66 24 63 20Z" fill="' + B + '"/>' +
       '<path d="M70 21 L87 19.6" stroke="' + D + '" stroke-width="1" stroke-linecap="round"/>' +
       '<path d="M67.5 11.6 L76 11.4" stroke="' + D + '" stroke-width="1.4" stroke-linecap="round"/>' +
@@ -110,7 +122,7 @@
 
   /* ----------------------------------------------------------- wizardry */
 
-  /* A scarf in house colors, hung over a little peg stand. 40 × 66. */
+  /* A scarf in two colors, hung over a little peg stand. 40 × 66. */
   function scarf(a, b) {
     function tail(x, y0, y1) {
       var s = '<rect x="' + x + '" y="' + y0 + '" width="9" height="' + (y1 - y0) + '" fill="' + a + '"/>';
@@ -125,26 +137,25 @@
       '<rect x="14.5" y="12" width="3" height="38" fill="#000" opacity=".12"/><rect x="28.5" y="12" width="3" height="31" fill="#000" opacity=".14"/>';
   }
 
-  /* An animal for a pennant, in b, centred on (x, y), about 11px across. */
+  /* An animal for a pennant, in b on a field of a, centred on (x, y), about
+     11px across. */
+  function at(x, y, inner) { return '<g transform="translate(' + x + " " + y + ')">' + inner + "</g>"; }
   var BEASTS = {
-    lion: function (x, y, b, a) {
-      return '<circle cx="' + x + '" cy="' + y + '" r="5.6" fill="' + b + '"/>' + dots([[x - 3.6, y - 3.6], [x + 3.6, y - 3.6], [x - 5, y + 1], [x + 5, y + 1], [x, y - 5.4], [x - 2.6, y + 4.6], [x + 2.6, y + 4.6]], 1.7, b) +
-        '<circle cx="' + x + '" cy="' + (y + 0.6) + '" r="3.4" fill="' + a + '"/><path d="M' + (x - 1.3) + " " + (y + 1.6) + " h2.6 l-1.3 1.4z" + '" fill="' + b + '"/>' +
-        dots([[x - 1.3, y - 0.4], [x + 1.3, y - 0.4]], 0.55, b);
+    fox: function (x, y, b, a) {
+      return at(x, y, '<path d="M-6 -6.4 L-2.6 -3.4 H2.6 L6 -6.4 L6 0 L0 6.4 L-6 0Z" fill="' + b + '"/><path d="M-4.6 1 L-1.2 1.6 L0 5 L1.2 1.6 L4.6 1 L0 6.4Z" fill="' + a + '" opacity=".45"/>' +
+        dots([[-2.6, -0.6], [2.6, -0.6]], 0.75, a) + '<circle cy="5.4" r=".9" fill="' + a + '"/>');
     },
-    serpent: function (x, y, b) {
-      return '<path d="M' + (x - 4) + " " + (y + 5) + " C" + (x + 6) + " " + (y + 5) + " " + (x + 6) + " " + y + " " + x + " " + y + " C" + (x - 6) + " " + y + " " + (x - 6) + " " + (y - 5) + " " + (x + 3) + " " + (y - 5) +
-        '" stroke="' + b + '" stroke-width="2.1" fill="none" stroke-linecap="round"/><ellipse cx="' + (x + 4) + '" cy="' + (y - 5.2) + '" rx="2" ry="1.4" fill="' + b + '"/>';
+    stag: function (x, y, b, a) {
+      return at(x, y, '<path d="M-1.6 -1 C-3 -4 -5.6 -4 -5.4 -7 M-4 -3.6 L-6.6 -4.4 M1.6 -1 C3 -4 5.6 -4 5.4 -7 M4 -3.6 L6.6 -4.4 M-2.6 -2.6 L-2.4 -6 M2.6 -2.6 L2.4 -6" stroke="' + b + '" stroke-width="1.1" fill="none" stroke-linecap="round"/>' +
+        '<path d="M-2.2 -1.4 C-1 -2.4 1 -2.4 2.2 -1.4 L4.8 -1.2 L2.4 1 L1.6 5 C1 6.4 -1 6.4 -1.6 5 L-2.4 1 L-4.8 -1.2Z" fill="' + b + '"/>' + dots([[-1.1, 0.8], [1.1, 0.8]], 0.55, a) + '<ellipse cy="5" rx=".9" ry=".7" fill="' + a + '"/>');
     },
-    eagle: function (x, y, b) {
-      return '<path d="M' + x + " " + (y - 1) + " L" + (x - 6.5) + " " + (y - 5) + " L" + (x - 5) + " " + (y - 1) + " L" + (x - 6.5) + " " + (y + 0.5) + " L" + (x - 2) + " " + (y + 1.5) +
-        " L" + (x - 1.4) + " " + (y + 6) + " L" + (x + 1.4) + " " + (y + 6) + " L" + (x + 2) + " " + (y + 1.5) + " L" + (x + 6.5) + " " + (y + 0.5) + " L" + (x + 5) + " " + (y - 1) + " L" + (x + 6.5) + " " + (y - 5) + 'Z" fill="' + b + '"/>' +
-        '<circle cx="' + x + '" cy="' + (y - 2.6) + '" r="1.7" fill="' + b + '"/>';
+    heron: function (x, y, b, a) {
+      return at(x, y, '<path d="M-6 2 C-3 -2 2 -1 3 1.4 C1 3.6 -3 3.6 -6 2Z" fill="' + b + '"/><path d="M2.4 1 C5 -1.6 0 -3.4 2 -5.8" stroke="' + b + '" stroke-width="1.4" fill="none" stroke-linecap="round"/>' +
+        '<path d="M1.4 -6.6 C2.6 -7.6 4 -6.8 4 -5.8 L7.4 -5 L3.4 -4.8Z" fill="' + b + '"/><path d="M1.6 -6.6 L-1.6 -7" stroke="' + b + '" stroke-width=".8"/><path d="M-1 3 V7 M0.8 3 V7" stroke="' + b + '" stroke-width=".8"/><circle cx="2.8" cy="-6" r=".4" fill="' + a + '"/>');
     },
-    badger: function (x, y, b, a) {
-      return '<path d="M' + (x - 5) + " " + (y - 3) + " C" + (x - 4) + " " + (y - 6) + " " + (x + 4) + " " + (y - 6) + " " + (x + 5) + " " + (y - 3) + " L" + x + " " + (y + 6) + 'Z" fill="' + b + '"/>' +
-        '<path d="M' + (x - 1) + " " + (y - 5.6) + " L" + (x + 1) + " " + (y - 5.6) + " L" + (x + 0.5) + " " + (y + 3) + " L" + (x - 0.5) + " " + (y + 3) + 'Z" fill="' + a + '"/>' +
-        dots([[x - 2.4, y - 1.6], [x + 2.4, y - 1.6]], 0.7, a);
+    bear: function (x, y, b, a) {
+      return at(x, y, '<circle cx="-4" cy="-4" r="2.4" fill="' + b + '"/><circle cx="4" cy="-4" r="2.4" fill="' + b + '"/><circle cx="-4" cy="-4" r="1.1" fill="' + a + '"/><circle cx="4" cy="-4" r="1.1" fill="' + a + '"/>' +
+        '<ellipse rx="5.8" ry="5.4" fill="' + b + '"/><ellipse cy="2.2" rx="2.8" ry="2.2" fill="' + a + '" opacity=".35"/><ellipse cy="1.2" rx="1.2" ry=".8" fill="' + a + '"/>' + dots([[-2.4, -1], [2.4, -1]], 0.7, a));
     }
   };
 
@@ -161,25 +172,25 @@
 
   var ITEMS = [
 
-    { id: "red-dragon", name: "Red sword-tail", group: "Dragons", w: 90, h: 84, art:
-      dragon({ body: "#9b2a22", dark: "#5e1712", belly: "#d98a4e", wing: "#7e2119", tail: "sword" }) },
+    { id: "red-dragon", name: "Cinnabar, the fire dragon", group: "Dragons", w: 90, h: 84, art:
+      dragon({ body: "#a82c22", dark: "#5e1712", belly: "#e09a58", wing: "#86221a", tail: "spade" }) },
 
-    { id: "brown-dragon", name: "Brown club-tail", group: "Dragons", w: 90, h: 84, art:
-      dragon({ body: "#6e4a2e", dark: "#3f2a1a", belly: "#c49a66", wing: "#5a3c25", tail: "club" }) },
+    { id: "brown-dragon", name: "Stompworth, the hill dragon", group: "Dragons", w: 90, h: 84, art:
+      dragon({ body: "#7d5a3a", dark: "#46301e", belly: "#d0aa78", wing: "#64452c", tail: "club", crest: "ram", back: "plates", wings: "stub", horn: "#d8c6a0", ridge: "#a8793f" }) },
 
-    { id: "black-dragon", name: "Black morningstar-tail", group: "Dragons", cost: 300, w: 90, h: 84, art:
-      dragon({ body: "#24222a", dark: "#0e0d12", belly: "#4a4652", wing: "#2c2a34", tail: "mace", eye: "#f2c14e" }) },
+    { id: "black-dragon", name: "Sootmantle, the shadow dragon", group: "Dragons", cost: 300, w: 90, h: 84, art:
+      dragon({ body: "#2a2433", dark: "#110d18", belly: "#5d5170", wing: "#3a2f4a", tail: "scythe", crest: "crown", back: "smooth", wings: "torn", horn: "#8d7fa6", tip: "#8d7fa6", eye: "#c59bff" }) },
 
-    { id: "navy-dragon", name: "Navy dagger-tail", group: "Dragons", cost: 250, w: 90, h: 84, art:
-      dragon({ body: "#1f2f55", dark: "#111a33", belly: "#6c86b8", wing: "#243a6a", tail: "dagger", eye: "#9fd3ff" }) },
+    { id: "navy-dragon", name: "Flurry, the blizzard dragon", group: "Dragons", cost: 250, w: 90, h: 84, art:
+      dragon({ body: "#3d6fa3", dark: "#1c3a5c", belly: "#dcefff", wing: "#6fa6d4", tail: "fork", crest: "frill", back: "fin", horn: "#eaf6ff", ridge: "#a8d6f2", tip: "#1c3a5c", tip2: "#a8d6f2", eye: "#fff3b0" }) },
 
-    { id: "orange-dragon", name: "Orange scorpion-tail", group: "Dragons", cost: 250, w: 90, h: 84, art:
-      dragon({ body: "#c4621f", dark: "#7a3a10", belly: "#efb36a", wing: "#a8521a", tail: "scorpion" }) },
+    { id: "orange-dragon", name: "Marmalade, the spark dragon", group: "Dragons", cost: 250, w: 90, h: 84, art:
+      dragon({ body: "#e07b2a", dark: "#8f4512", belly: "#ffe0a4", wing: "#f0a03c", tail: "tuft", crest: "unicorn", back: "mane", wings: "fan", horn: "#fff0cc", ridge: "#ffce5c", tip: "#ffce5c", tip2: "#fff3c8" }) },
 
-    { id: "emerald-dragon", name: "Emerald dagger-tail", group: "Dragons", excl: true, w: 90, h: 84, art:
-      dragon({ body: "#1f6a46", dark: "#0f3a26", belly: "#9fd0a2", wing: "#1b5c3d", tail: "dagger", eye: "#f6e27a" }) },
+    { id: "emerald-dragon", name: "Verdigris, the whirlwind dragon", group: "Dragons", excl: true, w: 90, h: 84, art:
+      dragon({ body: "#2f8f78", dark: "#14493c", belly: "#cdeedd", wing: "#5fc4a4", tail: "leaf", crest: "antler", back: "spines", wings: "leaf", horn: "#c98a4a", ridge: "#c98a4a", tip: "#14493c", tip2: "#5fc4a4", eye: "#ffe27a" }) },
 
-    { id: "sleeping-dragon", name: "Sleeping dragon", group: "Dragons", cost: 200, w: 96, h: 46, art:
+    { id: "sleeping-dragon", name: "Old Moss, fast asleep", group: "Dragons", cost: 200, w: 96, h: 46, art:
       sleeper({ body: "#5d6b5a", dark: "#343d33", belly: "#a7b39c", wing: "#4c5849" }) },
 
     { id: "dragon-egg", name: "Dragon egg", group: "Dragons", cost: 150, w: 44, h: 56, art:
@@ -193,15 +204,15 @@
 
     /* Wizardry */
 
-    { id: "owl-letter", name: "Snowy owl & letter", group: "Wizardry", w: 46, h: 64, art:
+    { id: "owl-letter", name: "Barn owl & letter", group: "Wizardry", w: 46, h: 64, art:
       '<rect x="4" y="58" width="38" height="4" rx="1.5" fill="#6b4426"/><rect x="8" y="62" width="30" height="2" fill="#4a2f1a"/>' +
-      '<path d="M10 58 C6 44 8 28 23 25 C38 28 40 44 36 58Z" fill="#f1eee7"/>' +
+      '<path d="M10 58 C6 44 8 28 23 25 C38 28 40 44 36 58Z" fill="#e6c98f"/>' +
       '<path d="M30 28 C37 32 39 44 36 58 L31 58 C34 46 34 36 30 28Z" fill="#000" opacity=".08"/>' +
-      dots([[15, 38], [19, 43], [27, 40], [31, 46], [14, 47], [22, 50], [29, 53], [18, 54], [25, 45]], 0.9, "#6e675c") +
-      '<circle cx="23" cy="20" r="12" fill="#f6f4ee"/>' +
-      '<path d="M11.5 22 C12 17 17 13 23 13.5 C29 13 34 17 34.5 22 C30 20 26 20 23 23 C20 20 16 20 11.5 22Z" fill="#fff"/>' +
-      '<circle cx="18" cy="19.6" r="3.3" fill="#f2c14e"/><circle cx="28" cy="19.6" r="3.3" fill="#f2c14e"/>' +
-      '<circle cx="18.2" cy="19.8" r="1.7" fill="#1d1a16"/><circle cx="28.2" cy="19.8" r="1.7" fill="#1d1a16"/>' +
+      dots([[15, 38], [19, 43], [27, 40], [31, 46], [14, 47], [22, 50], [29, 53], [18, 54], [25, 45]], 0.9, "#8a6233") +
+      '<circle cx="23" cy="20" r="12" fill="#cfa765"/>' +
+      '<path d="M23 14 C20 10.6 13 12 13 19 C13 25 19 29 23 30 C27 29 33 25 33 19 C33 12 26 10.6 23 14Z" fill="#fbf3e2"/><path d="M23 15 V24" stroke="#d8bd8c" stroke-width="1"/>' +
+      '<circle cx="18" cy="19.6" r="2.7" fill="#2a1d14"/><circle cx="28" cy="19.6" r="2.7" fill="#2a1d14"/>' +
+      '<circle cx="18.2" cy="19.8" r=".8" fill="#fff"/><circle cx="28.2" cy="19.8" r=".8" fill="#fff"/>' +
       '<path d="M21.6 23 L23 26.5 L24.4 23Z" fill="#2a2420"/>' +
       '<g transform="rotate(-8 23 32)"><rect x="15" y="26" width="16" height="10.5" rx=".8" fill="#efe4cc"/><path d="M15 26.4 L23 32 L31 26.4" stroke="#c9b893" stroke-width=".9" fill="none"/><circle cx="23" cy="32" r="2" fill="#a8282e"/></g>' +
       '<path d="M17 58 V61 M20 58 V61 M26 58 V61 M29 58 V61" stroke="#2a2420" stroke-width="1"/>' },
@@ -232,16 +243,15 @@
       '<rect x="42" y="39" width="11" height="8" fill="#efe4cc"/><path d="M44 42 H51 M44 44.4 H49" stroke="#8a6a44" stroke-width=".8"/>' +
       '<rect x="41.4" y="28" width="1.6" height="22" fill="#fff" opacity=".3"/>' },
 
-    { id: "wizard-hat", name: "Old wizard hat", group: "Wizardry", cost: 150, w: 58, h: 68, art:
-      '<ellipse cx="29" cy="61" rx="27" ry="6.5" fill="#5e4329"/>' +
-      '<path d="M12 60 C16 46 20 30 26 16 C28 10 32 6 38 7.5 C43 9 46 14 45 19 C41 14 37 14 35 18 C35 32 41 48 46 60 C36 63 22 63 12 60Z" fill="#7a5a3a"/>' +
-      '<path d="M35 18 C35 32 41 48 46 60 C43 61 40 61.5 38 61.8 C35 48 31 32 31 20Z" fill="#000" opacity=".16"/>' +
-      '<path d="M17 47 C22 44 28 44 33 47 M20 38 C24 36 28 36 31 38" stroke="#4a3320" stroke-width="1.4" fill="none" stroke-linecap="round"/>' +
-      '<rect x="21" y="26" width="7" height="7" fill="#8f6c44" transform="rotate(-10 24 29)"/>' +
-      '<rect x="21" y="26" width="7" height="7" fill="none" stroke="#3d2a1a" stroke-width=".7" stroke-dasharray="1.4 1" transform="rotate(-10 24 29)"/>' +
-      '<rect x="31" y="49" width="8" height="6" fill="#664a2c" transform="rotate(8 35 52)"/>' +
-      '<path d="M2.5 60 C10 66 48 66 55.5 60" stroke="#3f2c1a" stroke-width="1.2" fill="none"/>' +
-      '<path d="M26 16 C28 10 32 6 38 7.5" stroke="#fff" stroke-opacity=".15" stroke-width="1.4" fill="none"/>' },
+    { id: "wizard-hat", name: "Starry wizard hat", group: "Wizardry", cost: 150, w: 58, h: 68, art:
+      '<ellipse cx="29" cy="61" rx="27" ry="6.5" fill="#1d2860"/>' +
+      '<path d="M12 59 C17 42 22 24 30 4 C31 1.6 33 1.6 34 4 C38 24 42 42 46 59 C36 63 22 63 12 59Z" fill="#2f3f8f"/>' +
+      '<path d="M33 2.4 L34 4 C38 24 42 42 46 59 C43 60.6 40 61.2 37 61.6 C37 42 36 22 33 2.4Z" fill="#000" opacity=".18"/>' +
+      '<path d="M13.6 53.6 C22 58 36 58 44.6 53.6 L46 59 C36 63 22 63 12 59Z" fill="#e0b14a"/><path d="M14 56 C23 60 36 60 45 56" stroke="#a87a24" stroke-width=".9" fill="none"/>' +
+      star(29, 44, 4.2, "#ffe08a") + star(25, 31, 2.4, "#ffe08a") + star(37, 36, 2.2, "#ffe08a") + star(31.6, 18, 2.2, "#ffe08a") + star(20, 47, 1.7, "#ffe08a") +
+      '<path d="M38.6 45 a4 4 0 1 0 2.4 6.4 a3.2 3.2 0 1 1 -2.4 -6.4Z" fill="#ffe08a"/>' +
+      '<path d="M2.5 60 C10 66 48 66 55.5 60" stroke="#141b45" stroke-width="1.2" fill="none"/>' +
+      '<path d="M18 48 C22 34 26 20 31 5" stroke="#fff" stroke-opacity=".2" stroke-width="1.6" fill="none"/>' },
 
     { id: "broom", name: "Broomstick", group: "Wizardry", cost: 200, w: 40, h: 102, art:
       '<g transform="rotate(7 20 100)">' +
@@ -274,24 +284,25 @@
       '<path d="M25 21.5 L25 33.5 M19.8 24.5 L30.2 30.5 M30.2 24.5 L19.8 30.5" stroke="#a8d4ff" stroke-width="1"/></g>' +
       '<rect x="36" y="24" width="6" height="7" rx="1" fill="#c9a050"/>' },
 
-    { id: "winged-ball", name: "Winged golden ball", group: "Wizardry", cost: 250, w: 50, h: 46, art:
-      '<path d="M15 46 L18 41 H32 L35 46Z" fill="#5a3b24"/><rect x="24" y="24" width="2" height="18" fill="#9a7a40"/>' +
-      '<g class="a-flutter" style="transform-origin:19px 19px"><path d="M19 18 C12 8 4 8 1 12 C6 12 8 14 5 16 C9 16 10 18 7 20 C12 20 15 20 19 20Z" fill="#e9e4da"/>' +
-      '<path d="M19 18.6 L4 12.6 M19 19.2 L6.4 16.2 M19 19.6 L8 19.6" stroke="#b9b2a4" stroke-width=".5"/></g>' +
-      '<g class="a-flutter" style="transform-origin:31px 19px;animation-delay:-.08s"><path d="M31 18 C38 8 46 8 49 12 C44 12 42 14 45 16 C41 16 40 18 43 20 C38 20 35 20 31 20Z" fill="#e9e4da"/>' +
-      '<path d="M31 18.6 L46 12.6 M31 19.2 L43.6 16.2 M31 19.6 L42 19.6" stroke="#b9b2a4" stroke-width=".5"/></g>' +
-      '<circle cx="25" cy="19" r="6.4" fill="#e0b13a"/><path d="M19.4 17 C22 19 28 19 30.6 17 M19.6 21.4 C22 23 28 23 30.4 21.4" stroke="#b5861e" stroke-width=".7" fill="none"/>' +
-      '<circle cx="22.6" cy="16.6" r="2" fill="#fff3c0" opacity=".7"/>' },
+    { id: "winged-ball", name: "Clockwork bee", group: "Wizardry", cost: 250, w: 50, h: 46, art:
+      '<path d="M15 46 L18 41 H32 L35 46Z" fill="#5a3b24"/><path d="M25 42 C25 36 22 34 24 29" stroke="#8f98a3" stroke-width="1.6" fill="none"/>' +
+      '<g class="a-flutter" style="transform-origin:24px 17px"><path d="M24 17 C16 8 12 2 17 0.6 C22 0 26 8 26 17Z" fill="#cfeef6" fill-opacity=".85" stroke="#8f98a3" stroke-width=".7"/><path d="M27 17 C26 6 30 -1 34 1 C38 4 33 12 29 17Z" fill="#e4f7fb" fill-opacity=".9" stroke="#8f98a3" stroke-width=".7"/><path d="M24.6 16 L18 3 M28 16 L33 4" stroke="#8f98a3" stroke-width=".5"/></g>' +
+      '<path d="M9 25 L4 27 L9 28.4Z" fill="#8f98a3"/><ellipse cx="22" cy="24" rx="13.6" ry="8.4" fill="#e0a93a"/>' +
+      '<path d="M14 17.4 C12.6 21 12.6 27 14 30.6 L17.4 31.8 C16 27.6 16 20.4 17.4 16.4Z M21 15.7 C19.8 20 19.8 28 21 32.3 L24.6 32.2 C23.4 28 23.4 20 24.6 15.8Z" fill="#4a3420"/>' +
+      '<circle cx="35" cy="22.4" r="6.4" fill="#b8763a"/><circle cx="37" cy="21" r="2.4" fill="#2a1c10"/><circle cx="37" cy="21" r="1.5" fill="#8ff0ff"/>' +
+      '<path d="M36 16.6 C37 13 40 11 43 11.6 M39 17.6 C41 15 44 14.6 46 16" stroke="#8f98a3" stroke-width="1" fill="none" stroke-linecap="round"/><circle cx="43.4" cy="11.6" r="1.2" fill="#e0a93a"/><circle cx="46.4" cy="16.2" r="1.2" fill="#e0a93a"/>' +
+      '<path d="M18 32 L17 35.4 M23 32.4 L23.4 36 M28 31 L30 34" stroke="#8f98a3" stroke-width="1" stroke-linecap="round"/>' +
+      '<path d="M12 21 C14 17.6 18 16 23 15.8" stroke="#fff3c0" stroke-width="1.6" fill="none" opacity=".6" stroke-linecap="round"/>' + dots([[31, 27], [28.6, 19]], 0.7, "#fff3c0") },
 
-    { id: "scarf-lion", name: "Scarf, crimson & gold", group: "Wizardry", cost: 100, w: 40, h: 66, art: scarf("#7d1a1d", "#d9a640") },
-    { id: "scarf-serpent", name: "Scarf, emerald & silver", group: "Wizardry", cost: 100, w: 40, h: 66, art: scarf("#1d4a2e", "#b9bec4") },
-    { id: "scarf-eagle", name: "Scarf, blue & bronze", group: "Wizardry", cost: 100, w: 40, h: 66, art: scarf("#1f2f5c", "#a8743a") },
-    { id: "scarf-badger", name: "Scarf, gold & black", group: "Wizardry", cost: 100, w: 40, h: 66, art: scarf("#e0b22e", "#1e1b18") },
+    { id: "scarf-lion", name: "Scarf, russet & cream", group: "Wizardry", cost: 100, w: 40, h: 66, art: scarf("#a84e24", "#f3e2c0") },
+    { id: "scarf-serpent", name: "Scarf, moss & birch", group: "Wizardry", cost: 100, w: 40, h: 66, art: scarf("#56683a", "#efe6cf") },
+    { id: "scarf-eagle", name: "Scarf, teal & peach", group: "Wizardry", cost: 100, w: 40, h: 66, art: scarf("#2a7f86", "#f3b890") },
+    { id: "scarf-badger", name: "Scarf, plum & honey", group: "Wizardry", cost: 100, w: 40, h: 66, art: scarf("#5e3158", "#f0b04a") },
 
-    { id: "pennant-lion", name: "Lion pennant", group: "Wizardry", cost: 100, w: 40, h: 72, art: pennant("#7d1a1d", "#d9a640", "lion") },
-    { id: "pennant-serpent", name: "Serpent pennant", group: "Wizardry", cost: 100, w: 40, h: 72, art: pennant("#1d4a2e", "#c3c8ce", "serpent") },
-    { id: "pennant-eagle", name: "Eagle pennant", group: "Wizardry", cost: 100, w: 40, h: 72, art: pennant("#1f2f5c", "#b8834a", "eagle") },
-    { id: "pennant-badger", name: "Badger pennant", group: "Wizardry", cost: 100, w: 40, h: 72, art: pennant("#d9a92a", "#1e1b18", "badger") },
+    { id: "pennant-lion", name: "Fox pennant", group: "Wizardry", cost: 100, w: 40, h: 72, art: pennant("#a84e24", "#f3e2c0", "fox") },
+    { id: "pennant-serpent", name: "Stag pennant", group: "Wizardry", cost: 100, w: 40, h: 72, art: pennant("#56683a", "#efe6cf", "stag") },
+    { id: "pennant-eagle", name: "Heron pennant", group: "Wizardry", cost: 100, w: 40, h: 72, art: pennant("#2a7f86", "#f3b890", "heron") },
+    { id: "pennant-badger", name: "Bear pennant", group: "Wizardry", cost: 100, w: 40, h: 72, art: pennant("#5e3158", "#f0b04a", "bear") },
 
     /* Faerie */
 
@@ -362,14 +373,16 @@
 
     /* Legends */
 
-    { id: "lamppost", name: "Lamppost in the snow", group: "Legends", cost: 150, w: 32, h: 112, glow: [16, 24, 46], art:
-      '<path d="M8 112 L10 104 H22 L24 112Z" fill="#26282b"/><rect x="14" y="30" width="4" height="76" fill="#2e3034"/>' +
-      '<rect x="12" y="66" width="8" height="3" fill="#2e3034"/><path d="M10 34 H22 L20 30 H12Z" fill="#26282b"/>' +
-      '<path d="M9 14 H23 L21 30 H11Z" fill="#ffd98a" fill-opacity=".9"/><path d="M9 14 H23 L21 30 H11Z" fill="none" stroke="#26282b" stroke-width="1.6"/>' +
-      '<path d="M16 14 V30 M10 22 H22" stroke="#26282b" stroke-width="1"/>' +
-      '<path d="M7 14 L16 5 L25 14Z" fill="#26282b"/><rect x="15" y="1" width="2" height="5" fill="#26282b"/>' +
-      '<path d="M6.6 13.6 C8 10 12 7 16 5.2 C20 7 24 10 25.4 13.6 C22 12.4 20 13.4 18 12.6 C15 13.6 12 12.2 6.6 13.6Z" fill="#f4f7fb"/>' +
-      '<path d="M8 108 C10 105 22 105 24 108 L24.4 110 H7.6Z" fill="#f4f7fb"/>' + dots([[5, 40], [27, 52], [4, 70], [28, 84], [6, 96], [26, 22]], 1, "#fff", ' opacity=".8"') },
+    { id: "lamppost", name: "Birdhouse in the snow", group: "Seasonal", cost: 150, w: 32, h: 112, glow: [16, 38, 40], art:
+      '<rect x="14" y="56" width="4" height="54" fill="#6b4a30"/><path d="M14 56 H15.4 V110 H14Z" fill="#8a6242"/>' +
+      '<path d="M5 24 L16 11 L27 24 V56 H5Z" fill="#a8483a"/><path d="M21 17 L27 24 V56 H21Z" fill="#000" opacity=".14"/>' +
+      '<path d="M5 34 H27 M5 45 H27" stroke="#000" stroke-width=".8" opacity=".18"/>' +
+      '<circle cx="16" cy="34" r="6" fill="#5e261e"/><circle cx="16" cy="34" r="4.8" fill="#ffd98a"/>' +
+      '<path d="M16 37 C12.6 37 12.4 32.6 15 31.6 C17 31 18.4 32 18.6 33.4 L20.4 34.2 L18.6 34.8 C18.4 36.2 17.4 37 16 37Z" fill="#4a6a86"/><circle cx="16.8" cy="33.2" r=".7" fill="#16181b"/>' +
+      '<rect x="12.4" y="44.4" width="7.2" height="1.8" rx=".9" fill="#d8b98a"/><rect x="2.6" y="54" width="26.8" height="3.4" rx="1" fill="#6b4a30"/>' +
+      '<path d="M1 26 C.4 23.6 2 22 4 20 L14 8 C15.4 6.4 16.6 6.4 18 8 L28 20 C30 22 31.6 23.6 31 26 C29.6 28 27.6 27.4 26.6 25.4 L16 13.4 L5.4 25.4 C4.4 27.4 2.4 28 1 26Z" fill="#f4f7fb"/>' +
+      '<path d="M2.6 54.4 C5 51.8 9 52.8 12 52.6 C17 52.2 25 51.6 29.4 54.4Z" fill="#f4f7fb"/><path d="M6 112 C8 105.4 13 104.4 16 104.4 C20 104.4 24.6 106 26 112Z" fill="#f4f7fb"/>' +
+      dots([[4, 70], [28, 84], [6, 92], [25, 66], [3, 8], [28, 6]], 1, "#fff", ' opacity=".8"') },
 
     { id: "pocket-watch", name: "Pocket watch", group: "Legends", w: 48, h: 56, art:
       '<path d="M10 56 L14 48 H34 L38 56Z" fill="#5a3b24"/>' +

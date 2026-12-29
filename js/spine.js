@@ -3,8 +3,10 @@
 
    Two kinds:
      photo   the real spine, photographed and cropped (cropper.js)
-     drawn   built from the book's colors, in one of five designs, with
-             the title and author set sideways and sized to fit
+     drawn   the title and author set sideways and sized to fit, in one of
+             six designs: five built from the book's colors, and "Cover
+             art", which has a piece of the cover on it (spineart.js) and
+             is what a book gets by itself once its cover is found
 
    A book can also stand face out (book.faceOut), showing its front cover
    the way a favorite goes on display: face() draws that — the cover
@@ -33,8 +35,13 @@
     { name: "Bold",    title: "cond",  author: "cond", t: [0.05, 0.63], a: [0.70, 0.13], deco: "foot" },
     { name: "Foil",    title: "ital",  author: "cond", t: [0.12, 0.6], a: [0.75, 0.13], deco: "foil" },
     { name: "Split",   title: "serif", author: "cond", t: [0.29, 0.62], a: [0.035, 0.2], deco: "head" },
-    { name: "Minimal", title: "sans",  author: "sans", t: [0.07, 0.65], a: [0.76, 0.14], deco: "dot" }
+    { name: "Minimal", title: "sans",  author: "sans", t: [0.07, 0.65], a: [0.76, 0.14], deco: "dot" },
+    { name: "Cover art", author: "cond", deco: "art",
+      lay: { full: { t: [0.06, 0.66], a: [0.76, 0.17] }, head: { t: [0.32, 0.46], a: [0.81, 0.15] }, foot: { t: [0.05, 0.47], a: [0.545, 0.14] } } }
   ];
+
+  /* A shelf of these shouldn't look like one publisher's list. */
+  var ART_FONTS = ["cond", "serif", "sans", "cond", "ital"];
 
   var MIN_FONT = 6, FLOOR_FONT = 4.5;
 
@@ -152,9 +159,15 @@
 
   function readable(bg, color, fallback) { return U.contrast(bg, color) >= 3 ? color : fallback; }
 
-  function drawn(book, d) {
+  /* art: an object URL for the picture on a "Cover art" spine, when it's
+     known. */
+  function drawn(book, d, art) {
     var sp = book.spine;
     var D = DESIGNS[sp.style] || DESIGNS[0];
+    if (D.deco === "art") {
+      var at = D.lay[sp.lay] || D.lay.head;
+      D = { name: D.name, title: ART_FONTS[U.hash(book.title + "f") % ART_FONTS.length], author: D.author, deco: "art", t: at.t, a: at.a };
+    }
     var pad = Math.max(1.5, d.w * 0.1);
     var thick = d.w - pad * 2;
     var tf = FONTS[D.title], af = FONTS[D.author];
@@ -208,6 +221,10 @@
       html += '<span class="sp-head"></span>';
       html += zone("a", D.a, textSpan("author", aFit, af, headInk));
       html += zone("t", D.t, textSpan("title", tFit, tf, ink));
+    } else if (D.deco === "art") {
+      html += '<span class="sp-art at-' + (sp.lay || "head") + '">' + (art ? '<img alt="" draggable="false" src="' + art + '">' : "") + "</span>";
+      html += zone("t", D.t, textSpan("title", tFit, tf, ink));
+      html += zone("a", D.a, textSpan("author", aFit, af, ink, "opacity:.86"));
     } else {
       html += zone("t", D.t, textSpan("title", tFit, tf, ink));
       html += zone("a", D.a, textSpan("author", aFit, af, ink, "opacity:.66;font-weight:500"));
@@ -226,7 +243,8 @@
   }
 
   /* One book. opts.tag picks the element ("button" on the shelf);
-     opts.photo is an object URL for the spine photo, when it's known. */
+     opts.photo and opts.art are object URLs for the spine photo and the
+     cover art, when they're known. */
   function render(book, d, opts) {
     opts = opts || {};
     var el = document.createElement(opts.tag || "button");
@@ -246,10 +264,18 @@
       var src = opts.photo || SV.images.cached(SV.images.spineKey(book.id));
       inner = '<img class="sp-photo" alt="" draggable="false"' + (src ? ' src="' + src + '"' : "") + ">";
     } else {
-      inner = drawn(book, d);
+      var isArt = book.spine.style === SV.spineart.STYLE;
+      var art = isArt ? opts.art || SV.images.cached(SV.spineart.key(book.id)) : "";
+      inner = drawn(book, d, art);
     }
     el.innerHTML = '<span class="sp">' + inner + "</span>" + (book.audio ? audioLabel(d) : "") + '<i class="sp-light"></i>';
 
+    if (isArt && !art && !opts.preview) {
+      SV.spineart.url(book.id).then(function (u) {
+        var host = el.querySelector(".sp-art");
+        if (u && host) host.innerHTML = '<img alt="" draggable="false" src="' + u + '">';
+      });
+    }
     if (photo && !(opts.photo || SV.images.cached(SV.images.spineKey(book.id)))) hydrate(el, book.id);
     return el;
   }

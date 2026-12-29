@@ -48,9 +48,9 @@
       '<circle r="4.6" fill="#7fd0ff" opacity=".28"/><circle r="2.8" fill="#bfe9ff" opacity=".6"/><circle r="1.5" fill="#fff"/></g></g>';
   }
 
-  var gold = { body: "#c99a2e", dark: "#8a6414", belly: "#f3d98a", wing: "#d9b04a", tail: "feather", tip: "#f3d98a", tip2: "#e8c060", eye: "#3b2a12" };
-  var teal = { body: "#3fb3a8", dark: "#1f7a74", belly: "#9fe8de", wing: "#53c4b8", tail: "feather", tip: "#9fe8de", tip2: "#53c4b8", eye: "#3b2a12" };
-  var violet = { body: "#8a5ad0", dark: "#5a3496", belly: "#d4baf6", wing: "#9b6ee0", tail: "feather", tip: "#d4baf6", tip2: "#9b6ee0", eye: "#3b2a12" };
+  var gold = { body: "#c99a2e", dark: "#8a6414", belly: "#f3d98a", wing: "#d9b04a", tail: "tuft", crest: "antler", back: "smooth", wings: "fan", tip: "#f3d98a", tip2: "#e8c060", eye: "#3b2a12" };
+  var teal = { body: "#3fb3a8", dark: "#1f7a74", belly: "#9fe8de", wing: "#53c4b8", tail: "tuft", crest: "antler", back: "smooth", wings: "fan", tip: "#9fe8de", tip2: "#53c4b8", eye: "#3b2a12" };
+  var violet = { body: "#8a5ad0", dark: "#5a3496", belly: "#d4baf6", wing: "#9b6ee0", tail: "tuft", crest: "antler", back: "smooth", wings: "fan", tip: "#d4baf6", tip2: "#9b6ee0", eye: "#3b2a12" };
 
   var ITEMS = [
 
@@ -85,14 +85,14 @@
       '<path d="M42.6 23 L48 25 L42.6 26.4Z" fill="#f2c14e"/><circle cx="39.6" cy="22.8" r="1.1" fill="#1a0e08"/>' +
       '<path d="M30 56 H36 L35 59 H31Z" fill="#2a1a10"/>' },
 
-    { id: "golden-hatchling", name: "Golden hatchling", group: "Rare", excl: true, w: 63, h: 59, art:
+    { id: "golden-hatchling", name: "Butterscotch, the opal hatchling", group: "Rare", excl: true, w: 63, h: 59, art:
       '<g transform="scale(.7)">' + dragon(gold) +
       '<g class="a-iris">' + dragon(teal) + "</g>" +
       '<g class="a-iris" style="animation-delay:-3.5s">' + dragon(violet) + "</g></g>" +
       glint(10, 8, 0.7, 0) + glint(56, 30, 0.6, -1.3) },
 
-    { id: "storm-dragon", name: "Storm dragon", group: "Rare", excl: true, w: 100, h: 96, glow: [56, 30, 56], glowColor: "130, 180, 255", art:
-      '<g transform="translate(6 12)">' + dragon({ body: "#1c1b22", dark: "#09080c", belly: "#3c3a48", wing: "#23222c", tail: "mace", eye: "#9fe8ff" }) + "</g>" +
+    { id: "storm-dragon", name: "Thunderhead, the storm dragon", group: "Rare", excl: true, w: 100, h: 96, glow: [56, 30, 56], glowColor: "130, 180, 255", art:
+      '<g transform="translate(6 12)">' + dragon({ body: "#48506a", dark: "#20253a", belly: "#aab6d2", wing: "#5c6688", tail: "bolt", crest: "crown", back: "plates", wings: "torn", horn: "#dfe8ff", ridge: "#9fe8ff", tip2: "#9fe8ff", eye: "#9fe8ff" }) + "</g>" +
       '<circle cx="78.6" cy="26.6" r="3.6" fill="#9fe8ff" opacity=".35"/>' +
       bolt("M14 2 L22 12 L17 14 L27 26", 1.8, 0) +
       bolt("M2 30 L10 34 L6 38 L16 44", 1.5, -1.1) +
@@ -178,17 +178,15 @@
       '<rect x="6.5" y="15" width="2.2" height="40" rx="1.1" fill="#fff" opacity=".22"/>' +
       '<path d="M8 11 H30 C33 11 34 14 34 17 V56 C34 59 32 61 29 61 H9 C6 61 4 59 4 56 V17 C4 14 5 11 8 11Z" fill="none" stroke="#dfe6f2" stroke-opacity=".45"/>' },
 
-    { id: "enchanted-rose", name: "Enchanted rose", group: "Rare", excl: true, w: 48, h: 78, glow: [24, 34, 36], glowColor: "255, 120, 150", art:
-      '<path d="M4 78 L7 70 H41 L44 78Z" fill="#5a3b24"/><rect x="6" y="68" width="36" height="3" rx="1" fill="#7a5030"/>' +
-      '<path d="M24 66 C23 56 25 46 24 38" stroke="#2f5a32" stroke-width="1.6" fill="none"/>' +
-      '<path d="M24 54 C18 50 14 52 13 55 C17 56 21 56 24 54Z M24 48 C30 45 33 46 34 49 C30 50 27 50 24 48Z" fill="#3d6b40"/>' +
-      '<g class="a-pulse"><circle cx="24" cy="33" r="10" fill="#ff7a9a" opacity=".25"/></g>' +
-      '<circle cx="24" cy="33" r="6.4" fill="#b3142c"/>' +
-      '<path d="M20.6 32 C22 28.6 26.6 28.6 27.6 32 C27 35 23 36.4 21 34.6 M22.6 31.4 C23.4 30.4 25 30.4 25.6 31.8" stroke="#6e0a18" stroke-width="1" fill="none"/>' +
-      '<g transform="translate(28 40)"><path class="a-petal" d="M0 0 C2 -2 4 -1 4 1 C3 3 1 3 0 0Z" fill="#c41a34"/></g>' +
-      '<path d="M8 68 V32 C8 18 16 10 24 10 C32 10 40 18 40 32 V68Z" fill="#e4eef6" fill-opacity=".14" stroke="#f2f6fa" stroke-opacity=".5"/>' +
-      '<circle cx="24" cy="8" r="2.6" fill="#c9a050"/>' +
-      '<path d="M12 30 C12 22 16 16 21 14" stroke="#fff" stroke-width="2" fill="none" opacity=".4" stroke-linecap="round"/>' },
+    { id: "enchanted-rose", name: "Moonlit rose", group: "Rare", excl: true, w: 48, h: 78, glow: [24, 38, 36], glowColor: "150, 180, 255", art:
+      '<path d="M10 78 L6 40 L24 12 L42 40 L38 78Z" fill="#dfe9ff" fill-opacity=".12"/>' +
+      '<path d="M11 70 C16 65 32 65 37 70 L38 78 H10Z" fill="#4a3a2a"/><path d="M11 70 C16 65 32 65 37 70 C32 72 16 72 11 70Z" fill="#6f8f5a"/>' +
+      '<path d="M24 68 C25 60 22 52 24 44" stroke="#3f7060" stroke-width="1.6" fill="none"/><path d="M23.6 60 C19 56 15 57 13.6 60 C17 62 21 62 23.6 60Z M23.4 54 C28 50 32 51 33.4 54 C30 56 26 56 23.4 54Z" fill="#4f8a74"/>' +
+      '<g class="a-pulse"><circle cx="24" cy="38" r="12" fill="#a9c4ff" opacity=".3"/></g>' +
+      '<path d="M24 47 C17 47 14 41 16 36 C15 32 19 29 22 31 C24 28 30 29 31 33 C35 35 34 42 31 44 C29 47 26 47.6 24 47Z" fill="#6f95ea"/><path d="M24 44 C19 44 18 39 20 36 C22 33 27 33 28.6 36 C30 40 28 44 24 44Z" fill="#a9c4ff"/><path d="M22 39.6 C22 36.6 26.4 36.4 26.6 39.2 C26.4 41.4 23.4 41.4 23.6 39.4" stroke="#4467b8" stroke-width="1" fill="none"/>' +
+      '<path d="M10 78 L6 40 L24 12 L42 40 L38 78 M6 40 L18 44 L24 12 L30 44 L42 40 M18 44 L16 78 M30 44 L32 78 M18 44 H30" stroke="#d9b25a" stroke-width="1.5" fill="none" stroke-linejoin="round"/><path d="M10 40 L22 18" stroke="#fff" stroke-width="1.4" opacity=".4"/>' +
+      '<circle cx="24" cy="9.4" r="2.6" fill="none" stroke="#d9b25a" stroke-width="1.3"/><rect x="8" y="75" width="32" height="3" rx="1" fill="#d9b25a"/>' +
+      glint(14, 32, 0.6, 0) + glint(34, 28, 0.7, -1.2) + glint(30, 58, 0.5, -2) },
 
     { id: "hatching-egg", name: "Hatching egg", group: "Rare", excl: true, w: 46, h: 60, glow: [23, 30, 36], glowColor: "255, 140, 60", art:
       '<g class="a-wobble"><ellipse cx="23" cy="29" rx="14" ry="19" fill="#2a2430"/>' +

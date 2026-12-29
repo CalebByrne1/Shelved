@@ -88,7 +88,7 @@ export async function launch(opts = {}) {
 
   /* ----------------------------------------------------------- browser */
 
-  const profile = mkdtempSync(join(tmpdir(), "shelved-test-"));
+  const profile = mkdtempSync(join(tmpdir(), "shelf-esteem-test-"));
   const child = spawn(browser, [
     "--headless=new",
     "--disable-gpu",

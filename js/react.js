@@ -1,16 +1,20 @@
 /* ==========================================================================
    react.js — tap a creature on the shelf and it does something: a dragon
-   breathes fire, a cat meows, the rocket blasts off, the mimic bites.
+   sets the whole screen on fire, a cat meows, the rocket blasts off, the
+   mimic bites.
 
-   A reaction is up to three things at once, all gone again in a couple of
-   seconds:
-     fx     something drawn over the shelf — fire, frost, hearts, bubbles —
-            in a layer laid exactly over the decoration, in the drawing's
-            own coordinates (so `at` is a point on the drawing, like the
-            dragon's mouth), above the books and the shade
+   A reaction is up to four things at once, all gone again in a few seconds:
+     big    something that takes over the whole screen (spectacle.js)
+     fx     something small drawn over the creature — hearts, bubbles,
+            notes — in the drawing's own coordinates
      move   a class on the decoration that makes the whole drawing hop,
-            shake or tilt (rx-m-*), or a part of it move (rocket, mimic…)
+            shake or tilt (rx-m-*), or a part of it move (mimic, wheel…).
+            A dragon's jaw (d-jaw) drops open by itself.
      say    a speech bubble over its head
+
+   big and fx are drawn on a stage as big as the screen, laid over the
+   whole app, never inside the bookcase or a page: nothing there can cut
+   them off. The stage follows the creature if you scroll.
 
    With Reduce Motion on, nothing moves: it just says what it does.
 
@@ -20,102 +24,103 @@
 (function (root) {
   var SV = root.SV = root.SV || {};
 
-  /* fire colors: outside, middle, core */
-  var FIRE = ["#e8641f", "#ffb347", "#fff4cf"];
-  var FROST = ["#6fc3ff", "#cdeeff", "#ffffff"];
-  var GREEN = ["#2fae55", "#8ee86a", "#eaffc8"];
-  var SHADOW = ["#6a2fd0", "#b07cff", "#f3e6ff"];
+  /* kind → reaction. In the drawing's own coordinates, `at` is where big
+     and fx start (a dragon's mouth) and `head` where the speech bubble
+     points. `dir` is -1 if it faces left; `does` finishes "Tap and it …"
+     (and is said aloud with Reduce Motion).
+       rattle   "shake" the bookcase, or make everything on it "jump"
+       part     only this part of the drawing goes off across the screen,
+                for a big effect that sends it (rocket, sky dragon)
+       at2      a second place to start: a dragon with two heads
+       front    it breathes straight out at you                            */
+  var SAT = { at: [89, 19], head: [74, 4] };
+  function sat(more) { return Object.assign({}, SAT, more); }
 
-  var DRAGON = { at: [89, 19], head: [74, 4], angle: 9 };
-  function dragon(more) { return Object.assign({}, DRAGON, more); }
-
-  /* kind → reaction. `at` is where the fx starts, `head` where the
-     speech bubble points, `dir` -1 if it faces left, `size` scales the fx,
-     `does` finishes "Tap and it …" (and is said aloud with Reduce Motion). */
   var R = {
-    "red-dragon":     dragon({ fx: "fire", does: "breathes fire" }),
-    "orange-dragon":  dragon({ fx: "fire", does: "breathes fire" }),
-    "black-dragon":   dragon({ fx: "fire", colors: SHADOW, does: "breathes shadow-fire" }),
-    "navy-dragon":    dragon({ fx: "frost", does: "breathes frost" }),
-    "emerald-dragon": dragon({ fx: "fire", colors: GREEN, does: "breathes green fire" }),
-    "brown-dragon":   dragon({ fx: "smoke", say: "ROAR!", move: "shake", does: "roars" }),
-    "storm-dragon":   { fx: "lightning", at: [95, 31], head: [80, 14], angle: 8, does: "breathes lightning" },
-    "golden-hatchling": { fx: "fire", at: [62, 13.5], head: [52, 2], angle: 10, size: 0.55, say: "Hic!", move: "hop", does: "hiccups a flame" },
-    "baby-dragon":    { fx: "fireball", at: [63, 31], head: [44, 8], angle: 4, move: "hop", does: "puffs a fireball" },
-    "sleeping-dragon": { fx: "zzz", at: [84, 26], head: [84, 20], move: "breathe", does: "snores" },
+    /* ---- dragons: no two alike */
+    "red-dragon":     sat({ big: "inferno", move: "breath", does: "breathes fire across the whole screen" }),
+    "orange-dragon":  sat({ big: "fireballs", move: "volley", does: "fires off a volley of fireballs" }),
+    "black-dragon":   sat({ big: "shadowfire", move: "breath", does: "calls up a wall of shadow-fire" }),
+    "navy-dragon":    sat({ big: "blizzard", move: "breath", does: "breathes a blizzard" }),
+    "emerald-dragon": sat({ big: "vortex", move: "volley", does: "whips up a green whirlwind" }),
+    "brown-dragon":   sat({ big: "stomp", say: "STOMP!", move: "stomp", rattle: "jump", does: "stomps, and your books jump" }),
+    "storm-dragon":   { big: "storm", at: [95, 31], head: [80, 14], move: "breath", does: "calls down a thunderstorm" },
+    "golden-hatchling": { big: "hiccup", at: [62, 13.5], head: [52, 2], say: "Hic!", move: "hiccup", does: "hiccups rainbow sparks" },
+    "baby-dragon":    { big: "fireworks", at: [63, 31], head: [44, 8], move: "hop", does: "puffs a fireball that goes bang" },
+    "sleeping-dragon": { fx: "zzz", at: [84, 26], head: [84, 20], move: "breathe", dur: 2600, does: "snores" },
+    "library-dragon": { big: "pages", at: [44, 52], head: [56, 6], say: "Once upon a time…", move: "read", does: "lets the pages out of its book" },
+    "volcano-dragon": { big: "eruption", at: [58, 10], head: [104, 22], say: "Oh dear.", move: "quake", rattle: "shake", does: "erupts" },
+    "bramble-dragon": { big: "bloom", at: [122, 28], head: [106, 14], move: "breath", does: "covers the screen in flowers" },
+    "tide-dragon":    { big: "wave", at: [98, 24], head: [84, 10], say: "Splash!", move: "float", does: "brings the sea in" },
+    "pixie-dragon":   { big: "butterflies", at: [32, 28], head: [40, 8], say: "Tee-hee!", move: "zip", does: "lets out a cloud of butterflies" },
+    "hoard-dragon":   { big: "coins", at: [58, 50], head: [96, 26], say: "MINE!", move: "shake", does: "makes it rain gold" },
+    "ice-dragon":     { big: "freeze", at: [88, 27], head: [74, 12], move: "breath", does: "freezes your screen" },
+    "nest-dragon":    { big: "hatchlings", at: [71, 58], head: [108, 12], say: "Go on, then!", move: "hatch", does: "lets the hatchlings out to play" },
+    "sky-dragon":     { big: "skydance", at: [96, 21], head: [80, 4], part: "d-self", does: "goes for a fly around your screen" },
+    "bone-dragon":    { big: "souls", at: [115, 25], head: [98, 10], say: "Rattle, rattle…", move: "rattle", does: "calls up a few old friends" },
+    "clockwork-dragon": { big: "steam", at: [120, 21], head: [102, 8], say: "WHEEEE!", move: "quake", does: "blows its whistle, full steam" },
+    "twin-dragon":    { big: "duel", at: [120, 23], at2: [8, 23], head: [64, 30], say: "I’m first! No, ME!", move: "quake", does: "has an argument: fire or ice" },
+    "night-dragon":   { big: "nightfall", at: [92, 42], head: [92, 6], move: "breathe", does: "turns out the lights" },
+    "saddle-dragon":  { big: "flyover", at: [133, 26], head: [112, 8], say: "Hold on!", does: "takes off and flies over you" },
+    "mountain-dragon": { big: "roar", at: [119, 50], head: [100, 30], say: "ROOOAR!", move: "breath", rattle: "shake", does: "roars until the shelves shake" },
+    "inferno-dragon": { big: "inferno", front: true, at: [70, 48], head: [70, 2], move: "quake", rattle: "shake", does: "breathes fire right at you" },
     "dragon-egg":     { fx: "embers", at: [22, 12], head: [22, 6], move: "shake", say: "Crack?", does: "wobbles" },
     "hatching-egg":   { fx: "embers", at: [23, 12], head: [23, 6], move: "shake", say: "Crack!", does: "cracks a little more" },
-    "phoenix":        { fx: "flare", at: [33, 34], head: [33, 8], move: "rear", does: "bursts into flame" },
 
+    /* ---- others with something big in them */
+    "phoenix":        { big: "rebirth", at: [33, 34], head: [33, 8], move: "rear", does: "bursts into flame and takes off" },
+    "dinosaur":       { big: "roar", at: [72, 12], head: [66, 0], say: "RAWR!", move: "shake", rattle: "shake", does: "roars" },
+    "elephant":       { big: "soak", at: [6, 46], head: [22, 14], dir: -1, say: "Toot!", move: "tilt", does: "sprays water everywhere" },
+    "snowman":        { big: "snowfall", at: [22, 6], head: [22, 0], say: "Brrr!", move: "shake", does: "makes it snow" },
+    "crow-cane":      { big: "crows", at: [22, 12], head: [20, 4], say: "Caw!", move: "tilt", does: "calls the rest of the flock" },
+    "firefly-jar":    { big: "fireflies", at: [19, 34], head: [19, 8], move: "glow", does: "lets the fireflies out" },
+    "galaxy-jar":     { big: "galaxy", at: [20, 40], head: [20, 6], move: "glow", does: "lets the galaxy out" },
+    "campfire":       { big: "sparks", at: [32, 30], head: [32, 10], say: "Crackle!", move: "glow", does: "sends sparks up into the dark" },
+    "rocket":         { big: "launch", at: [20, 92], head: [20, 4], say: "3… 2… 1…", part: "rk-body", does: "blasts off" },
+    "ghost":          { big: "haunt", at: [20, 26], head: [20, 2], say: "Boo!", does: "says boo" },
+    "star-whale":     { big: "meteors", at: [30, 12], head: [30, 6], move: "float", does: "spouts shooting stars" },
+    "aquarium":       { big: "bubbles", at: [46, 30], head: [46, 6], say: "Blub!", move: "dart", does: "lets the fish out for a swim" },
+
+    /* ---- small ones */
     "sleeping-cat":   { fx: "hearts", at: [22, 16], head: [20, 14], say: "Prrr…", move: "breathe", does: "purrs" },
     "black-cat":      { say: "Meow!", head: [25, 6], move: "hop", does: "meows" },
     "owl":            { say: "Hoo-hoo!", head: [22, 2], move: "tilt", does: "hoots" },
     "owl-letter":     { say: "Hoo!", head: [23, 8], move: "tilt", does: "hoots" },
-    "dinosaur":       { say: "RAWR!", head: [70, 2], move: "shake", does: "roars" },
     "duck":           { say: "Squeak!", head: [28, 2], move: "squash", does: "squeaks" },
     "teddy":          { fx: "hearts", at: [28, 14], head: [28, 2], move: "wiggle", does: "sends hearts" },
     "fishbowl":       { fx: "bubbles", at: [40, 34], head: [32, 28], say: "Blub!", does: "blows bubbles" },
-    "elephant":       { fx: "spray", at: [6, 48], head: [22, 14], say: "Toot!", move: "tilt", does: "toots" },
     "bunny":          { head: [28, 0], move: "bighop", does: "hops" },
-    "snowman":        { fx: "snow", at: [22, -4], head: [22, 0], move: "shake", does: "makes it snow" },
     "pegasus":        { fx: "sparks", at: [20, 20], head: [60, 4], say: "Neigh!", move: "rear", does: "neighs" },
-    "crow-cane":      { say: "Caw!", head: [20, 4], move: "tilt", does: "caws" },
-    "winged-ball":    { fx: "sparks", at: [25, 19], head: [25, 6], move: "zip", does: "zips about" },
+    "winged-ball":    { fx: "sparks", at: [25, 19], head: [25, 6], say: "Bzzz!", move: "zip", does: "buzzes about" },
     "cauldron":       { fx: "bubbles", at: [30, 26], head: [30, 18], say: "Blorp!", move: "squash", does: "bubbles over" },
     "crystal-ball":   { fx: "glow", at: [25, 25], head: [25, 2], color: "#b9a6ff", move: "glow", does: "glows" },
     "lightning-jar":  { fx: "lightning-up", at: [19, 36], head: [19, 3], move: "shake", does: "crackles" },
-
     "lava-lamp":      { fx: "glow", at: [17, 44], head: [17, 4], color: "#ff8a5a", move: "glow", does: "glows" },
-    "firefly-jar":    { fx: "sparks", at: [19, 34], head: [19, 8], color: "#e4ff8a", move: "glow", does: "lights up" },
     "hot-air-balloon": { fx: "flame-puff", at: [28, 58], head: [28, 2], move: "float", does: "fires its burner" },
     "plasma-globe":   { fx: "glow", at: [27, 31], head: [27, 4], color: "#d39bff", move: "glow", say: "Bzzt!", does: "crackles" },
     "portal":         { fx: "glow", at: [35, 55], head: [35, 2], color: "#a98bff", move: "glow", say: "Whoosh!", does: "whooshes" },
-    "galaxy-jar":     { fx: "sparks", at: [20, 40], head: [20, 6], color: "#e8dcff", move: "glow", does: "sparkles" },
-    "campfire":       { fx: "embers", at: [32, 26], head: [32, 10], say: "Crackle!", move: "glow", does: "crackles" },
-    "rocket":         { fx: "launch-smoke", at: [20, 104], head: [20, 4], move: "launch", lift: true, dur: 3300, does: "blasts off" },
     "music-box":      { fx: "notes", at: [30, 22], head: [26, 14], move: "tune", dur: 2400, does: "plays a tune" },
     "floating-island": { fx: "sparks", at: [37, 44], head: [37, 18], color: "#bff0ff", move: "float", does: "floats up" },
     "mimic":          { say: "CHOMP!", head: [28, 6], move: "chomp", does: "chomps" },
-    "ghost":          { say: "Boo!", head: [20, 2], move: "boo", does: "says boo" },
     "jellyfish":      { fx: "glow", at: [22, 34], head: [22, 6], color: "#ff9ad8", move: "glow", does: "glows" },
-    "star-whale":     { fx: "starspout", at: [30, 14], head: [30, 8], move: "float", does: "spouts stars" },
     "puppy":          { say: "Woof!", head: [18, 6], move: "hop", does: "barks" },
-    "hamster":        { say: "Squeak!", head: [26, 40], move: "fast", dur: 2200, does: "runs faster" },
-    "aquarium":       { fx: "bubbles", at: [40, 40], head: [46, 8], move: "dart", does: "darts about" }
+    "hamster":        { say: "Squeak!", head: [26, 40], move: "fast", dur: 2200, does: "runs faster" }
   };
 
   function has(kind) { return Object.prototype.hasOwnProperty.call(R, kind); }
   function does(kind) { return has(kind) ? R[kind].does : ""; }
 
-  /* -------------------------------------------------------- the drawings */
+  /* -------------------------------------------------- the small drawings */
 
   function d(s) { return s ? ' style="animation-delay:' + s + 's"' : ""; }
   function g(x, y, extra) { return '<g transform="translate(' + x + " " + y + ")" + (extra ? " " + extra : "") + '">'; }
 
-  var CONE = "M0 0 C8 -3 22 -9 40 -10 C54 -11 64 -6 64 0 C64 6 54 11 40 10 C22 9 8 3 0 0Z";
   var HEART = "M0 3 C-4 0 -6 -2 -6 -4.4 C-6 -6.4 -4.4 -7.6 -3 -7.6 C-1.6 -7.6 -.6 -6.8 0 -5.6 C.6 -6.8 1.6 -7.6 3 -7.6 C4.4 -7.6 6 -6.4 6 -4.4 C6 -2 4 0 0 3Z";
   var GLINT = "M0 -5 L1.2 -1.2 L5 0 L1.2 1.2 L0 5 L-1.2 1.2 L-5 0 L-1.2 -1.2Z";
-  var FLAKE = "M0 -3 V3 M-2.6 -1.5 L2.6 1.5 M-2.6 1.5 L2.6 -1.5";
 
   function seeded(seed) {
     var s = seed >>> 0 || 1;
     return function () { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
-  }
-
-  /* A cone of breath with sparks flying out of it. */
-  function breath(cols, flake) {
-    var s = '<g class="rx-breath">' +
-      '<g class="rx-lick"><path d="' + CONE + '" fill="' + cols[0] + '" opacity=".92"/></g>' +
-      '<g transform="scale(.8 .66)"><g class="rx-lick"' + d(-0.1) + '><path d="' + CONE + '" fill="' + cols[1] + '"/></g></g>' +
-      '<g transform="scale(.55 .36)"><g class="rx-lick"' + d(-0.2) + '><path d="' + CONE + '" fill="' + cols[2] + '"/></g></g>' +
-      "</g>";
-    for (var i = 0; i < 10; i++) {
-      var a = -15 + i * 3.3;
-      s += '<g transform="rotate(' + a.toFixed(1) + ')"><g class="rx-fly"' + d((0.12 + (i * 7 % 10) * 0.07).toFixed(2)) + ">" +
-        (flake ? '<path d="' + FLAKE + '" transform="translate(10 0)" stroke="' + cols[2] + '" stroke-width="1" stroke-linecap="round"/>'
-               : '<circle cx="10" r="' + (i % 3 ? 1.2 : 1.7) + '" fill="' + cols[i % 2 ? 1 : 2] + '"/>') + "</g></g>";
-    }
-    return s;
   }
 
   /* A jagged line out along +x. */
@@ -146,34 +151,7 @@
       '<circle r="' + (r * 0.66) + '" fill="' + color + '" opacity=".22"/><circle r="' + (r * 0.36) + '" fill="#fff" opacity=".35"/></g>';
   }
 
-  function ring(color, r, delay) {
-    return '<circle class="rx-ring"' + d(delay) + ' r="' + r + '" fill="none" stroke="' + color + '" stroke-width="2.2"/>';
-  }
-
   var FX = {
-    fire: function (r) { return breath(r.colors || FIRE); },
-    frost: function () { return breath(FROST, true); },
-
-    smoke: function () {
-      var s = "";
-      for (var i = 0; i < 6; i++) {
-        s += '<g transform="rotate(' + (-12 + i * 5) + ')"><g class="rx-puff"' + d((i * 0.12).toFixed(2)) + '>' +
-          '<circle cx="6" r="' + (3.4 + i % 3) + '" fill="' + (i % 2 ? "#8d877f" : "#a8a29a") + '" opacity=".8"/></g></g>';
-      }
-      return s;
-    },
-
-    lightning: function () {
-      var rnd = seeded(11), s = '<circle class="rx-flash" r="9" fill="#bfe6ff"/>';
-      for (var i = 0; i < 3; i++) {
-        var p = zigzag(rnd, 56 + i * 8, 7, 5);
-        s += '<g transform="rotate(' + (-10 + i * 10) + ')"><g class="rx-zap"' + d(i * 0.18) + ">" +
-          '<path d="' + p + '" stroke="#9fd8ff" stroke-width="3" fill="none" stroke-linejoin="round" opacity=".6"/>' +
-          '<path d="' + p + '" stroke="#fff" stroke-width="1.1" fill="none" stroke-linejoin="round"/></g></g>';
-      }
-      return s;
-    },
-
     "lightning-up": function () {
       var rnd = seeded(5), s = "";
       for (var i = 0; i < 4; i++) {
@@ -182,14 +160,6 @@
           '<path d="' + p + '" stroke="#cfeaff" stroke-width="1.6" fill="none" stroke-linejoin="round"/></g></g>';
       }
       return glow("#9fd8ff", 22) + s;
-    },
-
-    fireball: function () {
-      return '<g class="rx-shoot">' +
-        '<g class="rx-lick"><path d="M0 -5.6 C-10 -5 -22 -2 -30 0 C-22 2 -10 5 0 5.6Z" fill="#e8641f" opacity=".9"/></g>' +
-        '<path d="M0 -3.4 C-6 -3 -13 -1 -18 0 C-13 1 -6 3 0 3.4Z" fill="#ffd36a"/>' +
-        '<circle r="6" fill="#ff9a3a"/><circle r="3.6" fill="#fff4cf"/></g>' +
-        g(118, 0) + ring("#ffb347", 10, 0.8) + "</g>";
     },
 
     zzz: function () {
@@ -222,37 +192,6 @@
 
     sparks: function (r) { return sparks(r.color || "#fff3b0", 9, 10, 26, 7); },
 
-    spray: function () {
-      var s = "";
-      for (var i = 0; i < 9; i++) {
-        s += '<g transform="rotate(' + (-128 + i * 9) + ')"><g class="rx-fly rx-short"' + d((i * 0.05).toFixed(2)) + ">" +
-          '<ellipse cx="6" rx="2.4" ry="1.4" fill="' + (i % 2 ? "#9fd8ff" : "#d8f2ff") + '"/></g></g>';
-      }
-      return s;
-    },
-
-    flare: function () {
-      return glow("#ff9a4a", 34) + ring("#ffb347", 18, 0) + ring("#ffd36a", 12, 0.2) + sparks("#ffd36a", 10, 18, 34, 9);
-    },
-
-    starspout: function () {
-      var s = "";
-      for (var i = 0; i < 9; i++) {
-        s += '<g transform="rotate(' + (-125 + i * 9) + ')"><g class="rx-fly rx-short"' + d((i * 0.06).toFixed(2)) + ">" +
-          SV.decor.parts.star(8, 0, i % 3 ? 2 : 3, i % 2 ? "#fff4c8" : "#cfe0ff") + "</g></g>";
-      }
-      return s;
-    },
-
-    snow: function () {
-      var rnd = seeded(4), s = "";
-      for (var i = 0; i < 12; i++) {
-        s += g((rnd() * 70 - 35).toFixed(1), (rnd() * 20 - 30).toFixed(1)) + '<g class="rx-fall"' + d((rnd() * 0.8).toFixed(2)) + ">" +
-          '<path d="' + FLAKE + '" stroke="#fff" stroke-width="1" stroke-linecap="round"/></g></g>';
-      }
-      return s;
-    },
-
     embers: function () {
       return rising(function (i) {
         return '<circle r="' + (i % 2 ? 1.2 : 1.6) + '" fill="' + (i % 3 ? "#ffb347" : "#ffe08a") + '"/>';
@@ -264,94 +203,182 @@
     "flame-puff": function () {
       return '<g class="rx-burst"><path d="M0 -14 C6 -8 7 -2 4 2 C2 4 -2 4 -4 2 C-7 -2 -6 -8 0 -14Z" fill="#ff9a3a"/>' +
         '<path d="M0 -8 C3 -4 3.4 0 2 1.6 C1 2.4 -1 2.4 -2 1.6 C-3.4 0 -3 -4 0 -8Z" fill="#fff0b0"/></g>';
-    },
-
-    "launch-smoke": function () {
-      var s = "";
-      for (var i = 0; i < 8; i++) {
-        var a = i < 4 ? 180 - i * 8 : i * 8 - 32;
-        s += '<g transform="rotate(' + a + ')"><g class="rx-puff rx-slow"' + d((0.1 + i * 0.05).toFixed(2)) + ">" +
-          '<circle cx="6" r="' + (4 + i % 3) + '" fill="#e6e8ec" opacity=".85"/></g></g>';
-      }
-      return s;
     }
   };
 
   /* -------------------------------------------------------- playing one */
+
+  var SVGNS = "http://www.w3.org/2000/svg";
+  var live = [];   /* what's playing now, oldest first */
 
   function reduced() {
     return !!(root.matchMedia && root.matchMedia("(prefers-reduced-motion: reduce)").matches);
   }
 
   function stop(el) {
-    var st = el._rx;
+    var st = el && el._rx;
     if (!st) return;
     clearTimeout(st.timer);
+    root.cancelAnimationFrame(st.raf);
+    if (st.show) st.show.stop();
     st.nodes.forEach(function (n) { if (n.parentNode) n.parentNode.removeChild(n); });
+    undress(st, el);
+    if (st.shook) st.shook.classList.remove(st.shake);
+    live = live.filter(function (x) { return x !== st; });
+  }
+  function stopAll() { live.slice().forEach(function (st) { stop(st.el); }); }
+
+  function dress(st, el) {
+    st.el = el;
+    el._rx = st;
+    el.classList.add.apply(el.classList, st.cls);
+    st.gone = st.r.part ? el.querySelector("." + st.r.part) : el.querySelector("svg");
+  }
+  function undress(st, el) {
     el.classList.remove.apply(el.classList, st.cls);
+    if (st.gone) st.gone.style.visibility = "";
     el._rx = null;
   }
 
+  /* Where the drawing is on the screen right now. */
+  function look(st) {
+    var b = st.el.getBoundingClientRect();
+    st.x = b.left; st.y = b.top;
+    st.k = b.width / st.art.w || 1;
+  }
+
+  /* The shelf was drawn again under a reaction (a cover turned up, say):
+     carry on with the new copy of the creature. False if it's gone, or
+     something has opened over it. */
+  function still(st) {
+    var on = st.id && SV.decorate && SV.decorate.on;
+    if (on) return false;
+    if (!st.el.isConnected) {
+      var c = document.getElementById("case");
+      var el = st.id && c && SV.shelf && SV.shelf.decorFor(c, st.id);
+      if (!el || el._rx) return false;
+      var hid = st.gone && st.gone.style.visibility;
+      st.el._rx = null;
+      dress(st, el);
+      if (st.gone && hid) st.gone.style.visibility = hid;
+    }
+    if (st.id) {
+      var sheet = document.getElementById("sheet");
+      if (sheet && !sheet.hidden && sheet.classList.contains("open")) return false;
+    }
+    return true;
+  }
+
+  /* Keep everything over the creature, wherever it's scrolled to. */
+  function follow(st) {
+    var x = st.x, y = st.y, k = st.k;
+    look(st);
+    if (st.placed && x === st.x && y === st.y && k === st.k) return;
+    st.placed = true;
+    var r = st.r, size = (r.size || 1) * st.k;
+    if (st.pin) {
+      st.pin.setAttribute("transform", "translate(" + (st.x + r.at[0] * st.k).toFixed(2) + " " + (st.y + r.at[1] * st.k).toFixed(2) + ") scale(" +
+        ((r.dir || 1) * size).toFixed(3) + " " + size.toFixed(3) + ") rotate(" + (r.angle || 0) + ")");
+    }
+    if (st.actor) {
+      st.actor.style.left = st.x + "px"; st.actor.style.top = st.y + "px";
+      st.actor.style.width = st.art.w * st.k + "px"; st.actor.style.height = st.art.h * st.k + "px";
+    }
+    if (st.bubble) {
+      var W = document.documentElement.clientWidth, bw = st.bubble.offsetWidth, bh = st.bubble.offsetHeight;
+      var hx = st.x + (r.head ? r.head[0] : st.art.w / 2) * st.k, hy = st.y + (r.head ? r.head[1] : 0) * st.k;
+      var left = Math.max(6, Math.min(hx - bw / 2, W - bw - 6));
+      st.bubble.style.left = left + "px";
+      st.bubble.style.top = hy - bh - 8 + "px";
+      st.bubble.style.setProperty("--tail", Math.max(12, Math.min(bw - 12, hx - left)) + "px");
+    }
+  }
+
+  function div(cls) { var n = document.createElement("div"); n.className = cls; return n; }
+
   /* Play kind's reaction on el (a decoration on the shelf, or the drawing
-     on an item's page). Its parent must be positioned: the fx and the
-     speech bubble go there, over el. Returns false if kind has none. */
+     on an item's page). Returns false if kind has none. */
   function play(el, kind) {
-    var r = R[kind], art = SV.decor.get(kind);
-    var host = el && el.parentElement;
-    if (!r || !art || !host) return false;
+    var r = has(kind) && R[kind], art = SV.decor.get(kind);
+    if (!r || !art || !el || !el.isConnected) return false;
     stop(el);
     void el.offsetWidth;   /* so a second tap starts the animation over */
 
-    var k = (el.offsetWidth || art.w) / art.w;
-    var x0 = el.offsetLeft, y0 = el.offsetTop;
-    var st = el._rx = { nodes: [], cls: ["rx-on"], timer: 0 };
-    var calm = reduced();
+    var calm = reduced(), big = !calm && r.big && SV.spectacle && SV.spectacle.has(r.big) ? SV.spectacle.EFFECTS[r.big] : null;
+    var st = { r: r, art: art, id: el.dataset.decor || "", nodes: [], cls: ["rx-on"], timer: 0, raf: 0, big: !!big };
+    if (!calm && r.move) st.cls.push("rx-m-" + r.move);
+    dress(st, el);
+    look(st);
+    live.push(st);
 
-    if (!calm) {
-      if (r.move) st.cls.push("rx-m-" + r.move);
-      if (r.lift) st.cls.push("rx-lift");
-      if (r.fx && FX[r.fx]) {
-        var layer = document.createElement("div");
-        layer.className = "rx";
-        layer.setAttribute("aria-hidden", "true");
-        layer.style.left = x0 + "px";
-        layer.style.top = y0 + "px";
-        layer.style.width = art.w * k + "px";
-        layer.style.height = art.h * k + "px";
-        var size = r.size || 1, dir = r.dir || 1;
-        layer.innerHTML = '<svg viewBox="0 0 ' + art.w + " " + art.h + '" width="100%" height="100%" focusable="false">' +
-          g(r.at[0], r.at[1], "scale(" + dir * size + " " + size + ") rotate(" + (r.angle || 0) + ")") +
-          FX[r.fx](r) + "</g></svg>";
-        host.appendChild(layer);
-        st.nodes.push(layer);
+    if (big || !calm && r.fx) {
+      var stage = div("rx-stage");
+      stage.setAttribute("aria-hidden", "true");
+      document.body.appendChild(stage);
+      st.nodes.push(stage);
+
+      if (r.fx && !calm) {
+        var svg = document.createElementNS(SVGNS, "svg");
+        svg.setAttribute("class", "rx");
+        svg.innerHTML = "<g>" + FX[r.fx](r) + "</g>";
+        st.pin = svg.firstChild;
+        stage.appendChild(svg);
       }
-      el.classList.add.apply(el.classList, st.cls);
-    } else {
-      el.classList.add("rx-on");
+      if (big) {
+        /* Two at once is a party; three is a slow phone. */
+        var others = live.filter(function (x) { return x.big && x !== st; });
+        if (others.length > 1) stop(others[0].el);
+        if (big.actor) {
+          st.actor = div("rx-actor");
+          var pic = el.querySelector("svg").cloneNode(true), only = r.part && pic.querySelector("." + r.part);
+          if (only) { while (pic.firstChild) pic.removeChild(pic.firstChild); pic.appendChild(only); }
+          st.actor.appendChild(pic);
+          stage.appendChild(st.actor);
+          if (st.gone) st.gone.style.visibility = "hidden";
+        }
+        var spot = function (p) { return function () { return [st.x + p[0] * st.k, st.y + p[1] * st.k]; }; };
+        st.show = SV.spectacle.play(r.big, stage, {
+          at: spot(r.at), at2: spot(r.at2 || r.at), dir: r.dir || 1, k: st.k, actor: st.actor, r: r,
+          box: function () { return { x: st.x, y: st.y, w: art.w * st.k, h: art.h * st.k }; },
+          frame: big.away ? function (t) {
+            if (st.gone) st.gone.style.visibility = t > big.away[0] && t < big.away[1] ? "hidden" : "";
+          } : null,
+          done: function () { stop(st.el); }
+        });
+      }
+    }
+
+    if (!calm && r.rattle) {
+      st.shook = el.closest("#case") || el.closest(".it-stage");
+      st.shake = "rx-" + r.rattle;
+      if (st.shook) { st.shook.classList.remove(st.shake); void st.shook.offsetWidth; st.shook.classList.add(st.shake); }
     }
 
     var words = r.say || (calm ? cap(r.does) + "!" : "");
     if (words) {
-      var b = document.createElement("div");
-      b.className = "rx-say";
-      b.setAttribute("role", "status");
-      b.textContent = words;
-      host.appendChild(b);
-      var hx = x0 + (r.head ? r.head[0] : art.w / 2) * k;
-      var hy = y0 + (r.head ? r.head[1] : 0) * k;
-      var bw = b.offsetWidth, room = host.clientWidth;
-      var left = bw + 8 > room ? hx - bw / 2 : Math.max(4, Math.min(hx - bw / 2, room - bw - 4));
-      b.style.left = left + "px";
-      b.style.top = hy - b.offsetHeight - 8 + "px";
-      b.style.setProperty("--tail", Math.max(10, Math.min(bw - 10, hx - left)) + "px");
-      st.nodes.push(b);
+      st.bubble = div("rx-say");
+      st.bubble.setAttribute("role", "status");
+      st.bubble.textContent = words;
+      document.body.appendChild(st.bubble);
+      st.nodes.push(st.bubble);
     }
 
-    st.timer = setTimeout(function () { stop(el); }, r.dur || 1800);
+    follow(st);
+    (function tick() {
+      st.raf = root.requestAnimationFrame(function () {
+        if (!still(st)) { stop(st.el); return; }
+        follow(st);
+        tick();
+      });
+    })();
+
+    /* A big one ends itself (done, above); this is in case it never gets
+       the frames to, as in the background. */
+    st.timer = setTimeout(function () { stop(st.el); }, big ? big.dur * 2 + 1500 : r.dur || 1800);
     return true;
   }
 
   function cap(s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : ""; }
 
-  SV.react = { has: has, does: does, play: play, stop: stop, TABLE: R, FX: FX };
+  SV.react = { has: has, does: does, play: play, stop: stop, stopAll: stopAll, TABLE: R, FX: FX };
 })(typeof window !== "undefined" ? window : globalThis);

@@ -397,14 +397,15 @@
 
   var LEADS = {
     Enchanted: "Lava, fireflies, a portal and a rocket. Most of them do something when you tap them.",
-    Dragons: "From war colleges to treasure hoards.",
-    Wizardry: "For anyone still waiting on a letter.",
+    Dragons: "Every one has a trick. Stand it on your shelf and tap it — some of them take over the whole screen.",
+    Wizardry: "Potions, pennants and an owl with the post.",
     Faerie: "Courts, bargains and starlight.",
-    Legends: "Wardrobes, rabbit holes, gods and crows.",
+    Legends: "Old tales, rabbit holes and things from the sea.",
     Rare: "Earned in the Reading Pass and the challenges. They move."
   };
 
-  D.catalog = function () {
+  /* group (optional): open at that part of it. */
+  D.catalog = function (group) {
     var counts = {};
     S.state.decor.forEach(function (d) { counts[d.kind] = (counts[d.kind] || 0) + 1; });
     var G = SV.decor.GROUPS;
@@ -425,16 +426,18 @@
       { cls: "tall" }
     );
 
+    function jump(name, behavior) {
+      var sec = body.querySelector('[data-group="' + name + '"]');
+      var head = body.querySelector(".sheet-head").offsetHeight + body.querySelector(".cat-chips").offsetHeight;
+      if (sec) body.scrollTo({ top: body.scrollTop + sec.getBoundingClientRect().top - body.getBoundingClientRect().top - head - 4, behavior: behavior });
+    }
+    if (G.indexOf(group) > 0) jump(group, "auto");
+
     body.onclick = function (ev) {
       var t = ev.target.closest("[data-kind]");
       if (t) { add(t.dataset.kind); return; }
       var j = ev.target.closest("[data-jump]");
-      if (j) {
-        var sec = body.querySelector('[data-group="' + j.dataset.jump + '"]');
-        var head = body.querySelector(".sheet-head").offsetHeight + body.querySelector(".cat-chips").offsetHeight;
-        if (sec) body.scrollTo({ top: body.scrollTop + sec.getBoundingClientRect().top - body.getBoundingClientRect().top - head - 4, behavior: "smooth" });
-        return;
-      }
+      if (j) { jump(j.dataset.jump, "smooth"); return; }
       if (ev.target.closest("[data-act=close]")) UI.closeSheet();
     };
   };

@@ -429,7 +429,7 @@
 
     /* ------------------------------------------------------------ dragons */
 
-    { id: "baby-dragon", name: "Baby dragon", group: "Dragons", cost: 350, w: 70, h: 84, art:
+    { id: "baby-dragon", name: "Blueberry, the baby dragon", group: "Dragons", cost: 350, w: 70, h: 84, art:
       at(36, 81) + anim("e-shadow", 0, 2.4) + '<ellipse rx="14" ry="2.4" fill="#000" opacity=".26"/></g></g>' +
       anim("e-hover", 0, 2.4) +
         at(30, 38) + anim("e-flap-back", 0, 0.7) + '<path d="M0 0 L-6 -24 C-10 -20 -16 -20 -20 -22 C-18 -16 -20 -12 -24 -10 C-18 -6 -10 -2 0 0Z" fill="#4f5fb0"/></g></g>' +

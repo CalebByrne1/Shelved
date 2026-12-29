@@ -13,11 +13,19 @@
    the wrong book. Apple asks for no more than about 20 searches a minute;
    when it refuses one, Open Library's results show on their own.
 
+   Before putting this app in a store or charging for it: Apple's terms for
+   this search allow its artwork only for promoting what it sells, next to a
+   badge linking to the store. Showing Apple's covers on a shelf isn't that.
+   USE_APPLE = false turns it off everywhere, and Open Library carries on
+   alone.
+
    Nothing here is cached by the service worker: covers are downloaded once,
    shrunk, and kept in IndexedDB with the book (images.js).
    ========================================================================== */
 (function (root) {
   var SV = root.SV = root.SV || {};
+
+  var USE_APPLE = true;
 
   var OL = "https://openlibrary.org";
   var COVERS = "https://covers.openlibrary.org";
@@ -155,7 +163,7 @@
     var ol = getJSON(OL + "/search.json?" + (isbn ? "isbn=" + isbn : "q=" + encodeURIComponent(q)) +
       "&fields=" + FIELDS + "&limit=15", signal)
       .then(function (j) { return (j.docs || []).map(toResult); });
-    var apple = isbn || q.length < 3 ? Promise.resolve([])
+    var apple = !USE_APPLE || isbn || q.length < 3 ? Promise.resolve([])
       : getJSON(APPLE + encodeURIComponent(q), signal).then(function (j) {
         return (j.results || []).filter(function (d) { return d.kind === "ebook"; }).map(appleResult);
       });
@@ -184,7 +192,7 @@
   function fetchCover(info, signal) {
     var tries = [];
     if (info.coverId) tries.push(coverUrl(info.coverId, "L") + "?default=false");
-    if (info.coverSrc) tries.push(info.coverSrc);
+    if (info.coverSrc && USE_APPLE) tries.push(info.coverSrc);
     if (info.isbn) tries.push(isbnCoverUrl(info.isbn, "L"));
 
     /* "No cover exists" resolves null; "couldn't reach the server" rejects,
@@ -213,6 +221,7 @@
   }
 
   SV.lookup = {
+    USE_APPLE: USE_APPLE,
     search: search, match: match, isIsbn: isIsbn,
     coverUrl: coverUrl, isbnCoverUrl: isbnCoverUrl, fetchCover: fetchCover,
     toResult: toResult, appleResult: appleResult, merge: merge

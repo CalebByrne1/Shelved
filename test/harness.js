@@ -51,6 +51,16 @@
     el.dispatchEvent(new Event("input", { bubbles: true }));
     el.dispatchEvent(new Event("change", { bubbles: true }));
   }
+  /* How much of a canvas has been painted on, 0 to 1. */
+  function lit(cv) {
+    if (!cv.width) return 0;
+    var s = document.createElement("canvas"), c = s.getContext("2d");
+    s.width = 24; s.height = 48;
+    c.drawImage(cv, 0, 0, 24, 48);
+    var p = c.getImageData(0, 0, 24, 48).data, n = 0;
+    for (var i = 3; i < p.length; i += 4) if (p[i] > 40) n++;
+    return n / (24 * 48);
+  }
   function sheetOpen() { return !$("#sheet").hidden && $("#sheet").classList.contains("open"); }
   function sheetClosed() { return $("#sheet").hidden; }
   function toastText() { return $("#toast").textContent; }
@@ -223,7 +233,12 @@
       check("the cover downloads into the form", !!img);
       var spine = $("#pvSpine .book");
       var bg = spine && spine.style.getPropertyValue("--bg");
-      check("the drawn spine takes the cover's edge color", bg && U.dist(bg, "#2e6b3a") < 40, bg);
+      check("the spine is made from the cover, with nothing to do", spine && !!$(".sp-art img", spine) && $(".design span").textContent === "Cover art", $(".design span") && $(".design span").textContent);
+      tap("[data-act=design-next]");
+      bg = $("#pvSpine .book").style.getPropertyValue("--bg");
+      check("a drawn one takes the cover's edge color", !$("#pvSpine .sp-art") && bg && U.dist(bg, "#2e6b3a") < 40, bg);
+      tap("[data-act=design-prev]");
+      check("and it can go back to the cover", !!$("#pvSpine .sp-art img"));
       check("the form is filled in", $("input[name=title]").value === "The Overstory" && $("input[name=pages]").value === "502");
       tap(".fields [data-star='4']");
       tap("[data-format=hardcover]");
@@ -242,6 +257,14 @@
       check("it drops in", SV.shelf.elFor($("#case"), id).classList.contains("arrive"));
       check("the running total counts it", $("#tally .hero-n").textContent === "1");
       check("toast says which book of the year", /1st book of/.test(toastText()), toastText());
+      return until(function () { var im = $(".sp-art img", SV.shelf.elFor($("#case"), id)); return im && im.complete && im.naturalWidth > 0; });
+    })
+    .then(function (ok) {
+      check("wearing its cover's picture", ok);
+      return I.get(SV.spineart.key(id));
+    })
+    .then(function (blob) {
+      check("which is kept small", blob && blob.size > 200 && blob.size < 40000, blob && blob.size);
       return I.get(I.coverKey(id));
     })
     .then(function (blob) {
@@ -496,6 +519,7 @@
     .then(function (json) {
       var j = JSON.parse(json);
       check("the backup has every book", j.state.books.length === 2);
+      check("spines made from covers aren't in it: they're made again", !Object.keys(j.images).some(function (k) { return /^art:/.test(k); }));
       check("and the cover", !!j.images[I.coverKey(id)] && /^data:image\/jpeg;base64,/.test(j.images[I.coverKey(id)]));
       A.eraseAll();
       return until(function () { return S.state.books.length === 0; }).then(function () { return I.keys(); }).then(function (keys) {
@@ -539,6 +563,7 @@
       var by = function (t) { return S.state.books.filter(function (b) { return b.title.indexOf(t) === 0; })[0]; };
       check("their covers are found in the background", ok);
       check("by title when there's no ISBN", by("Piranesi").coverId === 102 && by("Piranesi").spine.src === "cover");
+      check("and their spines are made from them", by("Piranesi").spine.style === SV.spineart.STYLE && by("Leviathan").spine.style === SV.spineart.STYLE, by("Piranesi").spine);
       check("pages filled in from Open Library", by("Piranesi").pages === 272);
       check("no cover to be had is settled, not retried", by("Nocover").coverTried && !by("Nocover").cover);
     })
@@ -550,11 +575,13 @@
       return until(function () { return $(".foot [data-act=remove]"); }).then(function () {
         tap(".foot [data-act=remove]");
         SV.ui.toast("Something else");     /* the undo toast is replaced, so it expires */
-        return until(function () { return I.get(I.coverKey(pid)).then(function (b) { return b === null ? "gone" : null; }); });
+        return until(function () {
+          return Promise.all([I.get(I.coverKey(pid)), I.get(SV.spineart.key(pid))]).then(function (r) { return r[0] === null && r[1] === null ? "gone" : null; });
+        });
       });
     })
     .then(function (gone) {
-      check("a removed book's cover goes once undo is gone", gone === "gone");
+      check("a removed book's cover and spine go once undo is gone", gone === "gone");
     })
 
     /* ---- a book only Apple Books has */
@@ -578,7 +605,7 @@
     .then(function (img) {
       check("its large cover downloads into the form", !!img && /1000x1000bb\.jpg$/.test(window.__appleCoverUrl || ""), window.__appleCoverUrl);
       var bg = $("#pvSpine .book") && $("#pvSpine .book").style.getPropertyValue("--bg");
-      check("the spine takes that cover's color", bg && U.dist(bg, APPLE_COLOR) < 40, bg);
+      check("and so does its spine", !!$("#pvSpine .sp-art img") && !!bg, bg);
       check("the form is filled in, pages left to you",
         $("input[name=title]").value === "Lakeside Letters" && $("input[name=author]").value === "June Indie" && $("input[name=pages]").value === "");
       tap(".btn.big[data-act=save]");
@@ -588,6 +615,42 @@
       check("it goes on the shelf with its cover", b && b.cover && b.spine.src === "cover" && b.pages === null, b);
       check("the Apple cover address isn't saved with it", b && !("coverSrc" in b));
       check("nothing reached the real web", !window.__strayFetch, window.__strayFetch);
+    })
+
+    /* ---- saved before its cover came */
+    .then(function () {
+      SV.form.form(SV.form.fromResult({ title: "Hasty", author: "June Indie", pages: 300, olKey: "", coverId: null, isbn: "", coverSrc: ART + "hasty.jpg/1000x1000bb.jpg" }), "add");
+      tap("[data-act=design-next]");
+      var style = $(".design span").textContent;
+      tap(".btn.big[data-act=save]");
+      return until(function () { var b = S.state.books.filter(function (x) { return x.title === "Hasty"; })[0]; return b && b.cover && { b: b, style: style }; }, 8000);
+    })
+    .then(function (r) {
+      check("a book saved before its cover came still gets it", !!r);
+      check("and keeps the design you chose", r && SV.spine.DESIGNS[r.b.spine.style].name === r.style && r.b.spine.src === "cover", r && [r.b.spine, r.style]);
+      if (r) S.remove(r.b.id);
+      A.refresh();
+      return until(sheetClosed);
+    })
+
+    /* ---- spines for the books that were here before */
+    .then(function () {
+      var bk = S.state.books.filter(function (x) { return x.title === "Lakeside Letters"; })[0];
+      S.update(bk.id, { spine: { bg: "#112233", ink: "#ffffff", accent: "#ddaa33", style: 2, src: "cover" } });
+      A.refresh();
+      tap("#settingsBtn");
+      return until(function () { return $("[data-act=spines]") && bk.id; });
+    })
+    .then(function (bid) {
+      check("settings offers older books a spine from their cover", !!bid && /1 older book/.test($("[data-act=spines]").textContent));
+      tap("[data-act=spines]");
+      return until(function () { return S.get(bid).spine.style === SV.spineart.STYLE && /made from its cover/.test(toastText()) && bid; });
+    })
+    .then(function (bid) {
+      check("one tap makes them", !!bid, toastText());
+      tap("#toast button");
+      check("and one undoes it", !!bid && S.get(bid).spine.style === 2 && S.get(bid).spine.bg === "#112233" && SV.spineart.waiting().length === 1);
+      return SV.app.coverSpines().then(function () { return until(sheetClosed); });
     })
 
     /* ---- a spine color, changed, and changed again later */
@@ -900,7 +963,7 @@
       S.save();
       SV.pass.open("shop");
       tap(".shop-tile[data-item=black-dragon]");
-      return until(function () { return $(".it-name") && /Black/.test($(".it-name").textContent) && $("[data-act=buy]"); });
+      return until(function () { return $(".it-name") && /Sootmantle/.test($(".it-name").textContent) && $("[data-act=buy]"); });
     })
     .then(function (buy) {
       check("a shop item opens its page", !!buy && !buy.disabled);
@@ -1012,16 +1075,17 @@
       return until(function () { return $("[data-act=news]"); });
     })
     .then(function (row) {
-      check("settings can show it again", /TBR/.test(row.textContent), row.textContent);
+      check("settings can show it again", row.textContent.indexOf(SV.news.latest().title) >= 0, row.textContent);
       tap(row);
       return until(function () { return $("#sheet").classList.contains("news-sheet") && $(".news [data-act=go]"); });
     })
     .then(function (go) {
+      check("its button is for what's new to you", /See the dragons/.test(go.textContent) && !SV.spineart.waiting().length, go.textContent);
       tap(go);
-      return until(function () { return sheetOpen() && $("#sheet").classList.contains("tbr-sheet"); });
+      return until(function () { var s = $("#sheetBody [data-group=Dragons]"); return sheetOpen() && s && s.getBoundingClientRect().top < innerHeight * 0.6 && s.getBoundingClientRect().top > 0; });
     })
     .then(function (ok) {
-      check("and its button opens the TBR", !!ok);
+      check("and opens them", !!ok);
       SV.ui.closeSheet();
       SV.pass.quiet = true;
       S.state.decor.filter(function (d) { return d.kind === "black-dragon"; }).forEach(function (d) { S.removeDecor(d.id); });
@@ -1165,17 +1229,44 @@
       check("a creature says what a tap does", /breathes fire/.test(del.getAttribute("aria-label")) && /hold/.test(del.getAttribute("aria-label")), del.getAttribute("aria-label"));
       tap(del);
       check("tapping a dragon doesn't start decorating", !D.on);
-      var fx = $(".rx", del.parentElement);
-      check("it breathes fire, from where it stands", !!fx && !!$(".rx-breath", fx) && Math.abs(parseFloat(fx.style.left) - parseFloat(del.style.left)) < 1, fx && [fx.style.left, del.style.left]);
+      var st = $("body > .rx-stage"), cv = st && $("canvas", st), r = st && st.getBoundingClientRect();
+      check("its fire has the whole screen to itself, outside the bookcase", !!cv && r.left === 0 && r.top === 0 && r.width === innerWidth && r.height === innerHeight && cv.width >= innerWidth && getComputedStyle(st).pointerEvents === "none", r && [r.width, r.height, innerWidth, innerHeight]);
       var wide = tooWide();
       check("fire past the end of the shelf doesn't widen the page", !wide.length, wide.slice(0, 4).join(", "));
-      var cel = SV.shelf.decorFor($("#case"), cat.id);
+      return until(function () { return lit(cv) > 0.25 && { dragon: dragon, cat: cat, del: del }; }, 6000);
+    })
+    .then(function (d) {
+      check("and it spreads across it", !!d);
+      A.refresh();
+      var now = SV.shelf.decorFor($("#case"), d.dragon.id);
+      return until(function () { return now !== d.del && now.classList.contains("rx-on") && d; }, 2000);
+    })
+    .then(function (d) {
+      check("the shelf being drawn again doesn't put it out", !!d && $$(".rx-stage").length === 1);
+      SV.react.stopAll();
+      check("it can be stopped", !$(".rx-stage") && !$(".rx-on"));
+
+      /* One that leaves the shelf altogether. */
+      S.state.owned.rocket = 1;
+      var ro = S.addDecor({ kind: "rocket", locked: true, row: 0, x: 0.5 });
+      A.refresh();
+      var rel = SV.shelf.decorFor($("#case"), ro.id);
+      SV.react.play(rel, "rocket");
+      check("the rocket flies on the stage, and leaves its pad behind", !!$(".rx-stage .rx-actor .rk-body") && $(".rk-body", rel).style.visibility === "hidden" && !!$(".a-twinkle", rel));
+      SV.react.stop(rel);
+      check("and is back on it afterwards", $(".rk-body", rel).style.visibility === "" && !$(".rx-actor"));
+      S.removeDecor(ro.id);
+      delete S.state.owned.rocket;
+      A.refresh();
+
+      var cel = SV.shelf.decorFor($("#case"), d.cat.id);
       tap(cel);
-      var say = $(".rx-say", cel.parentElement);
+      var say = $("body > .rx-say");
       check("the cat meows", !!say && say.textContent === "Meow!" && cel.classList.contains("rx-m-hop"));
+      check("in a bubble that fits on the screen", !!say && parseFloat(say.style.left) >= 0 && parseFloat(say.style.left) + say.offsetWidth <= innerWidth, say && [say.style.left, say.offsetWidth]);
       tap(cel);
-      check("tapping again starts it over, not twice", $$(".rx-say", cel.parentElement).length === 1);
-      return until(function () { return !$("#case .rx") && !$("#case .rx-say") && !cel.classList.contains("rx-on") && { dragon: dragon, cat: cat }; }, 4000);
+      check("tapping again starts it over, not twice", $$(".rx-say").length === 1);
+      return until(function () { return !$(".rx-stage") && !$(".rx-say") && !cel.classList.contains("rx-on") && d; }, 4000);
     })
     .then(function (d) {
       check("and then it's all tidied away", !!d);
@@ -1201,7 +1292,8 @@
     .then(function (d) {
       check("an item's page says what it does", /breathes fire/.test($(".it-hint").textContent));
       tap(".it-stage .rx-host");
-      check("and tapping it there shows you", !!$(".it-stage .rx .rx-breath"));
+      check("and tapping it there shows you, over the page", !!$("body > .rx-stage canvas") && $("#sheet .rx-host").classList.contains("rx-on"));
+      SV.react.stopAll();
       SV.ui.closeSheet();
       S.removeDecor(d.dragon.id);
       S.removeDecor(d.cat.id);

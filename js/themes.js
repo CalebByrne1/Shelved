@@ -90,10 +90,13 @@
 
     wardrobe:
       pine(52, 64, 46, "#eef3f8") + pine(70, 64, 30, "#eef3f8") + pine(186, 64, 44, "#eef3f8") + pine(170, 64, 28, "#eef3f8") +
-      '<circle cx="120" cy="18" r="22" fill="#ffd98a" opacity=".14"/>' +
-      '<rect x="118.4" y="22" width="3.2" height="42" fill="#26282b"/><path d="M114 14 H126 L124.4 24 H115.6Z" fill="#ffd98a"/>' +
-      '<path d="M114 14 H126 L124.4 24 H115.6Z" fill="none" stroke="#26282b" stroke-width="1.3"/><path d="M112 14 L120 7 L128 14Z" fill="#26282b"/>' +
-      '<path d="M111.6 13.6 C114 10 117 8 120 6.6 C123 8 126 10 128.4 13.6 C125 12.6 122 13.4 120 12.8 C117 13.4 114 12.6 111.6 13.6Z" fill="#f4f7fb"/>' +
+      /* A cabin with someone home. */
+      '<path d="M138 26 C136 20 142 18 140 12 C138.6 8 142 6 142 3" fill="none" stroke="#e8eef4" stroke-width="2" stroke-linecap="round" opacity=".35"/>' +
+      '<rect x="134" y="24" width="7" height="16" fill="#5a4a40"/><rect x="133" y="22" width="9" height="3.4" rx="1.6" fill="#f4f7fb"/>' +
+      '<rect x="98" y="38" width="46" height="26" fill="#6b4630"/><path d="M98 43.2 H144 M98 48.4 H144 M98 53.6 H144 M98 58.8 H144" stroke="#4a2e1e" stroke-width="1"/>' +
+      '<circle cx="110" cy="50" r="17" fill="#ffd98a" opacity=".16"/><rect x="104" y="44" width="12" height="11" fill="#ffd98a" stroke="#38241a" stroke-width="1.4"/><path d="M110 44 V55 M104 49.5 H116" stroke="#38241a" stroke-width="1"/>' +
+      '<path d="M124 64 V47 C124 43.4 134 43.4 134 47 V64Z" fill="#38241a"/><circle cx="131.4" cy="56" r=".9" fill="#d8a95e"/>' +
+      '<path d="M91 40 C90 37.6 91.4 36.4 93.4 35 L117 19 C119.6 17.2 122.4 17.2 125 19 L148.6 35 C150.6 36.4 152 37.6 151 40 C149 42.4 146.6 41.6 144 40.4 C136 42.6 130 39.8 121 41.2 C112 42.4 106 39.6 98 41 C95 42 92.6 42.4 91 40Z" fill="#f4f7fb"/>' +
       dots([[40, 20], [90, 10], [150, 30], [200, 14], [222, 40], [20, 44], [100, 40], [140, 6]], 1.2, "#fff", ' opacity=".85"'),
 
     wonderland:
@@ -107,10 +110,10 @@
       '<path d="M176 56 H198" stroke="#6e9bc2" stroke-width="2"/><ellipse cx="188" cy="52" rx="11" ry="2" fill="#c4956a"/>' +
       '<path d="M40 64 C40 54 50 48 58 52 C54 54 52 58 54 64Z" fill="#f2efe8"/><circle cx="56" cy="46" r="5" fill="#f2efe8"/><path d="M54 42 C52 34 54 28 56 28 C57 32 57 38 57 42 M58 42 C60 34 62 30 63 31 C63 35 61 39 60 43" fill="#f2efe8"/><circle cx="58" cy="45.4" r=".9" fill="#c4232e"/>',
 
-    lion: function () { return medallion("#7d1a1d", "#d9a640", "lion"); },
-    serpent: function () { return medallion("#1d4a2e", "#c3c8ce", "serpent"); },
-    eagle: function () { return medallion("#1f2f5c", "#b8834a", "eagle"); },
-    badger: function () { return medallion("#d9a92a", "#1e1b18", "badger"); }
+    lion: function () { return medallion("#a84e24", "#f3e2c0", "fox"); },
+    serpent: function () { return medallion("#56683a", "#efe6cf", "stag"); },
+    eagle: function () { return medallion("#2a7f86", "#f3b890", "heron"); },
+    badger: function () { return medallion("#5e3158", "#f0b04a", "bear"); }
   };
 
   function own(o, k) { return Object.prototype.hasOwnProperty.call(o, k) ? o[k] : null; }

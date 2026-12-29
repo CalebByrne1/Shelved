@@ -61,7 +61,13 @@
      spinePhoto  true when a photo of the real spine is stored ("spine:<id>")
      photoAspect width ÷ height of that photo
      photoColor  its average color, for sorting the shelf by color
-     spine       { bg, ink, accent, style, src }  the drawn spine
+     spine       { bg, ink, accent, style, src, lay }  the drawn spine
+                   style  which design (spine.js DESIGNS); 5 is made from
+                          the cover (spineart.js)
+                   lay    how the cover sits on it: "full", "head", "foot",
+                          "" if it has no picture to use or you chose a
+                          design before it came, or missing if the cover
+                          hasn't been tried
                    src: "cover"  colors read off the cover
                         "auto"   no cover; picked from CLOTH by the title
                         "custom" chosen by hand — never overwritten
@@ -76,6 +82,8 @@
   var SV = root.SV = root.SV || {};
   var U = SV.util;
 
+  /* The app's first name was Shelved. Everyone's books are saved under this,
+     so it never changes (nor does DB_NAME in images.js). */
   var KEY = "shelved.v1";
 
   /* Physical sizes, in inches. Heights are real trim sizes; thickness is
@@ -122,7 +130,9 @@
     { name: "Sky",        bg: "#6e9bc2", ink: "#10223a", accent: "#f4efe2" },
     { name: "Plum",       bg: "#4a2843", ink: "#f1e3d3", accent: "#d9a25e" }
   ];
-  var STYLES = 5;
+  var STYLES = 5;      /* drawn designs a title can be given by itself */
+  var COVER_ART = 5;   /* and one more, made from the cover (spineart.js) */
+  var LAYS = ["full", "head", "foot"];
 
   var SORTS = ["date", "color", "author", "size"];
 
@@ -133,7 +143,10 @@
      Pass shop; one marked `excl` is only ever earned (rewards.js says
      where). A theme dresses the whole bookcase for a kind of story: a
      topper over the crown (themes.js) and, with `fx`, something drifting
-     across the back — embers, motes, sparks, stars, snow, petals or cards (themes.js). */
+     across the back — embers, motes, sparks, stars, snow, petals or cards (themes.js).
+
+     The ids are what saves are written with, so they never change, even
+     when a theme does: "lion" is Fox Hollow. */
   var LOOKS = [
     { id: "walnut",    name: "Walnut",        group: "Wood" },
     { id: "oak",       name: "Oak",           group: "Wood" },
@@ -161,25 +174,25 @@
     { id: "lacquer",   name: "Red lacquer",   group: "Something different" },
 
     { id: "dragonkeep", name: "Dragon Keep",     group: "Themes", theme: true, excl: true, fx: "embers",
-      tag: "Dragons, daggers and a fortress on the cliffs." },
+      tag: "Dragons, embers and a fortress on the cliffs." },
     { id: "starlit",    name: "Starlit Court",   group: "Themes", theme: true, excl: true, fx: "stars",
-      tag: "Wings at night, and a city of starlight." },
+      tag: "Moonlit rooftops under a sky full of stars." },
     { id: "wizard",     name: "Wizard School",   group: "Themes", theme: true, excl: true, fx: "motes",
-      tag: "Floating candles and a castle full of spells." },
+      tag: "Tall towers, candlelight and a lot of homework." },
     { id: "rosethorn",  name: "Rose & Thorn",    group: "Themes", theme: true, cost: 1200, fx: "petals",
-      tag: "Faerie bargains, roses and thorns." },
-    { id: "wardrobe",   name: "Winter Wardrobe", group: "Themes", theme: true, cost: 1200, fx: "snow",
-      tag: "Through the wardrobe and into the snow." },
+      tag: "Roses, thorns and a garden that grows at night." },
+    { id: "wardrobe",   name: "Lamplit Wood", group: "Themes", theme: true, cost: 1200, fx: "snow",
+      tag: "Fresh snow, tall pines and one warm light." },
     { id: "wonderland", name: "Wonderland",      group: "Themes", theme: true, cost: 900, fx: "cards",
-      tag: "Curiouser and curiouser." },
-    { id: "lion",       name: "Lion’s Den",      group: "Themes", theme: true, cost: 700, fx: "sparks",
-      tag: "Crimson and gold, for the brave." },
-    { id: "serpent",    name: "Serpent’s Lair",  group: "Themes", theme: true, cost: 700, fx: "sparks",
-      tag: "Emerald and silver, for the ambitious." },
-    { id: "eagle",      name: "Eagle’s Tower",   group: "Themes", theme: true, cost: 700, fx: "sparks",
-      tag: "Blue and bronze, for the clever." },
-    { id: "badger",     name: "Badger’s Burrow", group: "Themes", theme: true, cost: 700, fx: "sparks",
-      tag: "Gold and black, for the loyal." },
+      tag: "Teacups, playing cards and a very late rabbit." },
+    { id: "lion",       name: "Fox Hollow",      group: "Themes", theme: true, cost: 700, fx: "sparks",
+      tag: "Russet leaves and a fox in its den." },
+    { id: "serpent",    name: "Stag’s Glade",    group: "Themes", theme: true, cost: 700, fx: "sparks",
+      tag: "Moss, birch and antlers in the mist." },
+    { id: "eagle",      name: "Heron’s Lake",    group: "Themes", theme: true, cost: 700, fx: "sparks",
+      tag: "Still teal water at sunrise." },
+    { id: "badger",     name: "Honeybear Lodge", group: "Themes", theme: true, cost: 700, fx: "sparks",
+      tag: "Plum dusk, honey and a long winter’s nap." },
 
     { id: "rosegold",  name: "Rose gold",      group: "Special finishes", cost: 450 },
     { id: "pearl",     name: "Pearl",          group: "Special finishes", cost: 450 },
@@ -241,9 +254,11 @@
       bg: s.bg.toLowerCase(),
       ink: U.isHex(s.ink) ? s.ink.toLowerCase() : inkFor(s.bg),
       accent: U.isHex(s.accent) ? s.accent.toLowerCase() : base.accent,
-      style: Number.isInteger(s.style) ? ((s.style % STYLES) + STYLES) % STYLES : base.style,
+      style: s.style === COVER_ART ? COVER_ART : Number.isInteger(s.style) ? ((s.style % STYLES) + STYLES) % STYLES : base.style,
       src: s.src === "cover" || s.src === "custom" ? s.src : "auto"
     };
+    if (LAYS.indexOf(s.lay) >= 0 || (s.lay === "" && out.style !== COVER_ART)) out.lay = s.lay;
+    else if (out.style === COVER_ART) out.lay = "head";
     return out;
   }
 

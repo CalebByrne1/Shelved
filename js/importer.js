@@ -167,7 +167,7 @@
       });
     }, Promise.resolve()).then(function () {
       return JSON.stringify({
-        app: "shelved",
+        app: "shelved",   /* the app's first name: old backups say it, so new ones do too */
         kind: "backup",
         version: 1,
         exported: new Date().toISOString(),
@@ -179,9 +179,9 @@
 
   function readBackup(text) {
     var j;
-    try { j = JSON.parse(text); } catch (e) { throw new Error("That file isn't a Shelved backup — it isn't JSON."); }
+    try { j = JSON.parse(text); } catch (e) { throw new Error("That file isn't a Shelf Esteem backup — it isn't JSON."); }
     if (!j || j.app !== "shelved" || !j.state || !Array.isArray(j.state.books)) {
-      throw new Error("That file isn't a Shelved backup.");
+      throw new Error("That file isn't a Shelf Esteem backup.");
     }
     var images = {};
     Object.keys(j.images || {}).forEach(function (k) {

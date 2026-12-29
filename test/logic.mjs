@@ -21,7 +21,7 @@ const ROOT = join(import.meta.dirname, "..");
 
 function fresh(globals = {}) {
   const ctx = vm.createContext({ console, ...globals });
-  for (const f of ["util", "store", "decor", "decor-worlds", "decor-rare", "decor-enchanted", "react", "themes", "rewards", "palette", "lookup", "importer"]) {
+  for (const f of ["util", "store", "decor", "decor-worlds", "decor-rare", "decor-enchanted", "decor-dragons", "spectacle", "react", "themes", "rewards", "palette", "spineart", "lookup", "importer"]) {
     vm.runInContext(readFileSync(join(ROOT, "js", f + ".js"), "utf8"), ctx, { filename: f + ".js" });
   }
   const mem = {};
@@ -271,6 +271,51 @@ function eq(name, got, want) { check(name, JSON.stringify(got) === JSON.stringif
   check("transparent pixels ignored", P.fromPixels(new Uint8ClampedArray(4 * 4 * 4), 4, 4) === null);
 }
 
+/* -------------------------------------------------- spines from covers */
+{
+  const { SV } = fresh();
+  const A = SV.spineart, S = SV.store, W = 150, H = 230;
+
+  /* A picture (soft color all over), with rows of blocky letters on it. */
+  function cover(rows, plain) {
+    const data = new Uint8ClampedArray(W * H * 4);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const inRow = rows.some(([top, tall]) => y >= top && y < top + tall && x > 5 && x < 145 && x % 14 < 9);
+      const c = inRow ? [250, 245, 230] : plain ? [40, 60, 110] : [30 + 70 * Math.sin(x / 22) ** 2, 60 + y / 3, 120 - y / 4];
+      data.set([...c, 255], (y * W + x) * 4);
+    }
+    return A.pick(data, W, H);
+  }
+  const top = cover([[14, 16], [36, 16]]);
+  check("spine art: a title at the top leaves a strip below it", top.lay === "full" && top.y >= 52 && top.y + top.h <= H, top);
+  const half = cover([[8, 16], [32, 16], [56, 16], [80, 16], [104, 16]]);
+  check("spine art: a title over half the cover leaves a piece at the foot", half.lay === "foot" && half.y >= 120, half);
+  const low = cover([[110, 16], [134, 16], [158, 16], [182, 16], [206, 16]]);
+  check("spine art: or at the head", low.lay === "head" && low.y + low.h <= 110, low);
+  eq("spine art: a cover that's all lettering has none", cover([8, 32, 56, 80, 104, 128, 152, 176, 200].map((y) => [y, 18])).lay, "");
+  eq("spine art: nor has a plain one", cover([[14, 16]], true).lay, "");
+
+  const pal = { bg: "#112233", ink: "#ffffff", accent: "#ddaa33" }, was = S.autoSpine("Circe");
+  const made = A.spine(was, pal, { lay: "full", bg: "#334455", ink: "#eeeeee" });
+  check("spine art: the title is read against the strip's own color", made.style === A.STYLE && made.lay === "full" && made.bg === "#334455" && made.src === "cover", made);
+  const drawn = A.spine(was, pal, { lay: "" });
+  check("spine art: with none, the design stays and wears the cover's colors", drawn.style === was.style && drawn.bg === pal.bg && drawn.lay === "", drawn);
+  check("spine art: a cover changed for one that's all type gets a drawn design", A.spine(made, pal, { lay: "" }).style !== A.STYLE);
+
+  const add = (o) => S.add(Object.assign({ title: "T", finished: "2026-01-01", cover: true }, o));
+  const old = add({ spine: { bg: "#112233", style: 2, src: "cover" } });
+  add({ spine: made });
+  add({ spine: drawn });
+  add({ spine: { bg: "#112233", style: 2, src: "custom" } });
+  add({ spine: { bg: "#112233", style: 2, src: "cover" }, cover: false });
+  add({ spine: { bg: "#112233", style: 2, src: "cover" }, spinePhoto: true, photoAspect: 0.15 });
+  eq("spine art: only untouched spines from before are offered it", A.waiting().map((b) => b.id), [old.id]);
+  S.load();
+  eq("spine art: and that's remembered", A.waiting().map((b) => b.id), [old.id]);
+  eq("spine art: so is how each cover sits", S.state.books.filter((b) => b.spine.lay !== undefined).map((b) => [b.spine.style === A.STYLE, b.spine.lay]).sort(), [[false, ""], [true, "full"]]);
+  check("spine art: a mangled one still has a layout", S.normalize({ books: [{ title: "x", finished: "2026-01-01", spine: { bg: "#112233", style: 5, lay: "sideways" } }] }).books[0].spine.lay === "head");
+}
+
 /* ------------------------------------------------------------- lookups */
 {
   const { SV } = fresh();
@@ -419,7 +464,7 @@ function eq(name, got, want) { check(name, JSON.stringify(got) === JSON.stringif
 
   let bad = null;
   try { I.readBackup('{"app":"other"}'); } catch (e) { bad = e.message; }
-  check("backup: someone else's JSON is refused", /isn't a Shelved backup/.test(bad || ""));
+  check("backup: someone else's JSON is refused", /isn't a Shelf Esteem backup/.test(bad || ""));
   const ok = I.readBackup(JSON.stringify({ app: "shelved", state: { books: [{ title: "X" }], goals: { "2026": 5 } }, images: { "evil:1": "data:,x" } }));
   check("backup: parsed and normalized", ok.state.books[0].title === "X" && ok.state.goals["2026"] === 5);
   check("backup: unknown image keys ignored", Object.keys(ok.images).length === 0);
@@ -805,14 +850,31 @@ function eq(name, got, want) { check(name, JSON.stringify(got) === JSON.stringif
   const kinds = Object.keys(R.TABLE);
   eq("react: only decorations that exist", kinds.filter((k) => !D.get(k)), []);
   eq("react: each says what it does", kinds.filter((k) => !(R.does(k) && R.does(k).length < 40)), []);
-  eq("react: each does something", kinds.filter((k) => { const r = R.TABLE[k]; return !(r.fx || r.move || r.say); }), []);
+  eq("react: each does something", kinds.filter((k) => { const r = R.TABLE[k]; return !(r.big || r.fx || r.move || r.say); }), []);
   eq("react: every effect exists", kinds.filter((k) => R.TABLE[k].fx && !R.FX[R.TABLE[k].fx]), []);
+  eq("react: every full-screen effect exists", kinds.filter((k) => R.TABLE[k].big && !SV.spectacle.has(R.TABLE[k].big)), []);
+  eq("react: and none goes unused", Object.keys(SV.spectacle.EFFECTS).filter((e) => !kinds.some((k) => R.TABLE[k].big === e)), []);
+  eq("react: full-screen effects last a few seconds, no more", Object.entries(SV.spectacle.EFFECTS).filter(([, e]) => !(e.dur >= 2000 && e.dur <= 5000 && typeof e.make === "function")).map(([n]) => n), []);
+  eq("react: a part that flies off is there in the drawing", kinds.filter((k) => R.TABLE[k].part && !D.get(k).art.includes('class="' + R.TABLE[k].part + '"')), []);
   eq("react: effects start on the drawing", kinds.filter((k) => {
     const r = R.TABLE[k], d = D.get(k);
-    return r.fx && !(r.at && r.at[0] >= -10 && r.at[0] <= d.w + 10 && r.at[1] >= -10 && r.at[1] <= d.h + 10);
+    return (r.fx || r.big) && !(r.at && r.at[0] >= -10 && r.at[0] <= d.w + 10 && r.at[1] >= -10 && r.at[1] <= d.h + 10);
   }), []);
   eq("react: effects draw, with no ids", Object.keys(R.FX).filter((f) => { const s = R.FX[f]({ colors: null }); return typeof s !== "string" || !s || /\sid=/.test(s); }), []);
-  check("react: dragons breathe fire, cats meow", R.TABLE["red-dragon"].fx === "fire" && R.TABLE["black-cat"].say === "Meow!");
+  check("react: dragons breathe fire, cats meow", R.TABLE["red-dragon"].big === "inferno" && R.TABLE["black-cat"].say === "Meow!");
+
+  /* Dragons: a lot of them, each its own. */
+  const dragons = D.ITEMS.filter((d) => /-dragon$/.test(d.id));
+  const all = D.ITEMS.filter((d) => d.group === "Dragons" || dragons.includes(d));
+  check("dragons: two dozen or more", dragons.length >= 24, dragons.length);
+  eq("dragons: each one reacts", dragons.filter((d) => !R.has(d.id)).map((d) => d.id), []);
+  check("dragons: names of their own", new Set(all.map((d) => d.name)).size === all.length);
+  check("dragons: each says it does something different", new Set(dragons.map((d) => R.does(d.id))).size === dragons.length);
+  const same = {};
+  dragons.forEach((d) => { const r = R.TABLE[d.id], k = [r.big, r.fx, r.front].join(); (same[k] = same[k] || []).push(d.id); });
+  eq("dragons: no two react the same way", Object.values(same).filter((l) => l.length > 1), []);
+  eq("decorations: no two share a drawing", D.ITEMS.filter((d, i) => D.ITEMS.findIndex((o) => o.art === d.art) !== i).map((d) => d.id), []);
+  eq("decorations: ids are unique", D.ITEMS.filter((d, i) => D.ITEMS.findIndex((o) => o.id === d.id) !== i).map((d) => d.id), []);
   check("react: not everything reacts (a lamp still starts decorating)", !R.has("lamp") && !R.has("fern") && !R.has("constructor"));
   check("react: plenty of creatures do", ["sleeping-cat", "owl", "dinosaur", "duck", "teddy", "fishbowl", "elephant", "bunny", "pegasus", "navy-dragon", "storm-dragon", "phoenix"].every((k) => R.has(k)));
 }
@@ -830,6 +892,18 @@ function eq(name, got, want) { check(name, JSON.stringify(got) === JSON.stringif
   check("news: ids are unique, and ones the save keeps", new Set(ids).size === ids.length && ids.every((id) => /^[a-z0-9-]{1,40}$/.test(id)));
   eq("news: each item has an icon, a title and a little text", N.RELEASES.flatMap((r) => r.items).filter((it) => !(U.icon(it.icon).length > U.icon("no-such-icon").length && it.title && it.text && it.text.length < 200)).map((it) => it.title), []);
   check("news: a short list, not an essay", N.RELEASES.every((r) => r.items.length >= 1 && r.items.length <= 6));
+}
+
+/* ----------------------------------------------------------- the name */
+{
+  const read = (f) => readFileSync(join(ROOT, f), "utf8");
+  const man = JSON.parse(read("manifest.webmanifest")), html = read("index.html");
+  check("name: the same everywhere it's installed from", man.name === "Shelf Esteem" && man.short_name === man.name &&
+    html.includes("<title>" + man.name + "</title>") && html.includes('apple-mobile-web-app-title" content="' + man.name + '"'));
+  /* Books, covers and backups are filed under the first name. Changing any of
+     these would open the app on an empty shelf. */
+  check("name: what's already saved is still found", read("js/store.js").includes('KEY = "shelved.v1"') &&
+    read("js/images.js").includes('DB_NAME = "shelved"') && read("js/importer.js").includes('j.app !== "shelved"'));
 }
 
 /* ---------------------------------------------------------------- done */

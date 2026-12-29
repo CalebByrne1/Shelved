@@ -11,6 +11,7 @@
 (function (root) {
   var SV = root.SV = root.SV || {};
 
+  /* The app's first name; the covers are in here, so it never changes. */
   var DB_NAME = "shelved", STORE = "blobs";
   var dbp = null;
   var memory = new Map();

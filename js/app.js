@@ -107,7 +107,7 @@
     var n = S.inYear(A.year).indexOf(S.get(b.id)) + 1;
     var el = SV.shelf.elFor($("case"), b.id);
     if (el && el.scrollIntoView) el.scrollIntoView({ block: "center", behavior: "smooth" });
-    UI.toast("Shelved — your " + UI.ordinal(n) + " book of " + A.year + "." + (more ? " " + more : ""));
+    UI.toast("On the shelf — your " + UI.ordinal(n) + " book of " + A.year + "." + (more ? " " + more : ""));
   };
 
   /* ------------------------------------------------------------ actions */
@@ -131,6 +131,7 @@
         if (S.get(id)) return;
         I.del(I.coverKey(id));
         I.del(I.spineKey(id));
+        I.del(SV.spineart.key(id));
       }
     });
   };
@@ -189,10 +190,10 @@
   A.saveBackup = function (share) {
     UI.toast("Packing up your shelf…");
     SV.importer.backup().then(function (json) {
-      var name = "shelved-backup-" + stamp() + ".json";
+      var name = "shelf-esteem-backup-" + stamp() + ".json";
       if (share) {
         var file = new File([json], name, { type: "application/json" });
-        return navigator.share({ files: [file], title: "Shelved backup" }).then(function () {
+        return navigator.share({ files: [file], title: "Shelf Esteem backup" }).then(function () {
           UI.toast("Backup saved.");
         }, function (e) {
           if (e && e.name === "AbortError") return;
@@ -228,7 +229,11 @@
       data.state.seen = S.state.seen;
       /* A backup from before the TBR keeps the one you have. */
       if (!data.hasTbr) data.state.tbr = S.state.tbr;
-      return Promise.all(Object.keys(data.images).map(function (k) { return I.put(k, data.images[k]); }))
+      return Promise.all(Object.keys(data.images).map(function (k) {
+        /* A spine made from the cover it's replacing is made again. */
+        if (k.slice(0, 6) === "cover:") I.del(SV.spineart.key(k.slice(6)));
+        return I.put(k, data.images[k]);
+      }))
         .then(function () {
           S.replace(data.state);
           A.year = U.yearOf(U.today());
@@ -301,7 +306,11 @@
   var queue = [], running = 0, queued = {};
   var refreshSoon = U.debounce(function () { A.refresh(); }, 600);
 
-  A.queueCovers = function () {
+  /* late (optional): a book saved before its cover came, { id, src }: src
+     is where Apple Books has it, which isn't saved with the book. */
+  var sources = {};
+  A.queueCovers = function (late) {
+    if (late && late.src) sources[late.id] = late.src;
     S.state.books.forEach(function (b) {
       if (!b.cover && !b.coverTried && !queued[b.id]) {
         queued[b.id] = true;
@@ -337,21 +346,16 @@
         return m ? { coverId: m.coverId, isbn: b.isbn || m.isbn, olKey: m.olKey, pages: m.pages } : { isbn: b.isbn };
       });
     return info.then(function (i) {
-      return SV.lookup.fetchCover(i).then(function (blob) {
+      return SV.lookup.fetchCover(Object.assign({ coverSrc: sources[id] }, i)).then(function (blob) {
         var cur = S.get(id);
         if (!cur) return;
         var patch = { coverTried: true, coverId: cur.coverId || i.coverId || null, olKey: cur.olKey || i.olKey || "" };
         if (!cur.pages && i.pages) patch.pages = i.pages;
         if (!blob) { S.update(id, patch); refreshSoon(); return; }
-        return I.put(I.coverKey(id), blob).then(function () {
-          return SV.palette.ofBlob(blob).catch(function () { return null; });
-        }).then(function (pal) {
-          var now = S.get(id);
-          if (!now) return;
+        return I.put(I.coverKey(id), blob).then(function () { return coverSpine(id, blob); }).then(function (spine) {
+          if (!S.get(id)) return;
           patch.cover = true;
-          if (pal && now.spine.src !== "custom") {
-            patch.spine = Object.assign({}, now.spine, { bg: pal.bg, ink: pal.ink, accent: pal.accent, src: "cover" });
-          }
+          if (spine) patch.spine = spine;
           S.update(id, patch);
           refreshSoon();
         });
@@ -359,7 +363,53 @@
     });
   }
 
-  /* A TBR book's cover: just the picture, no spine colors to set. */
+  /* The spine a book gets from its cover (spineart.js), its picture stored
+     and ready. Null if you picked the spine's color yourself, or the cover
+     can't be read. */
+  function coverSpine(id, blob) {
+    return Promise.all([SV.palette.ofBlob(blob), SV.spineart.make(blob)]).then(function (r) {
+      var b = S.get(id);
+      if (!b || !r[0] || b.spine.src === "custom") return null;
+      /* You chose its design before the cover came: just the colors. */
+      var art = b.spine.lay === "" ? null : r[1];
+      return (art && art.blob ? I.put(SV.spineart.key(id), art.blob) : Promise.resolve()).then(function () {
+        return SV.spineart.spine(b.spine, r[0], art);
+      });
+    }).catch(function () { return null; });
+  }
+
+  /* Give the books already on the shelf the spines new ones get: one after
+     another, so a big library doesn't freeze the phone. Can be undone. */
+  A.coverSpines = function () {
+    var ids = SV.spineart.waiting().map(function (b) { return b.id; });
+    if (!ids.length) { UI.toast("Your spines are all up to date."); return Promise.resolve(0); }
+    UI.toast("Making " + U.plural(ids.length, "spine") + "…", { ms: 60000 });
+    var before = {}, art = 0;
+    return ids.reduce(function (p, id) {
+      return p.then(function () { return I.get(I.coverKey(id)); }).then(function (blob) {
+        return blob ? coverSpine(id, blob) : null;
+      }).then(function (spine) {
+        var b = S.get(id);
+        if (!spine || !b) return;
+        before[id] = b.spine;
+        if (spine.style === SV.spineart.STYLE) art++;
+        S.update(id, { spine: spine });
+      }).catch(function () { /* that one keeps the spine it has */ });
+    }, Promise.resolve()).then(function () {
+      A.refresh();
+      UI.toast(art ? U.plural(art, "spine") + " made from " + (art === 1 ? "its cover." : "their covers.") : "Those covers are all lettering, so your spines stay as they are.", art ? {
+        action: "Undo",
+        ms: 9000,
+        onAction: function () {
+          Object.keys(before).forEach(function (id) { if (S.get(id)) S.update(id, { spine: before[id] }); });
+          A.refresh();
+        }
+      } : {});
+      return art;
+    });
+  };
+
+  /* A TBR book's cover: just the picture, no spine to make. */
   function findTbrCover(id) {
     var t = S.getTbr(id);
     if (!t || t.cover) return Promise.resolve();

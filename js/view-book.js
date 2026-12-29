@@ -98,9 +98,9 @@
           ? "<p><b>Spine:</b> your photo of the real one.</p>" +
             '<div class="btn-row"><button type="button" class="btn ghost" data-act="photo">Retake photo</button>' +
             '<button type="button" class="btn ghost" data-act="drawn">Use the drawn spine</button></div>'
-          : "<p><b>Spine:</b> drawn from " + (b.spine.src === "cover" ? "the cover’s colors" : "a cloth color") +
-            ". Got the book to hand? Photograph the real spine.</p>" +
-            '<button type="button" class="btn" data-act="photo">' + camIcon() + " Photograph the real spine</button>") +
+          : "<p><b>Spine:</b> " + (b.spine.style === SV.spineart.STYLE ? "made from the cover" : "drawn in " + (b.spine.src === "cover" ? "the cover’s colors" : "a cloth color")) +
+            ". If you have the book to hand, you can use a photo of the real one.</p>" +
+            '<button type="button" class="btn ghost" data-act="photo">' + camIcon() + " Photograph the real spine</button>") +
       "</section>" +
       '<div class="btn-row foot">' +
         '<button type="button" class="btn ghost" data-act="edit">Edit details</button>' +

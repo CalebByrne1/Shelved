@@ -2,7 +2,7 @@
    view-form.js — adding a book and editing one.
 
    Adding: search Open Library → pick a result → the form, already filled
-   in, with the cover downloading and the spine taking its colors from it.
+   in, with the cover downloading and the spine made from it (spineart.js).
    Or skip the search and type it in by hand.
 
    The same search adds to your TBR (search({ tbr: true })): a result goes
@@ -163,6 +163,10 @@
     var urls = [];          /* object URLs made for this form, freed on leave */
     var coverUrl = null, photoUrl = null;
     var coverPal = null;    /* colors read off the cover, for its swatch */
+    var coverArt = null;    /* and the piece of it that goes on the spine */
+    var artUrl = null;
+    var picked = false;     /* you've chosen a design: leave it alone */
+    var ART = SV.spineart.STYLE;
     var dropPhoto = false;
 
     function track(u) { urls.push(u); return u; }
@@ -246,7 +250,7 @@
       });
       var d = previewDims();
       host.innerHTML = "";
-      host.appendChild(SV.spine.render(b, d, { tag: "div", photo: photoUrl }));
+      host.appendChild(SV.spine.render(b, d, { tag: "div", photo: photoUrl, art: artUrl, preview: true }));
       var cov = body.querySelector("#pvCover");
       cov.style.height = d.h + "px";
     }
@@ -267,7 +271,6 @@
           '<button type="button" class="btn small" data-act="photo">Retake photo</button>' +
           '<button type="button" class="btn small ghost" data-act="drawn">Use drawn spine</button>';
       } else {
-        html += '<button type="button" class="btn small" data-act="photo">' + SV.bookView.camIcon() + " Photograph the real spine</button>";
         html += '<p class="pv-label">Spine color</p><div class="swatches">';
         if (coverPal) {
           html += swatch("cover", coverPal, draft.spine.src === "cover", "From the cover");
@@ -282,6 +285,7 @@
           '<button type="button" data-act="design-prev" aria-label="Previous design">‹</button>' +
           "<span>" + D.name + "</span>" +
           '<button type="button" data-act="design-next" aria-label="Next design">›</button></div>';
+        html += '<button type="button" class="link-btn small pv-photo" data-act="photo">' + SV.bookView.camIcon() + "<span>Or photograph the real spine</span></button>";
       }
       t.innerHTML = html;
     }
@@ -294,18 +298,39 @@
 
     function paintAll() { paintSpine(); paintCover(); paintTools(); }
 
-    /* The cover's colors, offered as a swatch, and used for the spine
-       unless you've picked a color yourself. */
+    /* The spine in the cover's colors, in this design. */
+    function inCoverColors(style) {
+      if (style === ART && coverArt && coverArt.lay) return SV.spineart.spine(draft.spine, coverPal, coverArt);
+      return Object.assign({}, draft.spine, {
+        bg: coverPal.bg, ink: coverPal.ink, accent: coverPal.accent, src: "cover",
+        style: style === ART ? 0 : style, lay: coverArt && (picked || style === ART) ? coverArt.lay : draft.spine.lay
+      });
+    }
+
+    /* Change design, keeping a color you picked. */
+    function setDesign(style) {
+      picked = true;
+      if (draft.spine.src === "cover" && coverPal) draft.spine = inCoverColors(style);
+      else draft.spine = Object.assign({}, draft.spine, { style: style, lay: coverArt ? coverArt.lay : "" });
+    }
+
+    /* A new book's spine is made from its cover, unless you've picked a
+       color or a design yourself; the cover's colors are a swatch too. */
     function useCoverBlob(blob, isNew) {
       if (isNew) draft.coverBlob = blob;
       coverUrl = track(URL.createObjectURL(blob));
       draft.pendingCover = false;
-      return P.ofBlob(blob).then(function (pal) {
-        if (pal) {
-          coverPal = pal;
-          if (draft.spine.src !== "custom" && (isNew || draft.spine.src === "cover")) {
-            draft.spine = Object.assign({}, draft.spine, { bg: pal.bg, ink: pal.ink, accent: pal.accent, src: "cover" });
-          }
+      return Promise.all([P.ofBlob(blob), SV.spineart.make(blob)]).then(function (r) {
+        if (!r[0]) return;
+        coverPal = r[0];
+        coverArt = r[1];
+        artUrl = coverArt.blob ? track(URL.createObjectURL(coverArt.blob)) : null;
+        if (draft.spine.src === "custom") {
+          if (draft.spine.style === ART) setDesign(coverArt.lay ? ART : 0);
+        } else if (isNew || draft.spine.src === "cover") {
+          var fresh = !picked && (isNew || mode === "add");
+          draft.spine = inCoverColors(fresh || draft.spine.style === ART ? ART : draft.spine.style);
+          if (fresh && !coverArt.lay) draft.spine.style = S.autoSpine(draft.title).style;
         }
       }).catch(function () { /* the cover still shows; colors stay */ }).then(function () {
         if (!ctl.signal.aborted) paintAll();
@@ -389,7 +414,7 @@
       if (sw) {
         var k = sw.dataset.swatch;
         if (k === "cover" && coverPal) {
-          draft.spine = Object.assign({}, draft.spine, { bg: coverPal.bg, ink: coverPal.ink, accent: coverPal.accent, src: "cover" });
+          draft.spine = inCoverColors(draft.spine.style);
         } else {
           var c = S.CLOTH[Number(k)];
           draft.spine = Object.assign({}, draft.spine, { bg: c.bg, ink: c.ink, accent: c.accent, src: "custom" });
@@ -407,8 +432,9 @@
         else SV.bookView.show(draft.id, order);
       } else if (act === "save") save();
       else if (act === "design-next" || act === "design-prev") {
-        var n = SV.spine.DESIGNS.length;
-        draft.spine = Object.assign({}, draft.spine, { style: (draft.spine.style + (act === "design-next" ? 1 : n - 1)) % n });
+        /* "Cover art" is last, and only there when the cover has some. */
+        var n = SV.spine.DESIGNS.length - (coverArt && coverArt.lay ? 0 : 1);
+        setDesign((draft.spine.style + (act === "design-next" ? 1 : n - 1)) % n);
         paintSpine(); paintTools();
       } else if (act === "photo") {
         SV.app.pickFile("image/*", function (file) {
@@ -471,10 +497,14 @@
         olKey: draft.olKey, coverId: draft.coverId, isbn: draft.isbn,
         spine: draft.spine,
         cover: !!(draft.cover || draft.coverBlob),
-        coverTried: true
+        /* Saved before its cover came: the shelf goes on looking. */
+        coverTried: !draft.pendingCover
       };
 
       if (draft.coverBlob) jobs.push(SV.images.put(SV.images.coverKey(id), draft.coverBlob));
+      if (coverArt) {
+        jobs.push(coverArt.blob ? SV.images.put(SV.spineart.key(id), coverArt.blob) : SV.images.del(SV.spineart.key(id)));
+      }
       if (dropPhoto) {
         jobs.push(SV.images.del(SV.images.spineKey(id)));
         record.spinePhoto = false; record.photoAspect = null; record.photoColor = null;
@@ -495,6 +525,7 @@
           UI.closeSheet();
           if (opts.tbrId && b) SV.tbr.shelvedFrom(opts.tbrId);
           SV.app.shelved(b, opts.tbrId ? "One off your TBR!" : "");
+          SV.app.queueCovers(draft.pendingCover ? { id: id, src: draft.coverSrc } : null);
         } else {
           S.update(id, record);
           SV.app.refresh();
