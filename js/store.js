@@ -649,12 +649,16 @@
     return state.books.filter(function (b) { return U.yearOf(b.finished) === year; }).sort(byDate);
   }
 
+  /* The app's first year. It and the year before it can always be paged
+     back to, however late it gets and whether or not they have books. */
+  var FIRST_YEAR = 2026;
+
   /* The years you can page through: every year with a book, the current
      year, and one before the earliest — so there's always somewhere to put
      a book you finished last year. */
   function years(todayISO) {
     var now = U.yearOf(todayISO || U.today());
-    var min = now;
+    var min = Math.min(now, FIRST_YEAR);
     state.books.forEach(function (b) { min = Math.min(min, U.yearOf(b.finished)); });
     var out = [];
     for (var y = min - 1; y <= now; y++) out.push(y);

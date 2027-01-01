@@ -223,6 +223,7 @@
     if (st.show) st.show.stop();
     st.nodes.forEach(function (n) { if (n.parentNode) n.parentNode.removeChild(n); });
     undress(st, el);
+    if (st.held) hold(el, false);
     if (st.shook) st.shook.classList.remove(st.shake);
     live = live.filter(function (x) { return x !== st; });
   }
@@ -238,6 +239,28 @@
     el.classList.remove.apply(el.classList, st.cls);
     if (st.gone) st.gone.style.visibility = "";
     el._rx = null;
+  }
+
+  /* Fire comes from where the mouth is drawn, so a creature that's been
+     looking about (rig.js) brings its head back there first, and goes on
+     looking about afterward. Each way it eases, from wherever it is. */
+  function hold(el, on) {
+    Array.prototype.forEach.call(el.querySelectorAll(".m-neck"), function (n) {
+      if (!n.animate) return;
+      var was = n._held;
+      n._held = on ? n.animate([{ transform: "none", offset: 1 }], { duration: 240, easing: "ease-out", fill: "forwards" }) : null;
+      if (!on) n.animate([{ transform: "none", offset: 0 }], { duration: 500, easing: "ease-in-out" });
+      if (was) was.cancel();
+    });
+  }
+  /* A copy of a drawing, caught in the same pose: every part of it as far
+     through its movement as the one it was copied from. */
+  function inStep(from, to) {
+    var a = from.querySelectorAll(".m"), b = to.querySelectorAll(".m");
+    for (var i = 0; i < a.length && i < b.length; i++) {
+      var x = a[i].getAnimations && a[i].getAnimations()[0], y = x && b[i].getAnimations()[0];
+      if (y && x.animationName === y.animationName) y.currentTime = x.currentTime;
+    }
   }
 
   /* Where the drawing is on the screen right now. */
@@ -260,6 +283,7 @@
       var hid = st.gone && st.gone.style.visibility;
       st.el._rx = null;
       dress(st, el);
+      if (st.held) hold(el, true);
       if (st.gone && hid) st.gone.style.visibility = hid;
     }
     if (st.id) {
@@ -310,6 +334,7 @@
     dress(st, el);
     look(st);
     live.push(st);
+    if (!calm && !(big && big.actor)) { st.held = true; hold(el, true); }
 
     if (big || !calm && r.fx) {
       var stage = div("rx-stage");
@@ -334,6 +359,7 @@
           if (only) { while (pic.firstChild) pic.removeChild(pic.firstChild); pic.appendChild(only); }
           st.actor.appendChild(pic);
           stage.appendChild(st.actor);
+          if (st.gone) inStep(st.gone, only || pic);
           if (st.gone) st.gone.style.visibility = "hidden";
         }
         var spot = function (p) { return function () { return [st.x + p[0] * st.k, st.y + p[1] * st.k]; }; };

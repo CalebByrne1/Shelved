@@ -206,6 +206,7 @@
     });
 
     if (before) glide(rootEl, before);
+    SV.rig.watch(rootEl);
 
     return { rows: L.rows, avail: avail, padL: padL, decor: L.decor };
   }

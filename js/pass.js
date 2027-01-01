@@ -205,6 +205,7 @@
     var el = $("rpBody");
     if (!el) return;
     el.innerHTML = P.tab === "challenges" ? challengesTab(s) : P.tab === "shop" ? shopTab() : passTab(s);
+    SV.rig.watch(el);
     var tiers = $("tiers");
     if (tiers) {
       var cur = tiers.querySelector(".next") || tiers.querySelector(".tier:last-child");

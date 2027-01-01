@@ -21,7 +21,7 @@ const ROOT = join(import.meta.dirname, "..");
 
 function fresh(globals = {}) {
   const ctx = vm.createContext({ console, ...globals });
-  for (const f of ["util", "store", "decor", "decor-worlds", "decor-rare", "decor-enchanted", "decor-dragons", "spectacle", "react", "themes", "rewards", "palette", "spineart", "lookup", "importer"]) {
+  for (const f of ["util", "store", "rig", "decor", "decor-worlds", "decor-rare", "decor-enchanted", "decor-dragons", "spectacle", "react", "themes", "rewards", "palette", "spineart", "lookup", "importer"]) {
     vm.runInContext(readFileSync(join(ROOT, "js", f + ".js"), "utf8"), ctx, { filename: f + ".js" });
   }
   const mem = {};
@@ -102,6 +102,17 @@ function eq(name, got, want) { check(name, JSON.stringify(got) === JSON.stringif
   eq("inYear sorted by date then added", S.inYear(2026).map((x) => x.title), ["Dune", "Same day, later", "Circe"]);
   eq("years run from the year before the earliest to now", S.years("2026-12-06"), [2023, 2024, 2025, 2026]);
   eq("years with no books", fresh().SV.store.years("2026-05-01"), [2025, 2026]);
+  eq("2025 and 2026 stay once it's 2027, books or not", fresh().SV.store.years("2027-01-01"), [2025, 2026, 2027]);
+  eq("and for good", fresh().SV.store.years("2029-06-01"), [2025, 2026, 2027, 2028, 2029]);
+  {
+    const T = fresh().SV.store;
+    T.add({ title: "Old", finished: "2025-12-31" });
+    T.add({ title: "Last", finished: "2026-12-31" });
+    T.setGoal(2026, 20);
+    eq("January 1: last year's books, goal and result are kept",
+      [T.inYear(2025).length, T.inYear(2026).length, T.goal(2026), T.stats(2026, "2027-01-01").pace], [1, 1, 20, { state: "past", met: false }]);
+    eq("and the new year starts empty, with no goal", [T.stats(2027, "2027-01-01").count, T.goal(2027)], [0, 0]);
+  }
 
   const u = S.update(a.id, { rating: 3, id: "hijack", added: 1 });
   check("update keeps id and added", u.id === a.id && u.added === a.added && u.rating === 3);
@@ -842,7 +853,23 @@ function eq(name, got, want) { check(name, JSON.stringify(got) === JSON.stringif
   const ench = D.ITEMS.filter((d) => d.group === "Enchanted");
   check("enchanted: a dozen or more", ench.length >= 12, ench.length);
   check("enchanted: listed first in the catalogue", D.GROUPS[0] === "Enchanted");
-  eq("enchanted: each one moves", ench.filter((d) => !/class="(e-|a-|flame|mm-|hw-|rk-)/.test(d.art)).map((d) => d.id), []);
+  eq("enchanted: each one moves", ench.filter((d) => !/class="(m |e-|a-|flame|mm-|hw-|rk-)/.test(d.art)).map((d) => d.id), []);
+  /* Every creature is a puppet: several joints, not one piece that bobs. */
+  const joints = (d) => (d.art.match(/class="m m-/g) || []).length;
+  const alive = D.ITEMS.filter((d) => d.group === "Dragons" && d.id !== "dragon-egg" || d.group === "Animals" || ["bunny", "pegasus", "owl-letter", "phoenix", "winged-ball", "storm-dragon", "golden-hatchling", "star-whale", "ghost"].includes(d.id));
+  check("creatures: dragons, animals and the rest", alive.length > 40, alive.length);
+  eq("creatures: each has several moving parts", alive.filter((d) => joints(d) < 4).map((d) => d.id + " " + joints(d)), []);
+  eq("creatures: each of them blinks, unless it's asleep or has no eyelids", alive.filter((d) => !/m-(blink|doze)"/.test(d.art)).map((d) => d.id).sort(), ["aquarium", "bone-dragon", "fishbowl", "sleeping-cat", "sleeping-dragon"]);
+  const css = readFileSync(join(ROOT, "style.css"), "utf8");
+  const kindsUsed = new Set(D.ITEMS.flatMap((d) => [...d.art.matchAll(/class="m (m-[a-z]+)/g)].map((m) => m[1])));
+  eq("creatures: every kind of movement is in style.css", [...kindsUsed].filter((k) => !css.includes("." + k + " {") || !css.includes("@keyframes " + k + " {")), []);
+  eq("creatures: every joint says how far, how long and where from", D.ITEMS.filter((d) => [...d.art.matchAll(/class="m m-[^"]*" style="([^"]*)"/g)].some((m) => !/^transform-origin:-?[\d.]+px -?[\d.]+px;--a:-?[\d.]+(deg|px)?;--t:[\d.]+s;--d:-?[\d.]+s(;|$)/.test(m[1]))).map((d) => d.id), []);
+  eq("creatures: nothing in a drawing has an id", D.ITEMS.filter((d) => /\sid="/.test(d.art)).map((d) => d.id), []);
+  eq("creatures: drawn the same every time", fresh().SV.decor.ITEMS.filter((d, i) => d.art !== D.ITEMS[i].art).map((d) => d.id), []);
+  check("creatures: the three hatchlings in one move together", (() => {
+    const times = [...D.get("golden-hatchling").art.matchAll(/--t:([\d.]+)s;--d:(-?[\d.]+)s/g)].map((m) => m[0]), n = times.length / 3;
+    return n > 5 && times.every((t, i) => t === times[i % n]);
+  })());
   check("enchanted: some free, so everyone gets a few", ench.filter((d) => !d.cost && !d.excl).length >= 3);
   for (const id of ["puppy", "hamster", "aquarium", "baby-dragon"]) check("new decoration: " + id, !!D.get(id));
   eq("enchanted: balanced tags", D.ITEMS.filter((d) => (d.art.match(/<g[\s>]/g) || []).length !== (d.art.match(/<\/g>/g) || []).length).map((d) => d.id), []);

@@ -10,6 +10,7 @@
 (function (root) {
   var SV = root.SV = root.SV || {};
   var P = SV.decor.parts, star = P.star, dots = P.dots, flame = P.flame;
+  var G = SV.rig, part = G.part;
 
   /* Each topper is drawn in a 240 × 64 box, its bottom edge on the crown. */
   var W = 240, H = 64;
@@ -47,18 +48,20 @@
     dragonkeep:
       '<path d="M76 64 C80 54 96 49 120 49 C144 49 160 54 164 64Z" fill="#3a3634"/>' +
       '<path d="M84 56 C96 51 110 50 120 50 M132 52 L146 54" stroke="#55504c" stroke-width="1.4" fill="none"/>' +
-      '<path d="M112 41 L84 15 L38 8 C45 16 43 22 37 26 C47 28 49 34 43 40 C53 40 57 44 55 50 C65 46 75 46 83 52 C89 46 100 44 112 47Z" fill="#24202c"/>' +
-      '<path d="M128 41 L156 15 L202 8 C195 16 197 22 203 26 C193 28 191 34 197 40 C187 40 183 44 185 50 C175 46 165 46 157 52 C151 46 140 44 128 47Z" fill="#24202c"/>' +
-      '<path d="M84 15 L37 26 M84 15 L43 40 M84 15 L55 50 M84 15 L83 52 M156 15 L203 26 M156 15 L197 40 M156 15 L185 50 M156 15 L157 52" stroke="#3a3444" stroke-width="1.1"/>' +
-      '<path d="M112 41 L84 15 L38 8 M128 41 L156 15 L202 8" stroke="#0c0b10" stroke-width="2.6" fill="none" stroke-linejoin="round"/>' +
-      '<path d="M112 40 L84 14 L39 7.5 M128 40 L156 14 L201 7.5" stroke="#c8622e" stroke-opacity=".45" stroke-width=".9" fill="none"/>' +
-      '<path d="M110 55 C96 59 84 57 78 51 C80 57 90 63 110 61Z" fill="#121116"/>' +
-      '<path d="M107 57 C105 44 111 35 120 33 C129 35 135 44 133 57Z" fill="#121116"/>' +
-      '<path d="M118 39 C120 29 126 21 134 17 L146 19 C150 20 152 22 150 24 L140 26 C134 27 128 33 126 41Z" fill="#121116"/>' +
-      '<path d="M134 17 L127 6 L137.5 15.5Z M138.5 16 L137 6 L142 16Z" fill="#cfc4ae"/>' +
-      '<g class="a-pulse"><circle cx="141" cy="20" r="3" fill="#ffb347" opacity=".5"/></g><circle cx="141" cy="20" r="1.4" fill="#ffd36a"/>' +
-      '<path d="M114 57 L112 64 M126 57 L128 64" stroke="#121116" stroke-width="4" stroke-linecap="round"/>' +
-      '<path d="M120 33 C114 36 110 44 109 52" stroke="#fff" stroke-opacity=".08" stroke-width="2" fill="none"/>',
+      G.wing(112, 45, { a: 11, b: 3, t: 12, d: -3 }, '<path d="M112 41 L84 15 L38 8 C45 16 43 22 37 26 C47 28 49 34 43 40 C53 40 57 44 55 50 C65 46 75 46 83 52 C89 46 100 44 112 47Z" fill="#24202c"/>' +
+        '<path d="M84 15 L37 26 M84 15 L43 40 M84 15 L55 50 M84 15 L83 52" stroke="#3a3444" stroke-width="1.1"/><path d="M112 41 L84 15 L38 8" stroke="#0c0b10" stroke-width="2.6" fill="none" stroke-linejoin="round"/>' +
+        '<path d="M112 40 L84 14 L39 7.5" stroke="#c8622e" stroke-opacity=".45" stroke-width=".9" fill="none"/>') +
+      G.wing(128, 45, { a: -11, b: -3, t: 12, d: -3 }, '<path d="M128 41 L156 15 L202 8 C195 16 197 22 203 26 C193 28 191 34 197 40 C187 40 183 44 185 50 C175 46 165 46 157 52 C151 46 140 44 128 47Z" fill="#24202c"/>' +
+        '<path d="M156 15 L203 26 M156 15 L197 40 M156 15 L185 50 M156 15 L157 52" stroke="#3a3444" stroke-width="1.1"/><path d="M128 41 L156 15 L202 8" stroke="#0c0b10" stroke-width="2.6" fill="none" stroke-linejoin="round"/>' +
+        '<path d="M128 40 L156 14 L201 7.5" stroke="#c8622e" stroke-opacity=".45" stroke-width=".9" fill="none"/>') +
+      part("swish", 109, 58, { a: 9, t: 7.1 }, '<path d="M112 54.6 L110 55 C96 59 84 57 78 51 C80 57 90 63 110 61 L112 60.8Z" fill="#121116"/>') +
+      part("breathe", 120, 58, { a: 0.045, t: 5.1 }, '<path d="M107 57 C105 44 111 35 120 33 C129 35 135 44 133 57Z" fill="#121116"/>' +
+        '<path d="M120 33 C114 36 110 44 109 52" stroke="#fff" stroke-opacity=".08" stroke-width="2" fill="none"/>') +
+      part("sway", 122, 41, { a: 4, t: 6.7 }, '<path d="M118 39 C120 29 126 21 134 17 L146 19 C150 20 152 22 150 24 L140 26 C134 27 128 33 126 41 L122 44Z" fill="#121116"/>' +
+        part("look", 133, 20, { a: 6, t: 10.3 }, '<path d="M131 19 L134 17 L146 19 C150 20 152 22 150 24 L140 26 L134 28Z" fill="#121116"/>' +
+        '<path d="M134 17 L127 6 L137.5 15.5Z M138.5 16 L137 6 L142 16Z" fill="#cfc4ae"/>' +
+        '<g class="a-pulse"><circle cx="141" cy="20" r="3" fill="#ffb347" opacity=".5"/></g>' + G.blink(141, 20, '<circle cx="141" cy="20" r="1.4" fill="#ffd36a"/>')) ) +
+      '<path d="M114 57 L112 64 M126 57 L128 64" stroke="#121116" stroke-width="4" stroke-linecap="round"/>',
 
     starlit:
       '<path d="M40 64 V54 H48 V46 H56 V56 H62 V40 H70 V52 H78 V44 H86 V58 H92 V36 H98 V30 H102 V36 H108 V50 H114 V42 H126 V52 H132 V38 H140 V48 H146 V32 H150 V26 H154 V32 H158 V54 H166 V44 H174 V56 H182 V48 H190 V58 H200 V64Z" fill="#0d1030"/>' +

@@ -1048,6 +1048,23 @@
       return until(sheetClosed);
     })
 
+    /* ---- one sheet straight after another, on a phone that's slow to draw */
+    .then(function () {
+      var raf = window.requestAnimationFrame;
+      SV.ui.sheet("<p>one</p>");
+      return until(sheetOpen).then(function () {
+        window.requestAnimationFrame = function (f) { return raf(function () { setTimeout(function () { raf(f); }, 400); }); };
+        SV.ui.closeSheet();
+        SV.ui.sheet("<p>two</p>");
+        window.requestAnimationFrame = raf;
+        return until(sheetOpen, 2500);
+      }).then(function (ok) {
+        check("a sheet opened as another closes stays open", !!ok && $("#sheetBody").textContent === "two");
+        SV.ui.closeSheet();
+        return until(sheetClosed);
+      });
+    })
+
     /* ---- what's new */
     .then(function () {
       var latest = SV.news.latest();
@@ -1243,8 +1260,36 @@
     })
     .then(function (d) {
       check("the shelf being drawn again doesn't put it out", !!d && $$(".rx-stage").length === 1);
-      SV.react.stopAll();
-      check("it can be stopped", !$(".rx-stage") && !$(".rx-on"));
+      /* Its head comes back to where it's drawn, so the fire leaves its mouth. */
+      var necks = function () { return $$(".m-neck", SV.shelf.decorFor($("#case"), d.dragon.id)); };
+      var held = function (n) { return n._held && n._held.playState === "finished"; };
+      return until(function () { var l = necks(); return l.length && l.every(held) && l; }, 2000).then(function (l) {
+        check("and its head is still while it breathes fire", !!l && l.every(function (n) { return /^(none|matrix\(1, 0, 0, 1, 0, 0\))$/.test(getComputedStyle(n).transform); }));
+        SV.react.stopAll();
+        check("it can be stopped", !$(".rx-stage") && !$(".rx-on"));
+        check("and then it looks about again", necks().length > 0 && necks().every(function (n) { return !n._held && n.getAnimations().some(function (a) { return a.animationName && a.playState === "running"; }); }));
+        return d;
+      });
+    })
+    .then(function (d) {
+      /* What's out of sight doesn't move. */
+      var far = S.addDecor({ kind: "teddy", locked: true, row: 14, x: 0.5 });
+      A.refresh();
+      var svg = function () { var e = SV.shelf.decorFor($("#case"), far.id); return e && $("svg", e); };
+      var going = function () { return svg().getAnimations({ subtree: true }).some(function (a) { return a.playState === "running"; }); };
+      return until(function () { return svg().classList.contains("resting"); }, 2000).then(function (off) {
+        check("a creature below the screen waits, still", !!off && !going());
+        svg().scrollIntoView({ block: "center" });
+        return until(function () { return !svg().classList.contains("resting"); }, 2000);
+      }).then(function (on) {
+        check("and moves once you scroll to it", !!on && going());
+        S.removeDecor(far.id);
+        A.refresh();
+        window.scrollTo(0, 0);
+        return d;
+      });
+    })
+    .then(function (d) {
 
       /* One that leaves the shelf altogether. */
       S.state.owned.rocket = 1;
@@ -1343,17 +1388,42 @@
       A.quiet = u.quiet;
 
       var now = A.year;
-      sessionStorage.setItem("shelved.resume", JSON.stringify({ year: now - 3, y: 240 }));
+      sessionStorage.setItem("shelved.resume", JSON.stringify({ year: now - 3, day: U.today(), y: 240 }));
       var y = A.resume();
       check("after the reload it's back on that year, at that place", A.year === now - 3 && y === 240, [A.year, y]);
       check("just the once", sessionStorage.getItem("shelved.resume") === null && A.resume() === 0);
       A.year = now;
-      sessionStorage.setItem("shelved.resume", JSON.stringify({ year: 99999, y: -5 }));
+      sessionStorage.setItem("shelved.resume", JSON.stringify({ year: 99999, day: U.today(), y: -5 }));
       check("a nonsense year or place is ignored", A.resume() === 0 && A.year === now, A.year);
       sessionStorage.setItem("shelved.resume", "{oops");
       check("and so is a garbled one", A.resume() === 0 && A.year === now);
+      sessionStorage.setItem("shelved.resume", JSON.stringify({ year: now - 1, y: 240 }));
+      check("and one that doesn't say it's from today", A.resume() === 0 && A.year === now, A.year);
       A.refresh();
       return until(sheetClosed);
+    })
+
+    /* ---- left open into the new year ---- */
+    .then(function () {
+      var realToday = U.today, before = JSON.stringify(S.state.books), kept = S.inYear(Y).length;
+      U.today = function () { return (Y + 1) + "-01-01"; };
+      SV.ui.sheet("<p>Busy</p>");
+      check("at midnight on December 31 an open sheet is left alone", A.newDay() === false && A.year === Y);
+      SV.ui.closeSheet();
+      return until(function () { return sheetClosed() && A.newDay() && A.year === Y + 1; }).then(function (ok) {
+        check("then the shelf turns to the new year", ok && $("#yearLabel").textContent === String(Y + 1) && $$("#case .book").length === 0, $("#yearLabel").textContent);
+        check("with a slot for its first book, and a goal to set", !!$("#case .add-slot") && !!$("#tally [data-act=goal]"));
+        check("a new book starts on today's date, not last year's", SV.form.blankDraft("X").finished === (Y + 1) + "-01-01");
+        tap("#prevYear");
+        check("last year's shelf is one tap back, every book on it", kept > 0 && A.year === Y && $$("#case .book").length === kept, [kept, $$("#case .book").length]);
+        check("and no book was touched", JSON.stringify(S.state.books) === before);
+        U.today = function () { return (Y + 1) + "-01-02"; };
+        check("looking back at a year, a new day doesn't move you", A.newDay() === true && A.year === Y);
+        U.today = realToday;
+        A.newDay();
+        A.year = Y;
+        A.refresh();
+      });
     })
 ;
   }

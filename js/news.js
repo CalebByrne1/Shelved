@@ -17,6 +17,21 @@
 
   var RELEASES = [
     {
+      id: "2027-01-creatures-move",
+      title: "Your creatures have come to life",
+      items: [
+        { icon: "flame", title: "Dragons that really move",
+          text: "Necks curl, tails swish, wings stretch and eyes blink. Folio turns the pages of its book, and Bicker & Snap argue." },
+        { icon: "sparkle", title: "Livelier animals",
+          text: "The cats flick their ears, the teddy waves, the bunny hops, the puppy tilts its head and the goldfish swims round its bowl." },
+        { icon: "tap", title: "And the rest of the magic",
+          text: "Books flap, petals fall, the hourglass runs out and turns itself over, and candles and fires flicker more like real ones." },
+        { icon: "shelf", title: "Ready for 2027",
+          text: "A new shelf for the new year. 2025 and 2026 are still there: tap the year to go back to them." }
+      ],
+      cta: { label: "See the dragons", run: function () { SV.decorate.catalog("Dragons"); } }
+    },
+    {
       id: "2026-12-dragons-spines",
       title: "New name, new dragons & spines that make themselves",
       items: [

@@ -569,6 +569,46 @@
     });
   }
 
+  /* ----------------------------------------------------------- a new day */
+
+  /* A home-screen app is mostly resumed, not relaunched, so it can be open
+     from one day, or one year, into the next. On a new day, redraw (the pace
+     and days left have moved on), and on January 1 turn from the year just
+     ended to the new one. Last year's shelf is one tap back. If you were
+     looking at some other year, you stay there.
+
+     Returns false when it has to wait: a sheet is open, you're decorating,
+     or a creature is mid-act. */
+  var day = U.today();
+  A.newDay = function () {
+    var t = U.today();
+    if (t === day) return true;
+    if (UI.sheetOpen() || SV.decorate.on || document.querySelector(".crop, .rx")) return false;
+    var was = U.yearOf(day), now = U.yearOf(t);
+    day = t;
+    if (now !== was && A.year === was) A.setYear(now);
+    else A.refresh();
+    return true;
+  };
+
+  /* Look at midnight (and every minute, since a sleeping phone's timers run
+     late), and whenever the app comes back to the front. */
+  function watchTheDay() {
+    var timer = null;
+    function look() {
+      clearTimeout(timer);
+      var wait = 1000;
+      if (A.newDay()) {
+        var n = new Date();
+        wait = Math.min(60000, new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1) - n + 50);
+      }
+      timer = setTimeout(look, wait);
+    }
+    document.addEventListener("visibilitychange", function () { if (!document.hidden) look(); });
+    root.addEventListener("pageshow", look);
+    look();
+  }
+
   /* ----------------------------------------------------------- updates */
 
   /* sw.js serves the saved copy at once and fetches any new version in the
@@ -600,17 +640,20 @@
       updateTimer = null;
       if (!A.idle()) { updateTimer = setTimeout(attempt, 1000); return; }
       reloading = true;
-      try { sessionStorage.setItem(RESUME, JSON.stringify({ year: A.year, y: Math.round(root.scrollY) })); } catch (e) { /* private mode */ }
+      A.newDay();
+      try { sessionStorage.setItem(RESUME, JSON.stringify({ year: A.year, day: day, y: Math.round(root.scrollY) })); } catch (e) { /* private mode */ }
       A.reload();
     })();
   };
 
   /* After an update's reload: back on the same year's shelf. Returns where
-     the page was scrolled to, for boot to restore once the shelf is drawn. */
+     the page was scrolled to, for boot to restore once the shelf is drawn.
+     Only if it was left today: an older copy of the app didn't say when, and
+     may have been sitting on last year's shelf since before January 1. */
   A.resume = function () {
     var r = null;
     try { r = JSON.parse(sessionStorage.getItem(RESUME)); sessionStorage.removeItem(RESUME); } catch (e) { /* none */ }
-    if (!r) return 0;
+    if (!r || r.day !== U.today()) return 0;
     if (r.year === Math.floor(r.year) && r.year >= 1000 && r.year <= U.yearOf(U.today()) + 1) A.year = r.year;
     return r.y > 0 ? r.y : 0;
   };
@@ -650,6 +693,7 @@
       if (!SV.news.check()) SV.pass.soon(700);
     });
     I.persist();
+    watchTheDay();
     watchForUpdates();
   }
 

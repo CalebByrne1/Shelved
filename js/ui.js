@@ -13,6 +13,7 @@
 
   var view = null;     /* { onClose } for whatever the sheet is showing */
   var opener = 0;      /* the frame that will slide a new sheet in */
+  var closer = 0;      /* the timer that will put a closed one away */
 
   function sheetOpen() { return !$("sheet").hidden; }
 
@@ -41,12 +42,15 @@
     /* One sheet replacing another before it had opened: only the newest
        may open, or a stale one could reopen it after it's closed. */
     if (opener) { cancelAnimationFrame(opener); opener = 0; }
+    /* One still sliding away mustn't take this one with it. */
+    clearTimeout(closer);
     if (view && view.onLeave) view.onLeave();
     view = { onClose: opts.onClose || null, onLeave: opts.onLeave || null };
     var opening = el.hidden || !el.classList.contains("open");
     el.className = "sheet" + (opts.cls ? " " + opts.cls : "");
     body.onclick = body.oninput = body.onchange = body.onsubmit = null;
     body.innerHTML = html;
+    SV.rig.watch(body);
     var field = opts.focus ? body.querySelector(opts.focus) : null;
 
     el.hidden = false;
@@ -89,7 +93,8 @@
     scrim.classList.remove("open");
     el.style.transform = "";
     document.documentElement.classList.remove("locked");
-    setTimeout(function () {
+    clearTimeout(closer);
+    closer = setTimeout(function () {
       if (!el.classList.contains("open")) {
         el.hidden = true;
         scrim.hidden = true;

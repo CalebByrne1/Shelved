@@ -2,7 +2,7 @@
    Bump CACHE whenever you change any file below, or phones will keep
    serving the old copy. An open app reloads into the new copy by itself
    once it's safe to (app.js, "updates"). */
-var CACHE = "shelved-v9";
+var CACHE = "shelved-v10";
 
 var SHELL = [
   "./",
@@ -10,6 +10,7 @@ var SHELL = [
   "./style.css",
   "./js/util.js",
   "./js/store.js",
+  "./js/rig.js",
   "./js/decor.js",
   "./js/decor-worlds.js",
   "./js/decor-rare.js",

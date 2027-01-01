@@ -15,6 +15,7 @@
 (function (root) {
   var SV = root.SV = root.SV || {};
   var P = SV.decor.parts, star = P.star, dots = P.dots, flame = P.flame;
+  var G = SV.rig, part = G.part, chain = G.chain, puff = G.puff, blink = G.blink;
 
   function at(x, y, extra) { return '<g transform="translate(' + x + " " + y + ")" + (extra ? " " + extra : "") + '">'; }
   function anim(cls, delay, dur) {
@@ -42,9 +43,9 @@
 
   /* A music note, drifting up. */
   function note(x, y, d, fill) {
-    return at(x, y) + anim("a-float", d) +
+    return at(x, y) + part("slide", 0, 0, { a: 3.4, t: 2 }, part("sway", 0, 0, { a: 13, t: 2 }, anim("a-float", d) +
       '<ellipse cx="0" cy="0" rx="2.6" ry="2" fill="' + fill + '" transform="rotate(-20)"/>' +
-      '<path d="M2.2 -.6 V-10 L6 -8" stroke="' + fill + '" stroke-width="1.2" fill="none"/></g></g>';
+      '<path d="M2.2 -.6 V-10 L6 -8" stroke="' + fill + '" stroke-width="1.2" fill="none"/></g>')) + "</g>";
   }
 
   /* A bubble, rising. */
@@ -60,6 +61,11 @@
       '<circle r="3.2" fill="#d8ff7a" opacity=".3"/><circle r="1.4" fill="#f4ffc8"/></g></g></g>';
   }
 
+  /* The baby dragon's tail, from its seat round to the tip. */
+  var babyTail = G.ribbon("22 56 18 58 14.5 58.5 11.75 57.75 9 57 7 55 6 52", "26 58 24 62 20 66 14 66 6 66 4 58 6 52");
+
+  function bird(d, y, t) { return part("flap", 0, y, { t: t }, '<path d="' + d + '" stroke="#3a3a44" stroke-width=".9" fill="none" stroke-linecap="round"/>'); }
+
   var ITEMS = [
 
     /* ---------------------------------------------------------- enchanted */
@@ -68,10 +74,10 @@
       '<path d="M12.5 18 L14.5 5 H19.5 L21.5 18Z" fill="#3a3540"/><path d="M18 5 H19.5 L21.5 18 H19.5Z" fill="#000" opacity=".25"/>' +
       '<rect x="13.5" y="3" width="7" height="2.6" rx="1" fill="#57505e"/>' +
       '<path d="M12.5 18 C9 34 8 54 10 72 H24 C26 54 25 34 21.5 18Z" fill="#5a1d78"/>' +
-      '<path d="M10 72 C11 64 14 62 17 63.5 C20 62 23 64 24 72Z" fill="#ff8a3d"/>' +
-      at(17, 62) + anim("e-lava", 0, 11) + anim("e-morph", 0, 3.4) + '<ellipse rx="4.4" ry="3.6" fill="#ff9447"/></g></g></g>' +
-      at(16, 58) + anim("e-lava", -4.5, 13) + anim("e-morph", -1.2, 2.8) + '<ellipse rx="3" ry="2.6" fill="#ffb347"/></g></g></g>' +
-      at(18.5, 60) + anim("e-lava", -8, 9) + anim("e-morph", -2, 3.9) + '<ellipse rx="2.2" ry="2" fill="#ff7a3a"/></g></g></g>' +
+      part("breathe", 17, 72, { a: 0.32, t: 5.3 }, part("slosh", 17, 72, { a: 9, t: 6.9 }, '<path d="M10 72 C11 64 14 62 17 63.5 C20 62 23 64 24 72Z" fill="#ff8a3d"/>')) +
+      at(17, 62) + anim("e-lava", 0, 11) + part("slide", 0, 0, { a: 1.3, t: 7.1 }, anim("e-morph", 0, 3.4) + '<ellipse rx="4.4" ry="3.6" fill="#ff9447"/></g>') + "</g></g>" +
+      at(16, 58) + anim("e-lava", -4.5, 13) + part("slide", 0, 0, { a: 2, t: 5.9 }, anim("e-morph", -1.2, 2.8) + '<ellipse rx="3" ry="2.6" fill="#ffb347"/></g>') + "</g></g>" +
+      at(18.5, 60) + anim("e-lava", -8, 9) + part("slide", 0, 0, { a: 2, t: 4.7 }, anim("e-morph", -2, 3.9) + '<ellipse rx="2.2" ry="2" fill="#ff7a3a"/></g>') + "</g></g>" +
       '<path d="M12.5 21 C10.5 34 10 50 11.2 66" stroke="#fff" stroke-opacity=".22" stroke-width="1.6" fill="none" stroke-linecap="round"/>' +
       '<path d="M21 22 C23 36 23.6 54 22.6 70" stroke="#000" stroke-opacity=".22" stroke-width="2" fill="none"/>' +
       '<path d="M10 72 H24 L28.5 93 H5.5Z" fill="#3a3540"/><path d="M19 72 H24 L28.5 93 H22Z" fill="#000" opacity=".25"/>' +
@@ -80,7 +86,9 @@
 
     { id: "firefly-jar", name: "Firefly jar", group: "Enchanted", w: 38, h: 60, glow: [19, 40, 34], glowColor: "200, 255, 120", art:
       '<path d="M9 20 C6 22 5 26 5 30 V54 C5 58 8 60 12 60 H26 C30 60 33 58 33 54 V30 C33 26 32 22 29 20Z" fill="#163024" fill-opacity=".72"/>' +
-      '<path d="M8 60 C10 52 9 46 11 42 C12 48 13 54 13 60Z M16 60 C15 52 17 45 19 40 C19 47 19 54 19 60Z M22 60 C23 53 25 49 28 46 C27 51 26 56 26 60Z M27 60 C28 55 30 52 31 50 C31 54 30 57 30 60Z" fill="#3f7a3a"/>' +
+      ["M8 60 C10 52 9 46 11 42 C12 48 13 54 13 60Z", "M16 60 C15 52 17 45 19 40 C19 47 19 54 19 60Z", "M22 60 C23 53 25 49 28 46 C27 51 26 56 26 60Z", "M27 60 C28 55 30 52 31 50 C31 54 30 57 30 60Z"].map(function (d, i) {
+        return part("slosh", 0, 60, { a: i % 2 ? 7 : 5, t: 3.6 + i * 0.5, d: -i * 0.7 }, '<path d="' + d + '" fill="#3f7a3a"/>');
+      }).join("") +
       firefly(13, 30, 1, 0, 6) + firefly(24, 36, 2, -1.3, 7) + firefly(17, 46, 3, -2.1, 5.4) +
       firefly(27, 27, 3, -3.4, 6.6) + firefly(11, 50, 2, -4.2, 5.8) + firefly(22, 50, 1, -0.6, 7.4) +
       '<path d="M9 20 C6 22 5 26 5 30 V54 C5 58 8 60 12 60 H26 C30 60 33 58 33 54 V30 C33 26 32 22 29 20Z" fill="none" stroke="#e6f4ee" stroke-opacity=".45" stroke-width="1.2"/>' +
@@ -92,20 +100,19 @@
     { id: "hot-air-balloon", name: "Hot-air balloon", group: "Enchanted", w: 56, h: 104, art:
       at(0, 0) + anim("e-cloud", 0, 14) + '<path d="M2 40 C2 36 6 35 8 37 C9 33 15 33 16 37 C19 36 21 38 20 41 H2Z" fill="#fff" opacity=".55"/></g></g>' +
       at(0, 0) + anim("e-cloud", -7, 17) + '<path d="M38 66 C38 63 41 62 43 64 C44 61 49 61 50 64 C52 63 54 65 53 67 H38Z" fill="#fff" opacity=".45"/></g></g>' +
-      anim("e-drift") +
-        '<path d="M28 76 C27 84 29 92 28 100" stroke="#8a7a5a" stroke-width="1" fill="none"/>' +
+      part("bob", 0, 0, { a: 5, t: 5.2, d: 0 }, '<path d="M28 74 C27 84 29 92 28 100 V104" stroke="#8a7a5a" stroke-width="1" fill="none"/>' + part("sway", 28, 78, { a: 3.4, t: 6.8 },
+        part("breathe", 28, 57, { a: 0.018, t: 4.1 },
         '<path d="M28 4 C42 4 50 14 50 27 C50 40 40 49 34 57 H22 C16 49 6 40 6 27 C6 14 14 4 28 4Z" fill="#d6453d"/>' +
         '<path d="M28 4 C22 6 18 16 18 27 C18 40 21 49 24 57 H32 C35 49 38 40 38 27 C38 16 34 6 28 4Z" fill="#f2c14e"/>' +
         '<path d="M28 4 C26 6 25 16 25 27 C25 40 26 49 27 57 H29 C30 49 31 40 31 27 C31 16 30 6 28 4Z" fill="#d6453d"/>' +
         '<path d="M9 18 C11 14 14 11 17 10" stroke="#fff" stroke-opacity=".3" stroke-width="2.4" fill="none" stroke-linecap="round"/>' +
-        '<path d="M28 4 C42 4 50 14 50 27 C50 40 40 49 34 57 H30 C36 49 44 40 44 27 C44 15 38 6 28 4Z" fill="#000" opacity=".18"/>' +
+        '<path d="M28 4 C42 4 50 14 50 27 C50 40 40 49 34 57 H30 C36 49 44 40 44 27 C44 15 38 6 28 4Z" fill="#000" opacity=".18"/>') +
         '<path d="M22 57 H34 L33 60 H23Z" fill="#7a3a2a"/>' +
         '<path d="M23 60 L22.5 67 M33 60 L33.5 67 M26 60 L25.8 67 M30 60 L30.2 67" stroke="#5a4a3a" stroke-width=".7"/>' +
         at(28, 62) + anim("e-burn") + '<path d="M0 -4 C2 -1 2 1 0 3 C-2 1 -2 -1 0 -4Z" fill="#ffd36a"/></g></g>' +
-        at(28, 66) + anim("e-swing") +
+        at(28, 66) + part("sway", 0, -6, { a: 7, t: 3.4 },
           '<path d="M-7 0 H7 L6 10 H-6Z" fill="#a8743e"/><path d="M-7 0 H7 V2 H-7Z" fill="#7a4f26"/>' +
-          '<path d="M-6.5 4 H6.5 M-6.2 7 H6.2" stroke="#7a4f26" stroke-width=".7"/><path d="M2 0 H7 L6 10 H1.5Z" fill="#000" opacity=".18"/></g></g>' +
-      "</g>" +
+          '<path d="M-6.5 4 H6.5 M-6.2 7 H6.2" stroke="#7a4f26" stroke-width=".7"/><path d="M2 0 H7 L6 10 H1.5Z" fill="#000" opacity=".18"/>') + "</g>")) +
       '<path d="M22 100 C22 97 25 95.5 28 95.5 C31 95.5 34 97 34 100 V104 H22Z" fill="#8a6a3a"/><path d="M22 99 H34" stroke="#6a4f2a" stroke-width=".8"/>' +
       '<path d="M29 95.6 C32 96 34 97.5 34 100 V104 H30Z" fill="#000" opacity=".2"/>' },
 
@@ -208,7 +215,7 @@
       '<path d="M8 104 L13 96 M32 104 L27 96" stroke="#6a6f78" stroke-width="2.2"/>' +
       at(0, 0) + anim("e-steam", 0, 3) + '<circle cx="12" cy="100" r="3" fill="#e8ecf0" opacity=".6"/></g></g>' +
       at(0, 0) + anim("e-steam", -1.5, 3) + '<circle cx="28" cy="100" r="2.6" fill="#e8ecf0" opacity=".5"/></g></g>' +
-      '<g class="rk-body">' +
+      part("twitch", 20, 104, { a: 1.8, t: 5.7 }, '<g class="rk-body">' +
         '<g class="rk-flame"><path d="M14 92 C14 100 17 106 20 112 C23 106 26 100 26 92Z" fill="#ff9a3a"/><path d="M16.5 92 C16.5 98 18.5 102 20 106 C21.5 102 23.5 98 23.5 92Z" fill="#ffe08a"/></g>' +
         '<path d="M11 70 L3 88 V95 L11 87Z" fill="#c73c3c"/><path d="M29 70 L37 88 V95 L29 87Z" fill="#a83232"/>' +
         '<path d="M14 86 H26 L28 92 H12Z" fill="#4a4f58"/>' +
@@ -220,7 +227,7 @@
         '<path d="M17.6 44 C18.4 42.8 19.6 42.2 21 42.3" stroke="#fff" stroke-width="1.2" fill="none" opacity=".7" stroke-linecap="round"/>' +
         '<path d="M14 34 V74" stroke="#fff" stroke-opacity=".55" stroke-width="1.6" stroke-linecap="round"/>' +
         '<circle class="a-twinkle" style="animation-duration:1.2s" cx="20" cy="9.5" r="1.2" fill="#ff6a6a"/>' +
-      "</g>" +
+      "</g>") +
       '<path d="M2 104 H38 V110 H2Z" fill="#59606a"/><path d="M2 104 H38 V105.4 H2Z" fill="#8a929c"/>' +
       '<circle class="a-twinkle" style="animation-duration:1.6s" cx="6" cy="107" r="1" fill="#7dff8a"/>' +
       '<circle class="a-twinkle" style="animation-duration:1.6s;animation-delay:-.8s" cx="34" cy="107" r="1" fill="#ff6a6a"/>' },
@@ -230,13 +237,12 @@
       '<path d="M12 24 L30 40 M24 22 L40 38" stroke="#fff" stroke-opacity=".45" stroke-width="2"/>' +
       '<ellipse cx="26" cy="50" rx="12" ry="2.6" fill="#5a2e16"/>' +
       '<ellipse cx="26" cy="49" rx="5" ry="1.4" fill="#d9b04a"/>' +
-      at(26, 48) + anim("e-twirl", 0, 2.4) +
+      at(26, 48) + part("bob", 0, 0, { a: 1.3, t: 1.2, d: 0 }, part("sway", 0, 0, { a: 5, t: 4.8 }, anim("e-twirl", 0, 2.4) +
         '<path d="M-.8 0 L-1.6 -9 M.8 0 L2.4 -8" stroke="#f1d4c4" stroke-width="1.1" stroke-linecap="round"/>' +
         '<path d="M-7 -10 C-4 -13 4 -13 7 -10 C4 -8.4 -4 -8.4 -7 -10Z" fill="#ffb3cf"/>' +
         '<path d="M-2 -10 C-2.6 -14 -2 -18 0 -19 C2 -18 2.6 -14 2 -10Z" fill="#ff8fb9"/>' +
         '<path d="M-1.6 -17 C-5 -19 -6 -23 -4 -26 M1.6 -17 C5 -19 6 -23 4 -26" stroke="#f1d4c4" stroke-width="1" fill="none" stroke-linecap="round"/>' +
-        '<circle cy="-21.6" r="2.4" fill="#f1d4c4"/><path d="M-2.2 -22.6 C-2 -25 2 -25 2.2 -22.6" fill="#5a3a22"/>' +
-      "</g></g>" +
+        '<circle cy="-21.6" r="2.4" fill="#f1d4c4"/><path d="M-2.2 -22.6 C-2 -25 2 -25 2.2 -22.6" fill="#5a3a22"/></g>')) + "</g>" +
       note(42, 30, 0, "#f3cf6a") + note(36, 24, -1.6, "#ffd6e8") + note(46, 22, -2.8, "#f3cf6a") +
       '<path d="M4 50 H48 V70 H4Z" fill="#8a4b2a"/><path d="M34 50 H48 V70 H34Z" fill="#000" opacity=".18"/>' +
       '<path d="M3 48 H49 V52 H3Z" fill="#a3602f"/><path d="M4 66 H48" stroke="#d9b04a" stroke-width="1.2"/>' +
@@ -245,7 +251,7 @@
       at(50, 60) + anim("e-crank", 0, 2.4) + '<path d="M0 0 H4 M4 -3 V3" stroke="#c9a04a" stroke-width="1.6" stroke-linecap="round"/></g></g>' },
 
     { id: "floating-island", name: "Floating island", group: "Enchanted", cost: 400, w: 74, h: 100, glow: [37, 90, 30], glowColor: "140, 220, 255", art:
-      at(0, 0) + anim("e-birds", 0, 9) + '<path d="M8 14 L10 16 L12 14 M14 10 L15.6 11.6 L17.2 10" stroke="#3a3a44" stroke-width=".9" fill="none" stroke-linecap="round"/></g></g>' +
+      at(0, 0) + anim("e-birds", 0, 9) + bird("M8 14 L10 16 L12 14", 15.4, 0.62) + bird("M14 10 L15.6 11.6 L17.2 10", 11.2, 0.51) + "</g></g>" +
       anim("e-island") +
         '<path d="M56.5 45 C57.5 55 57.5 66 57 78" stroke="#9fdcff" stroke-width="3" fill="none" opacity=".9"/>' +
         '<path class="e-water" d="M56.5 45 C57.5 55 57.5 66 57 78" stroke="#e8f8ff" stroke-width="1.4" stroke-dasharray="3 4" fill="none"/>' +
@@ -257,8 +263,9 @@
         '<path d="M6 40 C12 34 62 34 68 40 C68 44 60 45.6 37 45.6 C14 45.6 6 44 6 40Z" fill="#6fb04f"/>' +
         '<path d="M6 40 C12 36 30 35 40 35.2 C26 36 14 38 10 42Z" fill="#fff" opacity=".18"/>' +
         '<path d="M54 44 C55 41 58 41 59 44Z" fill="#5a9be0"/>' +
-        '<rect x="21" y="26" width="2.6" height="12" fill="#6a4a2a"/>' +
-        '<circle cx="22" cy="22" r="8" fill="#3f8a3f"/><circle cx="19.6" cy="19.6" r="4" fill="#5aa652"/>' +
+        part("sway", 22.3, 38, { a: 4.5, t: 3.8 }, '<rect x="21" y="26" width="2.6" height="12" fill="#6a4a2a"/>' +
+          part("sway", 22, 28, { a: 6, t: 3.8 }, '<circle cx="22" cy="22" r="8" fill="#3f8a3f"/><circle cx="19.6" cy="19.6" r="4" fill="#5aa652"/>')) +
+        puff(42, 27, 1.5, "#e8e4dc", 5, -13, { t: 3.6, d: 0 }) + puff(42, 27, 1.2, "#d8d4cc", 8, -11, { t: 3.6, d: -1.5 }) +
         '<path d="M34 38 V31 L39 27 L44 31 V38Z" fill="#efe3c8"/><path d="M33 31.6 L39 26 L45 31.6" stroke="#b5553a" stroke-width="2.2" fill="none" stroke-linejoin="round"/>' +
         '<rect x="37.6" y="33" width="2.8" height="5" fill="#6a4a2a"/><rect x="41" y="32" width="1.8" height="1.8" fill="#f3cf6a"/>' +
       "</g>" +
@@ -272,7 +279,7 @@
       '<path d="M7 20 H49 V30 H7Z" fill="#3a0d12"/>' +
       '<path d="M9 27 L11.5 22 L14 27 L16.5 22.5 L19 27 L21.5 22 L24 27 L26.5 22.5 L29 27 L31.5 22 L34 27 L36.5 22.5 L39 27 L41.5 22 L44 27 L46.5 22.5 L49 27Z" fill="#f4ecd8"/>' +
       '<g class="mm-eyes"><ellipse cx="21" cy="22.5" rx="2.4" ry="1.8" fill="#ffd84a"/><ellipse cx="35" cy="22.5" rx="2.4" ry="1.8" fill="#ffd84a"/>' +
-        '<path d="M21 21 V24 M35 21 V24" stroke="#1a0a06" stroke-width="1"/></g>' +
+        part("glare", 28, 22.5, { a: 1.3, t: 3.7 }, '<path d="M21 21 V24 M35 21 V24" stroke="#1a0a06" stroke-width="1"/>') + "</g>" +
       '<g class="mm-lid" style="transform-origin:5px 27px"><path d="M8 27 L10.5 31.5 L13 27 L15.5 31 L18 27 L20.5 31.5 L23 27 L25.5 31 L28 27 L30.5 31.5 L33 27 L35.5 31 L38 27 L40.5 31.5 L43 27 L45.5 31 L48 27Z" fill="#f4ecd8"/></g>' +
       '<path d="M5 27 H51 V52 H5Z" fill="#8a5a2e"/>' +
       '<path d="M5 34 H51 M5 42 H51" stroke="#6e4522" stroke-width="1"/>' +
@@ -292,27 +299,28 @@
     { id: "ghost", name: "Friendly ghost", group: "Enchanted", cost: 200, w: 40, h: 62, glow: [20, 28, 30], glowColor: "200, 220, 255", art:
       at(20, 59) + anim("e-shadow", 0, 3.2) + '<ellipse rx="10" ry="2.2" fill="#000" opacity=".28"/></g></g>' +
       anim("e-haunt", 0, 3.2) +
-        '<path d="M8 46 V22 C8 10 13.5 4 20 4 C26.5 4 32 10 32 22 V46 C30 44 28.6 43 27 44.6 C25.6 46 24 46.4 22.6 44.8 C21.4 43.4 20 43 18.4 44.6 C17 46 15.2 46.2 13.8 44.8 C12.4 43.4 10 43.6 8 46Z" fill="#f4f2ff" fill-opacity=".94"/>' +
+        part("slosh", 20, 10, { a: -7, t: 3.4 }, '<path d="M8 46 V22 C8 10 13.5 4 20 4 C26.5 4 32 10 32 22 V46 C30 44 28.6 43 27 44.6 C25.6 46 24 46.4 22.6 44.8 C21.4 43.4 20 43 18.4 44.6 C17 46 15.2 46.2 13.8 44.8 C12.4 43.4 10 43.6 8 46Z" fill="#f4f2ff" fill-opacity=".94"/>' +
         '<path d="M26 7 C30 10 32 16 32 22 V46 C30 44 28.6 43 27 44.6 L27 22 C27 15 26.6 10 26 7Z" fill="#b8bce8" opacity=".35"/>' +
-        '<path d="M8 28 C5 30 3.6 33 4.4 35 C6 34 7 33 8 33Z M32 28 C35 30 36.4 33 35.6 35 C34 34 33 33 32 33Z" fill="#eceaff"/>' +
-        '<ellipse cx="15.6" cy="20" rx="2" ry="2.8" fill="#2a2440"/><ellipse cx="24.4" cy="20" rx="2" ry="2.8" fill="#2a2440"/>' +
-        '<circle cx="16.2" cy="19" r=".7" fill="#fff"/><circle cx="25" cy="19" r=".7" fill="#fff"/>' +
+        part("sway", 9, 29, { a: 26, t: 2.3 }, '<path d="M9 27 L8 28 C5 30 3.6 33 4.4 35 C6 34 7 33 8 33 L9 33Z" fill="#eceaff"/>') + part("sway", 31, 29, { a: -26, t: 2.7 }, '<path d="M31 27 L32 28 C35 30 36.4 33 35.6 35 C34 34 33 33 32 33 L31 33Z" fill="#eceaff"/>')) +
+        part("glare", 20, 22, { a: 1.9, t: 6.3 }, blink(20, 20, '<ellipse cx="15.6" cy="20" rx="2" ry="2.8" fill="#2a2440"/><ellipse cx="24.4" cy="20" rx="2" ry="2.8" fill="#2a2440"/>' +
+        '<circle cx="16.2" cy="19" r=".7" fill="#fff"/><circle cx="25" cy="19" r=".7" fill="#fff"/>') +
         '<ellipse cx="20" cy="27" rx="2.2" ry="2.8" fill="#2a2440"/>' +
-        '<ellipse cx="12.4" cy="25" rx="2.2" ry="1.2" fill="#ffb3c8" opacity=".6"/><ellipse cx="27.6" cy="25" rx="2.2" ry="1.2" fill="#ffb3c8" opacity=".6"/>' +
+        '<ellipse cx="12.4" cy="25" rx="2.2" ry="1.2" fill="#ffb3c8" opacity=".6"/><ellipse cx="27.6" cy="25" rx="2.2" ry="1.2" fill="#ffb3c8" opacity=".6"/>') +
       "</g>" },
 
     { id: "jellyfish", name: "Jellyfish tank", group: "Enchanted", cost: 250, w: 44, h: 80, glow: [22, 40, 34], glowColor: "255, 140, 220", art:
       '<rect x="6" y="8" width="32" height="64" fill="#0c2f4d" fill-opacity=".85"/>' +
       bubble(12, 66, 1.2, 0, 4) + bubble(31, 64, 1, -2, 5) + bubble(26, 68, 0.8, -3.2, 4.4) +
       at(22, 36) + anim("e-jdrift", 0, 7) + anim("e-jelly", 0, 1.8) +
-        '<path d="M-6 0 C-6 6 -8 10 -5 15 M-2 0 C-2.6 6 0 11 -2 17 M2 0 C2.6 6 0 11 2 17 M6 0 C6 6 8 10 5 15" stroke="#ff9ad8" stroke-width=".9" fill="none" opacity=".75"/>' +
-        '<path d="M-3 0 C-3.6 4 -1.6 7 -2.4 10 M3 0 C3.6 4 1.6 7 2.4 10" stroke="#ffd0ee" stroke-width="1.6" fill="none" opacity=".7" stroke-linecap="round"/>' +
+        part("slosh", 0, 0, { a: 15, t: 3.3 }, '<path d="M-6 0 C-6 6 -8 10 -5 15 M2 0 C2.6 6 0 11 2 17" stroke="#ff9ad8" stroke-width=".9" fill="none" opacity=".75"/>') +
+        part("slosh", 0, 0, { a: 13, t: 3.9 }, '<path d="M-2 0 C-2.6 6 0 11 -2 17 M6 0 C6 6 8 10 5 15" stroke="#ff9ad8" stroke-width=".9" fill="none" opacity=".75"/>') +
+        part("slosh", 0, 0, { a: 10, t: 2.7 }, '<path d="M-3 0 C-3.6 4 -1.6 7 -2.4 10 M3 0 C3.6 4 1.6 7 2.4 10" stroke="#ffd0ee" stroke-width="1.6" fill="none" opacity=".7" stroke-linecap="round"/>') +
         '<path d="M-9 0 C-9 -8 -5 -12 0 -12 C5 -12 9 -8 9 0 C6 -1.2 3 1 0 0 C-3 1 -6 -1.2 -9 0Z" fill="#ff9ad8" fill-opacity=".85"/>' +
         '<path d="M-6 -4 C-5 -8 -3 -10 0 -10.4" stroke="#fff" stroke-opacity=".55" stroke-width="1.2" fill="none" stroke-linecap="round"/>' +
         '<circle cy="-5" r="2.4" fill="#ffe0f4" opacity=".6"/>' +
       "</g></g></g>" +
       at(14, 58) + anim("e-jdrift", -3, 9) + anim("e-jelly", -0.6, 2.1) +
-        '<path d="M-2 0 C-2.4 3 0 5 -1 8 M2 0 C2.4 3 0 5 1 8" stroke="#9adcff" stroke-width=".8" fill="none" opacity=".7"/>' +
+        part("slosh", 0, 0, { a: 14, t: 2.9 }, '<path d="M-2 0 C-2.4 3 0 5 -1 8 M2 0 C2.4 3 0 5 1 8" stroke="#9adcff" stroke-width=".8" fill="none" opacity=".7"/>') +
         '<path d="M-4 0 C-4 -4 -2 -6 0 -6 C2 -6 4 -4 4 0 C2 -.6 -2 -.6 -4 0Z" fill="#9adcff" fill-opacity=".8"/>' +
       "</g></g></g>" +
       '<path d="M9 12 V68" stroke="#fff" stroke-opacity=".2" stroke-width="2"/>' +
@@ -324,7 +332,7 @@
     { id: "star-whale", name: "Star whale", group: "Enchanted", cost: 450, w: 96, h: 76, glow: [44, 40, 52], glowColor: "130, 150, 255", art:
       at(46, 73) + anim("e-shadow", 0, 5) + '<ellipse rx="30" ry="2.6" fill="#000" opacity=".26"/></g></g>' +
       anim("e-swim", 0, 5) +
-        at(74, 38) + anim("e-tail", 0, 2.5) + '<path d="M-2 -3 L14 -14 C18 -16 21 -14 19 -10 L12 0 L20 8 C22 12 18 14 14 12 L-2 4Z" fill="#1d2758"/></g></g>' +
+        at(74, 38) + part("sway", 0, 0, { a: 9, t: 3.8, d: -3.8 }, '<path d="M-3 -4 L8 -6 L10 5 L-3 5Z" fill="#1d2758"/>' + part("sway", 8, 0, { a: 15, t: 3.8, d: -3.1 }, '<path d="M4 -7.1 L14 -14 C18 -16 21 -14 19 -10 L12 0 L20 8 C22 12 18 14 14 12 L4 7Z" fill="#1d2758"/>')) + "</g>" +
         '<path d="M6 40 C6 24 22 14 42 14 C60 14 72 22 78 34 L78 42 C72 56 58 62 42 62 C22 62 6 54 6 40Z" fill="#1f2a5e"/>' +
         '<path d="M10 46 C18 56 32 60 46 59 C58 58 66 54 72 48 C62 52 50 54 40 54 C28 54 18 51 10 46Z" fill="#6f7fc9"/>' +
         '<path d="M14 49 L16 53 M21 52 L22.4 56 M29 54 L29.6 58 M37 55 V59 M45 55 L44.6 59 M53 54 L52 58 M61 52 L59.6 56" stroke="#1f2a5e" stroke-width=".9" opacity=".7"/>' +
@@ -335,8 +343,8 @@
         dots([[28, 40], [44, 44], [62, 34], [18, 34], [66, 44], [30, 30]], 0.6, "#fff", ' class="a-twinkle"') +
         at(48, 20) + '<path class="a-glint" d="M0 -3 L.8 -.8 L3 0 L.8 .8 L0 3 L-.8 .8 L-3 0 L-.8 -.8Z" fill="#fff"/></g>' +
         at(24, 46) + '<path class="a-glint" style="animation-delay:-1.3s" d="M0 -2.4 L.6 -.6 L2.4 0 L.6 .6 L0 2.4 L-.6 .6 L-2.4 0 L-.6 -.6Z" fill="#fff"/></g>' +
-        '<path d="M34 52 C30 60 26 65 19 67 C25 67.6 34 64 41 56Z" fill="#2a367a"/>' +
-        '<circle cx="18" cy="37" r="2.2" fill="#fff"/><circle cx="17.4" cy="37.4" r="1.2" fill="#1a1a3a"/>' +
+        part("sway", 38, 53, { a: 17, t: 3.8 }, '<path d="M34 52 C30 60 26 65 19 67 C25 67.6 34 64 41 56Z" fill="#2a367a"/>') +
+        blink(18, 37, '<circle cx="18" cy="37" r="2.2" fill="#fff"/>' + part("glare", 17.4, 37, { a: 0.6, t: 6.9 }, '<circle cx="17.4" cy="37.4" r="1.2" fill="#1a1a3a"/>')) +
         '<path d="M8 44 C11 46 14 46.6 17 46" stroke="#0f1638" stroke-width="1" fill="none" stroke-linecap="round"/>' +
         at(30, 15) +
           anim("e-spout") +
@@ -349,24 +357,25 @@
     /* ------------------------------------------------------------ animals */
 
     { id: "puppy", name: "Puppy", group: "Animals", w: 52, h: 50, art:
-      at(40, 40) + anim("e-wag", 0, 0.5) + '<path d="M0 0 C3 -3 7 -9 6 -15 C9 -9 8 -3 3 2Z" fill="#c98d52"/><path d="M5.6 -13 C6.6 -14 6.6 -15 6 -15 C7.4 -13 7.6 -11 7.2 -10Z" fill="#fff" opacity=".7"/></g></g>' +
-      '<path d="M15 50 C13 40 17 30 27 28 C37 27 44 33 44 42 V50Z" fill="#c98d52"/>' +
+      at(40, 40) + part("wag", 0, 0, { a: 25, t: 3.6 }, '<path d="M-2 1 L0 0 C3 -3 7 -9 6 -15 C9 -9 8 -3 3 2 L0 4Z" fill="#c98d52"/><path d="M5.6 -13 C6.6 -14 6.6 -15 6 -15 C7.4 -13 7.6 -11 7.2 -10Z" fill="#fff" opacity=".7"/>') + "</g>" +
+      part("breathe", 28, 50, { a: 0.035, t: 1.9 }, '<path d="M15 50 C13 40 17 30 27 28 C37 27 44 33 44 42 V50Z" fill="#c98d52"/>' +
       '<path d="M32 36 C40 34 45 40 44 47 L44 50 H30 C29 44 29 39 32 36Z" fill="#b67a42"/>' +
-      '<path d="M36 50 C34 46 36 43 40 43 C44 43 46 46 45 50Z" fill="#a86f3a"/>' +
+      "") + '<path d="M36 50 C34 46 36 43 40 43 C44 43 46 46 45 50Z" fill="#a86f3a"/>' +
       '<path d="M18 36 H23 V50 H18Z M25 37 H30 V50 H25Z" fill="#d9a066"/>' +
       '<path d="M17 48 H24 V50 H17Z M24 48 H31 V50 H24Z" fill="#f4e6d0"/>' +
       '<path d="M18 30 C20 36 26 38 30 34 C28 40 22 42 18 38Z" fill="#f4e6d0"/>' +
       '<path d="M15 33 C20 35 27 34 30 30" stroke="#c43c3c" stroke-width="2.6" fill="none" stroke-linecap="round"/>' +
-      '<circle cx="22" cy="35.6" r="1.8" fill="#f3cf6a"/>' +
-      '<circle cx="20" cy="20" r="11" fill="#d39a5c"/>' +
-      '<g class="e-ear" style="transform-origin:12px 13px"><path d="M12 12 C7 12 5 18 6 25 C8 27 10 25 11 21Z" fill="#8a5a32"/></g>' +
-      '<path d="M27 12 C32 12 34 18 33 25 C31 27 29 25 28 21Z" fill="#7a4f2a"/>' +
+      part("sway", 22, 33.6, { a: 17, t: 1.2 }, '<circle cx="22" cy="35.6" r="1.8" fill="#f3cf6a"/>') +
+      /* a tilt of the head, and the ears flop after it */
+      part("look", 22, 31, { a: 13, t: 6.1, d: 0 }, part("bob", 0, 0, { a: 0.8, t: 1.9 }, '<circle cx="20" cy="20" r="11" fill="#d39a5c"/>' +
+      part("sway", 12, 13, { a: 7, t: 3.1 }, part("twitch", 12, 13, { a: 22, t: 5.3 }, '<path d="M12 12 C7 12 5 18 6 25 C8 27 10 25 11 21Z" fill="#8a5a32"/>')) +
+      part("sway", 27.6, 13, { a: 9, t: 2.7 }, '<path d="M27 12 C32 12 34 18 33 25 C31 27 29 25 28 21Z" fill="#7a4f2a"/>') +
       '<ellipse cx="14" cy="25" rx="6.4" ry="4.6" fill="#f4e6d0"/>' +
       '<ellipse cx="9.4" cy="22.6" rx="2.4" ry="1.8" fill="#2a1d14"/><circle cx="8.8" cy="22" r=".6" fill="#fff"/>' +
       '<path d="M10 26 C12 28 15 28 17 26.6" stroke="#2a1d14" stroke-width=".9" fill="none" stroke-linecap="round"/>' +
-      '<circle cx="16" cy="18" r="1.8" fill="#2a1d14"/><circle cx="16.6" cy="17.4" r=".6" fill="#fff"/>' +
-      '<circle cx="24" cy="18.6" r="1.6" fill="#2a1d14"/>' +
-      '<path d="M13 10.4 C16 9 22 9 26 11" stroke="#fff" stroke-opacity=".22" stroke-width="1.4" fill="none"/>' },
+      blink(20, 18.3, '<circle cx="16" cy="18" r="1.8" fill="#2a1d14"/><circle cx="16.6" cy="17.4" r=".6" fill="#fff"/>' +
+      '<circle cx="24" cy="18.6" r="1.6" fill="#2a1d14"/>') +
+      '<path d="M13 10.4 C16 9 22 9 26 11" stroke="#fff" stroke-opacity=".22" stroke-width="1.4" fill="none"/>')) },
 
     { id: "hamster", name: "Hamster wheel", group: "Animals", cost: 150, w: 70, h: 66, art:
       '<path d="M35 32 L14 64 M35 32 L56 64" stroke="#8a929c" stroke-width="2.4" stroke-linecap="round"/>' +
@@ -389,34 +398,36 @@
       "</g>" +
       '<circle cx="35" cy="32" r="2.6" fill="#7a828c"/>' +
       at(35, 51) + anim("e-scurry", 0, 0.32) +
-        '<path d="M-6 3 L-8 6 M-2 4 L-3 7 M4 4 L5 7 M7 3 L9 6" stroke="#f0a6a6" stroke-width="1.3" stroke-linecap="round"/>' +
+        [["M-6 2 L-8 6", -6, 2, 0], ["M-2 3 L-3 7", -2, 3, -0.16], ["M4 3 L5 7", 4, 3, -0.08], ["M7 2 L9 6", 7, 2, -0.24]].map(function (l) {
+          return part("run", l[1], l[2], { a: -38, t: 0.32, d: l[3] }, '<path d="' + l[0] + '" stroke="#f0a6a6" stroke-width="1.3" stroke-linecap="round"/>');
+        }).join("") +
         '<ellipse cx="1" cy="-1" rx="10" ry="6.6" fill="#e0a35e"/>' +
         '<path d="M-6 2 C-2 5.6 6 5.6 10 1 C8 4 2 6 -4 5Z" fill="#fbecd6"/>' +
         '<path d="M4 -7 C8 -7 11 -4 11 0 C9 -3 7 -5 4 -5.6Z" fill="#000" opacity=".12"/>' +
-        '<circle cx="-8" cy="-1" r="5.2" fill="#e8ad68"/>' +
+        part("sway", -4, 1, { a: 5, t: 0.64 }, '<circle cx="-8" cy="-1" r="5.2" fill="#e8ad68"/>' +
         '<path d="M-11 2 C-9 3.6 -6 3.6 -4 2" fill="#fbecd6"/>' +
-        '<circle cx="-6" cy="-6.6" r="2" fill="#e0a35e"/><circle cx="-6" cy="-6.6" r="1" fill="#f0a6a6"/>' +
-        '<circle cx="-9.4" cy="-2" r="1.1" fill="#1a120c"/><circle cx="-9.7" cy="-2.3" r=".35" fill="#fff"/>' +
+        part("twitch", -6, -5, { a: 24, t: 3.1 }, '<circle cx="-6" cy="-6.6" r="2" fill="#e0a35e"/><circle cx="-6" cy="-6.6" r="1" fill="#f0a6a6"/>') +
+        blink(-9.4, -2, '<circle cx="-9.4" cy="-2" r="1.1" fill="#1a120c"/><circle cx="-9.7" cy="-2.3" r=".35" fill="#fff"/>') +
         '<circle cx="-13" cy="0" r=".9" fill="#f0a6a6"/>' +
-        '<path d="M-13 1 L-17 0 M-13 1.4 L-16.6 2.4" stroke="#fff" stroke-width=".4" opacity=".8"/>' +
+        part("sway", -13, 1, { a: 12, t: 0.5 }, '<path d="M-13 1 L-17 0 M-13 1.4 L-16.6 2.4" stroke="#fff" stroke-width=".4" opacity=".8"/>')) +
       "</g></g>" },
 
     { id: "aquarium", name: "Aquarium", group: "Animals", cost: 200, w: 92, h: 66, art: (function () {
       function fish(x, y, cls, d, dur, body, fin, stripe) {
         return at(x, y) + anim(cls, d, dur) + '<g class="aq-fish">' +
-          '<path d="M-5 0 L-10 -4 V4Z" fill="' + fin + '"/>' +
+          part("fin", -4.6, 0, { t: 0.5 + dur / 60 }, '<path d="M-5 0 L-10 -4 V4Z" fill="' + fin + '"/>') +
           '<ellipse cx="0" cy="0" rx="6" ry="3.6" fill="' + body + '"/>' +
           (stripe ? '<path d="M-1 -3.4 V3.4 M2 -3 V3" stroke="' + stripe + '" stroke-width="1"/>' : "") +
           '<path d="M-1 -3.4 L1 -6 L3 -3Z" fill="' + fin + '"/>' +
           '<circle cx="3.4" cy="-.8" r=".9" fill="#111"/></g></g></g>';
       }
       return '<rect x="4" y="8" width="84" height="50" fill="#2f7fb0" fill-opacity=".55"/>' +
-        '<rect x="4" y="8" width="84" height="6" fill="#bfe6ff" fill-opacity=".2"/>' +
+        '<rect x="4" y="8" width="84" height="6" fill="#bfe6ff" fill-opacity=".2"/>' + part("slide", 0, 0, { a: 5, t: 5.1 }, '<path d="M12 12 C20 10.6 26 13.4 34 12 M44 12.4 C52 11 60 13.8 68 12.2" stroke="#fff" stroke-opacity=".35" stroke-width="1" fill="none" stroke-linecap="round"/>') +
         '<path d="M4 52 C20 49 40 51 56 49 C70 48 80 50 88 49 V58 H4Z" fill="#e3c98f"/>' +
         '<path d="M62 52 V40 H66 V36 H69 V40 H72 V36 H75 V40 H78 V52Z" fill="#a8a3b0"/><path d="M68 52 V46 C68 44 72 44 72 46 V52Z" fill="#3a3a44"/>' +
-        '<g class="e-sway" style="transform-origin:14px 52px"><path d="M14 52 C11 44 17 38 13 30 C18 36 15 44 16 52Z" fill="#3f9a5a"/></g>' +
-        '<g class="e-sway" style="transform-origin:22px 52px;animation-delay:-1.2s"><path d="M21 52 C19 46 24 42 21 36 C25 41 23 46 24 52Z" fill="#5ab86e"/></g>' +
-        '<g class="e-sway" style="transform-origin:54px 51px;animation-delay:-.6s"><path d="M53 51 C51 44 56 40 53 33 C57 39 55 45 56 51Z" fill="#4aa862"/></g>' +
+        part("slosh", 14, 52, { a: 12, t: 4.3, d: 0 }, '<path d="M14 52 C11 44 17 38 13 30 C18 36 15 44 16 52Z" fill="#3f9a5a"/>') +
+        part("slosh", 22, 52, { a: 14, t: 3.7, d: -1.2 }, '<path d="M21 52 C19 46 24 42 21 36 C25 41 23 46 24 52Z" fill="#5ab86e"/>') +
+        part("slosh", 54, 51, { a: 12, t: 4.9, d: -2 }, '<path d="M53 51 C51 44 56 40 53 33 C57 39 55 45 56 51Z" fill="#4aa862"/>') +
         bubble(70, 34, 1.2, 0, 3) + bubble(73, 30, 0.9, -1, 3.2) + bubble(71, 32, 0.7, -2, 2.8) +
         fish(16, 22, "e-swim1", 0, 9, "#ff8a3d", "#ff6a2a", "#fff") +
         fish(26, 36, "e-swim2", -3, 11, "#ffd23f", "#4a7bd0", "#4a7bd0") +
@@ -431,25 +442,31 @@
 
     { id: "baby-dragon", name: "Blueberry, the baby dragon", group: "Dragons", cost: 350, w: 70, h: 84, art:
       at(36, 81) + anim("e-shadow", 0, 2.4) + '<ellipse rx="14" ry="2.4" fill="#000" opacity=".26"/></g></g>' +
-      anim("e-hover", 0, 2.4) +
-        at(30, 38) + anim("e-flap-back", 0, 0.7) + '<path d="M0 0 L-6 -24 C-10 -20 -16 -20 -20 -22 C-18 -16 -20 -12 -24 -10 C-18 -6 -10 -2 0 0Z" fill="#4f5fb0"/></g></g>' +
-        '<path d="M22 56 C14 60 8 58 6 52 C4 58 6 66 14 66 C20 66 24 62 26 58Z" fill="#6c7ed6"/>' +
-        '<path d="M6 52 L2 48 L8 50Z" fill="#f3cf6a"/>' +
-        '<path d="M24 62 C20 52 24 40 34 38 C44 36 50 44 50 54 C50 62 44 66 36 66 C30 66 26 65 24 62Z" fill="#7d8fe0"/>' +
+      /* hovering: the wings beat, the body lifts on every downstroke, and
+         the head, the tail and the feet follow on behind */
+      anim("e-hover", 0, 2.4) + part("bob", 0, 0, { a: -2, t: 0.7, d: -0.12 },
+        at(30, 38) + part("beat", 0, 0, { a: 30, t: 0.7, d: -0.05, css: "--u:0.2" }, '<path d="M0 0 L-6 -24 C-10 -20 -16 -20 -20 -22 C-18 -16 -20 -12 -24 -10 C-18 -6 -10 -2 0 0Z" fill="#4f5fb0"/>') + "</g>" +
+        chain([
+          { x: 24, y: 58, a: 7, art: '<path d="M26 54 H30 V60 H26Z" fill="#6c7ed6"/>' + babyTail.link(0, 0.66, "#6c7ed6") },
+          { x: 15.4, y: 62, a: 11, art: babyTail.link(0.66, 1.3, "#6c7ed6") },
+          { x: 8.6, y: 60, a: 16, art: babyTail.link(1.3, 2, "#6c7ed6") + '<path d="M6 52 L2 48 L8 50Z" fill="#f3cf6a"/>' }
+        ], { t: 2.4, lag: 0.32 }) +
+        part("breathe", 37, 66, { a: 0.03, t: 2.9 }, '<path d="M24 62 C20 52 24 40 34 38 C44 36 50 44 50 54 C50 62 44 66 36 66 C30 66 26 65 24 62Z" fill="#7d8fe0"/>' +
         '<path d="M32 44 C38 42 44 46 45 54 C45 60 41 63 36 63 C33 63 31 60 31 56 C31 50 31 46 32 44Z" fill="#f6e7c4"/>' +
-        '<path d="M33 49 H44 M32 54 H45 M33 59 H43" stroke="#d9c49a" stroke-width=".8"/>' +
-        '<path d="M28 64 C27 68 28 71 31 71 C33 71 34 68 33 65Z M40 65 C40 69 42 71 44 71 C46 70 46 67 45 64Z" fill="#6c7ed6"/>' +
-        '<path d="M28.6 71 L28 72.6 M31 71 V72.8 M41.6 71 L41 72.6 M44 70.6 L44.4 72.4" stroke="#f4efe4" stroke-width=".9" stroke-linecap="round"/>' +
-        '<path d="M44 44 C48 46 50 49 49 52 C47 51 45 49 44 47Z" fill="#6c7ed6"/>' +
+        '<path d="M33 49 H44 M32 54 H45 M33 59 H43" stroke="#d9c49a" stroke-width=".8"/>') +
+        part("sway", 31, 64, { a: 13, t: 2.4, d: -2 }, '<path d="M28 63 C27 68 28 71 31 71 C33 71 34 68 33 64Z" fill="#6c7ed6"/><path d="M28.6 71 L28 72.6 M31 71 V72.8" stroke="#f4efe4" stroke-width=".9" stroke-linecap="round"/>') +
+        part("sway", 42, 64, { a: 13, t: 2.4, d: -1.7 }, '<path d="M40 64 C40 69 42 71 44 71 C46 70 46 67 45 63Z" fill="#6c7ed6"/><path d="M41.6 71 L41 72.6 M44 70.6 L44.4 72.4" stroke="#f4efe4" stroke-width=".9" stroke-linecap="round"/>') +
+        part("sway", 44, 45, { a: 15, t: 2.1 }, '<path d="M44 44 C48 46 50 49 49 52 C47 51 45 49 44 47Z" fill="#6c7ed6"/>') +
+        part("sway", 42, 38, { a: 4, t: 2.4, d: -1.9 }, part("look", 42, 37, { a: 9, t: 7.3 },
         '<path d="M36 18 C33 13 32 10 33 6 C35 9 37 12 40 15Z M48 15 C49 10 51 7 54 6 C53 10 52 13 50 17Z" fill="#f3e3c2"/>' +
         '<path d="M30 28 C30 18 36 13 44 13 C52 13 57 18 58 24 C62 25 64 28 63 31 C62 35 58 36 54 35 C50 38 44 39 38 38 C33 37 30 33 30 28Z" fill="#8597e6"/>' +
         '<path d="M50 34 C54 35.4 58 35.6 61 34" stroke="#4f5fb0" stroke-width=".9" fill="none" stroke-linecap="round"/>' +
         '<circle cx="60" cy="28" r=".8" fill="#4f5fb0"/>' +
-        '<ellipse cx="46" cy="25" rx="4" ry="4.6" fill="#fff"/><circle cx="47.4" cy="25.6" r="2.6" fill="#2a2440"/><circle cx="48.2" cy="24.6" r=".9" fill="#fff"/>' +
+        blink(46, 25.4, '<ellipse cx="46" cy="25" rx="4" ry="4.6" fill="#fff"/>' + part("glare", 47, 25, { a: 0.9, t: 5.9 }, '<circle cx="47.4" cy="25.6" r="2.6" fill="#2a2440"/><circle cx="48.2" cy="24.6" r=".9" fill="#fff"/>')) +
         '<ellipse cx="40" cy="31" rx="2.4" ry="1.3" fill="#ff9ab4" opacity=".6"/>' +
-        '<path d="M33 22 C35 17 39 15 44 15" stroke="#fff" stroke-opacity=".25" stroke-width="1.4" fill="none" stroke-linecap="round"/>' +
-        at(36, 40) + anim("e-flap", 0, 0.7) + '<path d="M0 0 L-4 -28 C-9 -24 -15 -25 -19 -27 C-17 -20 -19 -15 -24 -13 C-17 -8 -9 -3 0 0Z" fill="#9aaaf0"/>' +
-          '<path d="M-4 -28 L-12 -14 M-4 -28 L-6 -10" stroke="#6c7ed6" stroke-width=".9" fill="none"/></g></g>' +
+        '<path d="M33 22 C35 17 39 15 44 15" stroke="#fff" stroke-opacity=".25" stroke-width="1.4" fill="none" stroke-linecap="round"/>')) +
+        at(36, 40) + part("beat", 0, 0, { a: 40, t: 0.7, d: 0, css: "--u:0.12" }, '<path d="M0 0 L-4 -28 C-9 -24 -15 -25 -19 -27 C-17 -20 -19 -15 -24 -13 C-17 -8 -9 -3 0 0Z" fill="#9aaaf0"/>' +
+          '<path d="M-4 -28 L-12 -14 M-4 -28 L-6 -10" stroke="#6c7ed6" stroke-width=".9" fill="none"/>') + "</g>") +
       "</g>" }
   ];
 

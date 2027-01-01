@@ -23,6 +23,8 @@
 (function (root) {
   var SV = root.SV = root.SV || {};
 
+  var G = SV.rig, part = G.part, chain = G.chain, ribbon = G.ribbon, blink = G.blink;
+
   /* The first six fill in from decor-enchanted.js, decor-worlds.js and
      decor-rare.js (and decor-enchanted.js adds to Dragons and Animals). */
   var GROUPS = ["Enchanted", "Dragons", "Wizardry", "Faerie", "Legends", "Rare", "Plants", "Cozy", "Curios", "Art", "Animals", "Bookish", "Seasonal"];
@@ -394,89 +396,122 @@
 
     /* ----------------------------------------------------------- animals */
 
-    { id: "sleeping-cat", name: "Sleeping cat", group: "Animals", w: 100, h: 48, art:
-      '<path d="M14 48 C6 48 4 38 10 30 C18 18 40 12 60 14 C80 16 94 26 94 38 C94 44 90 48 84 48Z" fill="#d9883f"/>' +
-      '<path d="M52 16 C50 22 52 28 54 30 M64 15 C62 22 64 28 66 31 M76 18 C74 24 76 30 78 33" stroke="#b8672a" stroke-width="2.5" fill="none" stroke-linecap="round"/>' +
-      '<path d="M30 46 C44 50 72 50 86 42 C90 40 93 42 91 45 C80 52 44 54 28 48Z" fill="#c4742f"/>' +
-      '<path d="M8 44 C2 40 2 28 10 24 L12 14 L19 22 C23 21 27 21 31 22 L37 15 L37 27 C41 32 40 42 34 46 C26 49 14 48 8 44Z" fill="#e09450"/>' +
-      '<path d="M13 18 L17 23 L13 24Z M35 19 L35 26 L31 23Z" fill="#f0b9a0"/>' +
-      '<path d="M14 34 C16 36 19 36 21 34 M26 34 C28 36 31 36 33 34" stroke="#5a3418" stroke-width="1.4" fill="none" stroke-linecap="round"/>' +
-      '<path d="M22.5 38 L24 39.5 L25.5 38Z" fill="#c76a6a"/>' +
-      '<path d="M20 27 C22 25 26 25 28 27" stroke="#c4742f" stroke-width="1.5" fill="none"/>' },
+    { id: "sleeping-cat", name: "Sleeping cat", group: "Animals", w: 100, h: 48, art: (function () {
+      var tail = ribbon("86 42 72 50 44 50 30 46", "91 45 80 52 44 54 28 48");
+      return part("breathe", 56, 48, { a: 0.09, t: 5, d: 0 }, '<path d="M14 48 C6 48 4 38 10 30 C18 18 40 12 60 14 C80 16 94 26 94 38 C94 44 90 48 84 48Z" fill="#d9883f"/>' +
+          '<path d="M52 16 C50 22 52 28 54 30 M64 15 C62 22 64 28 66 31 M76 18 C74 24 76 30 78 33" stroke="#b8672a" stroke-width="2.5" fill="none" stroke-linecap="round"/>') +
+        '<path d="M86 42 C90 40 93 42 91 45 L84 47 L82 44Z" fill="#c4742f"/>' + tail.link(0, 0.52, "#c4742f") +
+        chain([{ x: 58, y: 50, a: 5, art: tail.link(0.52, 0.76, "#c4742f") }, { x: 43.5, y: 50.2, a: 15, art: tail.link(0.76, 1, "#c4742f") }], { t: 6.7, kind: "swish", lag: 0.18 }) +
+        part("bob", 0, 0, { a: 1.3, t: 5, d: -0.4 },
+          part("twitch", 15, 24, { a: -16, t: 7.9 }, '<path d="M10 24 L12 14 L19 22 L18 27 L10 28Z" fill="#e09450"/><path d="M13 18 L17 23 L13 24Z" fill="#f0b9a0"/>') +
+          part("twitch", 34, 25, { a: 18, t: 5.9 }, '<path d="M31 22 L37 15 L37 27 L34 30 L30 27Z" fill="#e09450"/><path d="M35 19 L35 26 L31 23Z" fill="#f0b9a0"/>') +
+          '<path d="M8 44 C2 40 2 28 10 24 L19 22 C23 21 27 21 31 22 L37 27 C41 32 40 42 34 46 C26 49 14 48 8 44Z" fill="#e09450"/>' +
+          '<path d="M14 24.3 L17 23 L13 24Z M35 25.2 L35 26 L33.4 24.6Z" fill="#f0b9a0"/>' +
+          '<path d="M14 34 C16 36 19 36 21 34 M26 34 C28 36 31 36 33 34" stroke="#5a3418" stroke-width="1.4" fill="none" stroke-linecap="round"/>' +
+          '<path d="M22.5 38 L24 39.5 L25.5 38Z" fill="#c76a6a"/>' +
+          '<path d="M20 27 C22 25 26 25 28 27" stroke="#c4742f" stroke-width="1.5" fill="none"/>');
+    })() },
 
     { id: "black-cat", name: "Black cat", group: "Animals", w: 44, h: 76, art:
-      '<path d="M33 74 C42 74 44 66 40 60" stroke="#232120" stroke-width="4" fill="none" stroke-linecap="round"/>' +
-      '<path d="M10 76 C6 76 6 70 8 62 C10 50 12 42 16 36 C14 30 14 24 16 18 L14 6 L22 14 C24 13 28 13 30 14 L36 6 L35 18 C37 24 36 30 34 34 C38 42 40 54 38 66 C38 72 36 76 32 76Z" fill="#232120"/>' +
-      '<path d="M16 36 C12 44 10 56 9 66 M16 18 C14.5 24 14.5 30 16 36" stroke="#4a4643" stroke-width="1.8" fill="none"/>' +
-      '<ellipse cx="21" cy="24" rx="2.3" ry="2.9" fill="#e8c75a"/><ellipse cx="29" cy="24" rx="2.3" ry="2.9" fill="#e8c75a"/>' +
-      '<path d="M21 22 V26 M29 22 V26" stroke="#232120" stroke-width="1"/>' +
-      '<path d="M24 28.5 L25 29.5 L26 28.5Z" fill="#c97a8a"/>' },
+      chain([
+        { x: 34, y: 74, a: 7, art: '<path d="M33 74 C37.5 74 40.25 72 41.4 69.3" stroke="#232120" stroke-width="4" fill="none" stroke-linecap="round"/>' },
+        { x: 41.4, y: 69.3, a: 30, art: '<path d="M41.4 69.3 C42.5 66.5 42 63 40 60" stroke="#232120" stroke-width="4" fill="none" stroke-linecap="round"/>' }
+      ], { t: 3.9, lag: 0.5 }) +
+      part("breathe", 22, 76, { a: 0.03, t: 4.1 },
+        '<path d="M10 76 C6 76 6 70 8 62 C10 50 12 42 16 36 L34 34 C38 42 40 54 38 66 C38 72 36 76 32 76Z" fill="#232120"/>' +
+        '<path d="M16 36 C12 44 10 56 9 66" stroke="#4a4643" stroke-width="1.8" fill="none"/>' +
+        part("look", 25, 37, { a: 7, t: 9.3 },
+          part("twitch", 18, 18, { a: -14, t: 6.1 }, '<path d="M15.6 22 L16 18 L14 6 L22 14 L22 20Z" fill="#232120"/>') +
+          part("twitch", 32, 18, { a: 14, t: 7.7 }, '<path d="M30 20 L30 14 L36 6 L35 18 L35.4 22Z" fill="#232120"/>') +
+          '<path d="M16 36 C14 30 14 24 16 18 L22 14 C24 13 28 13 30 14 L35 18 C37 24 36 30 34 34 C33 40 18 41 16 36Z" fill="#232120"/>' +
+          '<path d="M16 18 C14.5 24 14.5 30 16 36" stroke="#4a4643" stroke-width="1.8" fill="none"/>' +
+          blink(25, 24, '<ellipse cx="21" cy="24" rx="2.3" ry="2.9" fill="#e8c75a"/><ellipse cx="29" cy="24" rx="2.3" ry="2.9" fill="#e8c75a"/>' +
+            part("glare", 25, 24, { a: 0.9, t: 5.3 }, '<path d="M21 22 V26 M29 22 V26" stroke="#232120" stroke-width="1"/>')) +
+          '<path d="M24 28.5 L25 29.5 L26 28.5Z" fill="#c97a8a"/>')) },
 
+    /* Its head turns on its body: the tufts behind and the face in front, together. */
     { id: "owl", name: "Owl", group: "Animals", w: 44, h: 56, art:
-      '<path d="M8 12 L6 2 L15 8Z M36 12 L38 2 L29 8Z" fill="#8a6440"/>' +
-      '<path d="M22 4 C34 4 40 14 40 28 C40 44 34 56 22 56 C10 56 4 44 4 28 C4 14 10 4 22 4Z" fill="#8a6440"/>' +
-      '<path d="M22 26 C31 26 34 34 34 42 C34 50 29 55 22 55 C15 55 10 50 10 42 C10 34 13 26 22 26Z" fill="#d9c09a"/>' +
-      '<path d="M17 36 l2 2 l2 -2 M23 36 l2 2 l2 -2 M14 42 l2 2 l2 -2 M20 42 l2 2 l2 -2 M26 42 l2 2 l2 -2 M17 48 l2 2 l2 -2 M23 48 l2 2 l2 -2" stroke="#a88758" stroke-width="1" fill="none"/>' +
-      '<path d="M5 30 C4 40 8 50 12 52 C10 44 10 36 12 28Z M39 30 C40 40 36 50 32 52 C34 44 34 36 32 28Z" fill="#6e4e30"/>' +
-      '<circle cx="15" cy="19" r="7" fill="#efe2c8"/><circle cx="29" cy="19" r="7" fill="#efe2c8"/>' +
-      '<circle cx="15" cy="19" r="4" fill="#e8b23c"/><circle cx="29" cy="19" r="4" fill="#e8b23c"/>' +
-      '<circle cx="15" cy="19" r="2" fill="#1e1a16"/><circle cx="29" cy="19" r="2" fill="#1e1a16"/>' +
-      '<path d="M20 24 L22 29 L24 24Z" fill="#c98a2b"/>' +
+      part("look", 22, 24, { a: 15, t: 8.2, d: -1 }, '<path d="M8 12 L6 2 L15 8Z M36 12 L38 2 L29 8Z" fill="#8a6440"/><path d="M8 12 L15 8 L22 14 L29 8 L36 12 L30 20 H14Z" fill="#8a6440"/>') +
+      part("breathe", 22, 56, { a: 0.03, t: 3.7 },
+        '<path d="M22 4 C34 4 40 14 40 28 C40 44 34 56 22 56 C10 56 4 44 4 28 C4 14 10 4 22 4Z" fill="#8a6440"/>' +
+        '<path d="M22 26 C31 26 34 34 34 42 C34 50 29 55 22 55 C15 55 10 50 10 42 C10 34 13 26 22 26Z" fill="#d9c09a"/>' +
+        '<path d="M17 36 l2 2 l2 -2 M23 36 l2 2 l2 -2 M14 42 l2 2 l2 -2 M20 42 l2 2 l2 -2 M26 42 l2 2 l2 -2 M17 48 l2 2 l2 -2 M23 48 l2 2 l2 -2" stroke="#a88758" stroke-width="1" fill="none"/>' +
+        part("twitch", 8, 30, { a: 13, t: 9.1 }, '<path d="M5 30 C4 40 8 50 12 52 C10 44 10 36 12 28Z" fill="#6e4e30"/>') + part("twitch", 36, 30, { a: -13, t: 9.1, d: -3.1 }, '<path d="M39 30 C40 40 36 50 32 52 C34 44 34 36 32 28Z" fill="#6e4e30"/>')) +
+      part("look", 22, 24, { a: 15, t: 8.2, d: -1 }, part("glare", 22, 19, { a: 1.8, t: 8.2, d: -1.2 },
+        '<circle cx="15" cy="19" r="7" fill="#efe2c8"/><circle cx="29" cy="19" r="7" fill="#efe2c8"/>' +
+        blink(22, 19, '<circle cx="15" cy="19" r="4" fill="#e8b23c"/><circle cx="29" cy="19" r="4" fill="#e8b23c"/>' +
+          '<circle cx="15" cy="19" r="2" fill="#1e1a16"/><circle cx="29" cy="19" r="2" fill="#1e1a16"/>', 5.7) +
+        '<path d="M20 24 L22 29 L24 24Z" fill="#c98a2b"/>')) +
       '<path d="M16 55 h4 M24 55 h4" stroke="#c98a2b" stroke-width="2"/>' },
 
-    { id: "dinosaur", name: "Dinosaur", group: "Animals", w: 78, h: 58, art:
-      '<rect x="20" y="44" width="8" height="14" rx="2" fill="#5a925a"/><rect x="44" y="44" width="8" height="14" rx="2" fill="#5a925a"/>' +
-      '<path d="M2 40 C14 40 22 32 34 30 C46 28 56 32 60 38 C62 42 60 46 56 48 H18 C12 46 6 44 2 40Z" fill="#6aa36a"/>' +
-      '<path d="M52 36 C56 26 58 14 62 8 C64 4 70 2 74 5 C77 7 76 11 72 11 C68 11 66 14 65 18 C63 26 62 34 60 40Z" fill="#6aa36a"/>' +
-      '<rect x="30" y="44" width="8" height="14" rx="2" fill="#6aa36a"/><rect x="52" y="44" width="8" height="14" rx="2" fill="#6aa36a"/>' +
-      '<circle cx="70" cy="6.5" r="1.3" fill="#1e1a16"/>' +
-      dots([[34, 35], [44, 33], [40, 40], [50, 39]], 2.2, "#8fc18a") +
-      '<path d="M18 48 H56 C58 47 60 45 60 42 C50 46 30 46 18 46Z" fill="#000" opacity=".12"/>' },
+    { id: "dinosaur", name: "Dinosaur", group: "Animals", w: 78, h: 58, art: (function () {
+      var g = "#6aa36a", neck = ribbon("52 36 56 26 58 14 62 8", "60 40 62 34 63 26 65 18"), tail = ribbon("34 30 22 32 14 40 2 40", "34 48 22 49 10 46.5 2 40");
+      function p(d) { return '<path d="' + d + '" fill="' + g + '"/>'; }
+      return '<rect x="20" y="44" width="8" height="14" rx="2" fill="#5a925a"/><rect x="44" y="44" width="8" height="14" rx="2" fill="#5a925a"/>' +
+        chain([{ x: 22.6, y: 40.6, a: 5, art: tail.knuckle(0.34, g) + tail.link(0.34, 0.58, g) }, { x: 14.3, y: 41.6, a: 9, art: tail.link(0.58, 0.8, g) }, { x: 7.8, y: 41.4, a: 14, art: tail.link(0.8, 1, g) }], { t: 4.9, lag: 0.45 }) +
+        part("breathe", 40, 50, { a: 0.045, t: 4.3 }, p(tail.strip(0, 0.36)) + p("M31 31 L34 30 C46 28 56 32 60 38 C62 42 60 46 56 48 H30Z") +
+          dots([[34, 35], [44, 33], [40, 40], [50, 39]], 2.2, "#8fc18a") +
+          '<path d="M21 47.8 L30 48 H56 C58 47 60 45 60 42 C50 46 30 46 21 46.2Z" fill="#000" opacity=".12"/>') +
+        chain([
+          { x: 56, y: 38, a: 3.4, art: neck.link(0, 0.42, g) },
+          { x: 59, y: 26.4, a: 5, art: neck.link(0.42, 0.78, g) },
+          { x: 61.7, y: 16.6, a: 6, art: neck.link(0.78, 1, g) + neck.knuckle(1, g) + part("look", 64, 12, { a: 9, t: 9.7 }, p("M62 8 C64 4 70 2 74 5 C77 7 76 11 72 11 C68 11 66 14 65 18 L61 14Z") + blink(70, 6.5, '<circle cx="70" cy="6.5" r="1.3" fill="#1e1a16"/>')) }
+        ], { t: 6.3, lag: 0.5 }) +
+        '<rect x="30" y="44" width="8" height="14" rx="2" fill="#6aa36a"/><rect x="52" y="44" width="8" height="14" rx="2" fill="#6aa36a"/>';
+    })() },
 
     { id: "duck", name: "Rubber duck", group: "Animals", w: 44, h: 40, art:
-      '<path d="M4 26 C4 20 10 18 16 20 C22 22 30 20 36 18 C40 22 42 28 40 33 C38 38 30 40 20 40 C10 40 4 34 4 26Z" fill="#f2c230"/>' +
-      '<circle cx="28" cy="12" r="10" fill="#f2c230"/>' +
-      '<path d="M37 12 C42 11 44 13 43 15 C41 17 38 17 36 16Z" fill="#e8732f"/>' +
-      '<circle cx="31" cy="9" r="1.8" fill="#1e1a16"/><circle cx="31.6" cy="8.4" r=".6" fill="#fff"/>' +
-      '<path d="M12 26 C16 22 24 24 26 28 C22 32 16 32 12 26Z" fill="#e0ac1c"/>' +
-      '<ellipse cx="23" cy="7" rx="3" ry="2" fill="#fff" opacity=".4"/>' +
-      '<path d="M8 36 C16 40 30 40 38 35" stroke="#000" stroke-width="2" fill="none" opacity=".1"/>' },
+      part("sway", 22, 42, { a: 5, t: 3.3, d: 0 },
+        '<path d="M4 26 C4 20 10 18 16 20 C22 22 30 20 36 18 C40 22 42 28 40 33 C38 38 30 40 20 40 C10 40 4 34 4 26Z" fill="#f2c230"/>' +
+        part("sway", 28, 21, { a: 6, t: 3.3, d: -2.8 }, part("look", 28, 20, { a: 8, t: 7.9 },
+          '<circle cx="28" cy="12" r="10" fill="#f2c230"/>' +
+          '<path d="M37 12 C42 11 44 13 43 15 C41 17 38 17 36 16Z" fill="#e8732f"/>' +
+          blink(31, 9, '<circle cx="31" cy="9" r="1.8" fill="#1e1a16"/><circle cx="31.6" cy="8.4" r=".6" fill="#fff"/>') +
+          '<ellipse cx="23" cy="7" rx="3" ry="2" fill="#fff" opacity=".4"/>')) +
+        part("twitch", 25, 27, { a: 18, t: 5.1 }, '<path d="M12 26 C16 22 24 24 26 28 C22 32 16 32 12 26Z" fill="#e0ac1c"/>') +
+        '<path d="M8 36 C16 40 30 40 38 35" stroke="#000" stroke-width="2" fill="none" opacity=".1"/>') },
 
     { id: "teddy", name: "Teddy bear", group: "Animals", w: 56, h: 64, art:
-      '<circle cx="15" cy="9" r="7" fill="#a0703f"/><circle cx="41" cy="9" r="7" fill="#a0703f"/>' +
-      '<circle cx="15" cy="9" r="3.5" fill="#d6aa7a"/><circle cx="41" cy="9" r="3.5" fill="#d6aa7a"/>' +
-      '<ellipse cx="11" cy="40" rx="6" ry="9" fill="#93653a" transform="rotate(25 11 40)"/>' +
-      '<ellipse cx="45" cy="40" rx="6" ry="9" fill="#93653a" transform="rotate(-25 45 40)"/>' +
-      '<ellipse cx="28" cy="44" rx="16" ry="16" fill="#a0703f"/>' +
-      '<ellipse cx="28" cy="46" rx="9" ry="10" fill="#d6aa7a"/>' +
+      part("wave", 16, 34, { a: 96, t: 7.5 }, '<ellipse cx="11" cy="40" rx="6" ry="9" fill="#93653a" transform="rotate(25 11 40)"/>') +
+      part("sway", 40, 34, { a: 6, t: 4.7 }, '<ellipse cx="45" cy="40" rx="6" ry="9" fill="#93653a" transform="rotate(-25 45 40)"/>') +
+      part("breathe", 28, 62, { a: 0.03, t: 4.4 }, '<ellipse cx="28" cy="44" rx="16" ry="16" fill="#a0703f"/><ellipse cx="28" cy="46" rx="9" ry="10" fill="#d6aa7a"/>') +
       '<ellipse cx="15" cy="57" rx="8" ry="7" fill="#93653a"/><ellipse cx="41" cy="57" rx="8" ry="7" fill="#93653a"/>' +
       '<ellipse cx="15" cy="58" rx="4.5" ry="4" fill="#d6aa7a"/><ellipse cx="41" cy="58" rx="4.5" ry="4" fill="#d6aa7a"/>' +
-      '<circle cx="28" cy="20" r="14" fill="#a87843"/>' +
-      '<ellipse cx="28" cy="25" rx="6" ry="4.5" fill="#d6aa7a"/>' +
-      '<ellipse cx="28" cy="23" rx="2" ry="1.4" fill="#2a1e16"/>' +
-      '<path d="M28 24.5 V27 M26 27.5 C27 28.5 29 28.5 30 27.5" stroke="#2a1e16" stroke-width=".9" fill="none"/>' +
-      '<circle cx="22.5" cy="17" r="1.6" fill="#2a1e16"/><circle cx="33.5" cy="17" r="1.6" fill="#2a1e16"/>' +
+      part("sway", 28, 34, { a: 3, t: 5.3 }, part("look", 28, 33, { a: 9, t: 8.8 },
+        '<circle cx="15" cy="9" r="7" fill="#a0703f"/><circle cx="41" cy="9" r="7" fill="#a0703f"/>' +
+        '<circle cx="15" cy="9" r="3.5" fill="#d6aa7a"/><circle cx="41" cy="9" r="3.5" fill="#d6aa7a"/>' +
+        '<circle cx="28" cy="20" r="14" fill="#a87843"/>' +
+        '<ellipse cx="28" cy="25" rx="6" ry="4.5" fill="#d6aa7a"/>' +
+        '<ellipse cx="28" cy="23" rx="2" ry="1.4" fill="#2a1e16"/>' +
+        '<path d="M28 24.5 V27 M26 27.5 C27 28.5 29 28.5 30 27.5" stroke="#2a1e16" stroke-width=".9" fill="none"/>' +
+        blink(28, 17, '<circle cx="22.5" cy="17" r="1.6" fill="#2a1e16"/><circle cx="33.5" cy="17" r="1.6" fill="#2a1e16"/>'))) +
       '<path d="M22 33 L28 36 L22 39Z M34 33 L28 36 L34 39Z" fill="#c4553b"/><circle cx="28" cy="36" r="1.6" fill="#a8432e"/>' },
 
     { id: "fishbowl", name: "Goldfish bowl", group: "Animals", w: 64, h: 60, art:
-      '<path d="M4 30 H60 C61 33 62 35 62 38 C62 51 50 59 32 59 C14 59 3 51 3 38 C3 35 3 33 4 30Z" fill="#5a9ab5" opacity=".45"/>' +
+      part("sway", 32, 38, { a: 2.6, t: 4.6 }, '<path d="M4 30 H60 C61 33 62 35 62 38 C62 51 50 59 32 59 C14 59 3 51 3 38 C3 35 3 33 4 30Z" fill="#5a9ab5" opacity=".45"/>') +
       '<path d="M10 52 C16 50 22 54 28 52 C34 50 40 54 46 52 C50 51 54 52 56 50 C52 56 44 59 32 59 C22 59 14 56 10 52Z" fill="#c9b48c"/>' +
-      '<path d="M50 52 C46 44 54 40 50 32 M54 52 C52 46 58 42 56 36" stroke="#4f8a4f" stroke-width="2" fill="none"/>' +
-      '<path d="M26 40 L19 35 L20 40 L19 45Z" fill="#f2a24e"/><path d="M26 40 C30 34 40 34 44 40 C40 46 30 46 26 40Z" fill="#ef8a2f"/>' +
-      '<circle cx="40" cy="39" r="1.2" fill="#1e1a16"/>' +
-      '<circle cx="46" cy="30" r="1.4" fill="none" stroke="#fff" stroke-width=".7" opacity=".7"/><circle cx="48" cy="24" r="1" fill="none" stroke="#fff" stroke-width=".7" opacity=".7"/>' +
+      part("slosh", 50, 52, { a: 11, t: 4.1 }, '<path d="M50 52 C46 44 54 40 50 32" stroke="#4f8a4f" stroke-width="2" fill="none"/>') + part("slosh", 54, 52, { a: 11, t: 4.9 }, '<path d="M54 52 C52 46 58 42 56 36" stroke="#4f8a4f" stroke-width="2" fill="none"/>') +
+      part("roam", 32, 40, { a: 11, t: 9 }, part("sway", 34, 40, { a: 5, t: 2.3 },
+        part("fin", 27, 40, { t: 0.62 }, '<path d="M28 40 L19 35 L20 40 L19 45Z" fill="#f2a24e"/>') + '<path d="M26 40 C30 34 40 34 44 40 C40 46 30 46 26 40Z" fill="#ef8a2f"/>' +
+        '<circle cx="40" cy="39" r="1.2" fill="#1e1a16"/>')) +
+      part("bubble", 46, 30, { t: 3.4 }, '<circle cx="46" cy="30" r="1.4" fill="none" stroke="#fff" stroke-width=".7" opacity=".7"/>') + part("bubble", 48, 28, { t: 4.3 }, '<circle cx="48" cy="24" r="1" fill="none" stroke="#fff" stroke-width=".7" opacity=".7"/>') +
       '<path d="M16 6 H48 C48 10 46 12 44 13 C56 18 62 28 62 38 C62 51 50 60 32 60 C14 60 2 51 2 38 C2 28 8 18 20 13 C18 12 16 10 16 6Z" fill="#d2ebf0" fill-opacity=".16" stroke="#fff" stroke-opacity=".45" stroke-width="1"/>' +
       '<path d="M10 28 C8 34 8 40 11 46" stroke="#fff" stroke-width="2" fill="none" opacity=".35"/>' },
 
-    { id: "elephant", name: "Elephant", group: "Animals", w: 68, h: 54, art:
-      '<path d="M62 28 C66 32 66 36 64 40" stroke="#8e9399" stroke-width="2" fill="none"/>' +
-      '<rect x="26" y="38" width="8" height="16" rx="2" fill="#7d8288"/><rect x="48" y="38" width="8" height="16" rx="2" fill="#7d8288"/>' +
-      '<path d="M18 22 C26 14 50 14 58 22 C64 28 64 38 60 42 H20 C16 38 14 28 18 22Z" fill="#8e9399"/>' +
-      '<rect x="20" y="38" width="8" height="16" rx="2" fill="#8e9399"/><rect x="52" y="38" width="8" height="16" rx="2" fill="#8e9399"/>' +
-      '<path d="M22 20 C14 14 4 18 4 28 C4 34 6 38 8 42 C9 46 8 50 5 52 C9 54 13 50 13 44 C13 40 12 36 14 34 C18 36 22 34 24 30Z" fill="#9aa0a6"/>' +
-      '<path d="M15 18 C23 14 31 20 29 30 C27 36 19 36 17 32 C15 28 13 22 15 18Z" fill="#848a90"/>' +
-      '<circle cx="10" cy="26" r="1.3" fill="#1e1a16"/>' +
-      '<path d="M9 34 C11 38 15 38 17 36" stroke="#f1ebde" stroke-width="2" fill="none" stroke-linecap="round"/>' },
+    { id: "elephant", name: "Elephant", group: "Animals", w: 68, h: 54, art: (function () {
+      var trunk = ribbon("4 28 4 34 6 38 8 42 9 46 8 50 5 52", "14 34 12 36 13 40 13 44 13 50 9 54 5 52");
+      function p(a, b) { return trunk.link(a, b, "#9aa0a6"); }
+      return part("swish", 62, 28, { a: 24, t: 5.6 }, '<path d="M62 28 C66 32 66 36 64 40" stroke="#8e9399" stroke-width="2" fill="none"/>') +
+        '<rect x="26" y="38" width="8" height="16" rx="2" fill="#7d8288"/><rect x="48" y="38" width="8" height="16" rx="2" fill="#7d8288"/>' +
+        part("breathe", 40, 48, { a: 0.035, t: 4.9 }, '<path d="M18 22 C26 14 50 14 58 22 C64 28 64 38 60 42 H20 C16 38 14 28 18 22Z" fill="#8e9399"/>') +
+        '<rect x="20" y="38" width="8" height="16" rx="2" fill="#8e9399"/><rect x="52" y="38" width="8" height="16" rx="2" fill="#8e9399"/>' +
+        part("sway", 24, 26, { a: 3.4, t: 6.7 },
+          chain([{ x: 9, y: 31, a: 6, art: p(0, 0.5) }, { x: 9.2, y: 38, a: 9, art: p(0.5, 1) }, { x: 10.5, y: 43, a: 13, art: p(1, 1.5) }, { x: 10, y: 48.6, a: 18, art: p(1.5, 2) }], { t: 4.4, lag: 0.42 }) +
+          '<path d="M22 20 C14 14 4 18 4 28 L4.2 30 L13 35 L14 34 C18 36 22 34 24 30Z" fill="#9aa0a6"/>' +
+          part("fan", 16, 22, { t: 5.9 }, '<path d="M15 18 C23 14 31 20 29 30 C27 36 19 36 17 32 C15 28 13 22 15 18Z" fill="#848a90"/>') +
+          blink(10, 26, '<circle cx="10" cy="26" r="1.3" fill="#1e1a16"/>') +
+          '<path d="M9 34 C11 38 15 38 17 36" stroke="#f1ebde" stroke-width="2" fill="none" stroke-linecap="round"/>');
+    })() },
 
     /* ----------------------------------------------------------- bookish */
 
@@ -584,14 +619,17 @@
       '<rect x="8" y="44" width="30" height="4" rx="1" fill="#8a5a34"/><path d="M6 58 L9 47 H37 L40 58Z" fill="#6b4426"/>' },
 
     { id: "bunny", name: "Bunny", group: "Seasonal", w: 42, h: 58, art:
-      '<circle cx="5" cy="46" r="4" fill="#fbf8f3"/>' +
-      '<path d="M8 58 C2 58 2 48 6 40 C10 32 18 28 26 30 C34 32 38 40 38 48 C38 54 36 58 32 58Z" fill="#efe9df"/>' +
-      '<path d="M29 17 C29 8 32 1 35 2 C38 4 34 12 31 18Z" fill="#e6dfd3"/>' +
-      '<path d="M24 17 C20 8 20 0 24 1 C27 2 28 10 27 17Z" fill="#f4efe6"/><path d="M24 15 C22 9 22 4 24 4 C25.5 5 26 10 25.8 15Z" fill="#eab5b5"/>' +
-      '<ellipse cx="27" cy="24" rx="9" ry="8" fill="#f4efe6"/>' +
-      '<circle cx="30" cy="22" r="1.3" fill="#3a2a22"/><circle cx="35.5" cy="25" r="1" fill="#d98a8a"/>' +
-      '<path d="M30 40 C34 44 36 50 34 56" stroke="#000" stroke-width="2" fill="none" opacity=".05"/>' +
-      '<ellipse cx="30" cy="57" rx="7" ry="2" fill="#e2dbcf"/>' }
+      part("hop", 20, 58, { a: 9, t: 7.3 },
+        part("twitch", 9, 47, { a: 26, t: 4.7 }, '<circle cx="5" cy="46" r="4" fill="#fbf8f3"/>') +
+        part("breathe", 22, 58, { a: 0.045, t: 2.9 },
+          '<path d="M8 58 C2 58 2 48 6 40 C10 32 18 28 26 30 C34 32 38 40 38 48 C38 54 36 58 32 58Z" fill="#efe9df"/>') +
+        part("look", 25, 31, { a: 7, t: 8.3 },
+          part("twitch", 31, 18, { a: 17, t: 5.3 }, '<path d="M29 17 C29 8 32 1 35 2 C38 4 34 12 31 18 L31 20Z" fill="#e6dfd3"/>') +
+          part("twitch", 26, 18, { a: -15, t: 6.7 }, '<path d="M24 17 C20 8 20 0 24 1 C27 2 28 10 27 17 L26 20Z" fill="#f4efe6"/><path d="M24 15 C22 9 22 4 24 4 C25.5 5 26 10 25.8 15Z" fill="#eab5b5"/>') +
+          '<ellipse cx="27" cy="24" rx="9" ry="8" fill="#f4efe6"/>' +
+          blink(30, 22, '<circle cx="30" cy="22" r="1.3" fill="#3a2a22"/>') + part("bob", 0, 0, { a: 0.9, t: 0.6 }, '<circle cx="35.5" cy="25" r="1" fill="#d98a8a"/>')) +
+        '<path d="M30 40 C34 44 36 50 34 56" stroke="#000" stroke-width="2" fill="none" opacity=".05"/>' +
+        '<ellipse cx="30" cy="57" rx="7" ry="2" fill="#e2dbcf"/>') }
   ];
 
   var BY_ID = Object.create(null);   /* so "constructor" is no decoration */

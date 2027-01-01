@@ -607,10 +607,15 @@ body.ready .app { opacity: 1; }
   animation: flicker 2.6s ease-in-out infinite;
 }
 @keyframes flicker {
-  0%, 100% { transform: scale(1, 1); }
-  20% { transform: scale(0.94, 1.06) rotate(-2deg); }
-  45% { transform: scale(1.04, 0.95); }
-  70% { transform: scale(0.97, 1.04) rotate(2deg); }
+  0%, 100% { transform: scale(1, 1) skewX(0deg); }
+  11% { transform: scale(0.95, 1.07) skewX(-4deg); }
+  22% { transform: scale(1.03, 0.97) skewX(2deg); }
+  36% { transform: scale(0.92, 1.12) skewX(5deg); }
+  48% { transform: scale(1.05, 0.93) skewX(-2deg); }
+  57% { transform: scale(0.98, 1.03) skewX(-6deg); }
+  70% { transform: scale(0.94, 1.09) skewX(-1deg); }
+  82% { transform: scale(1.04, 0.95) skewX(4deg); }
+  91% { transform: scale(0.97, 1.05) skewX(1deg); }
 }
 
 /* Lamplight and candlelight, a soft pool over the shelf's shadow. */
@@ -2608,18 +2613,26 @@ body.decorating .add-fab { display: none; }
 .e-swim1, .e-swim2 { animation: e-swim1 9s ease-in-out infinite; }
 .e-swim2 { animation-name: e-swim2; }
 @keyframes e-swim1 {
-  0% { transform: translateX(0) scaleX(1); }
-  45% { transform: translateX(48px) scaleX(1); }
-  50% { transform: translateX(48px) scaleX(-1); }
-  95% { transform: translateX(0) scaleX(-1); }
-  100% { transform: translateX(0) scaleX(1); }
+  0%, 100% { transform: translate(0, 0) scaleX(1) rotate(0deg); }
+  12% { transform: translate(11px, -4px) scaleX(1) rotate(-7deg); }
+  26% { transform: translate(28px, 2px) scaleX(1) rotate(8deg); }
+  38% { transform: translate(41px, -1px) scaleX(1) rotate(-5deg); }
+  45% { transform: translate(47px, 0) scaleX(1) rotate(0deg); }
+  50% { transform: translate(48px, 0) scaleX(-1) rotate(0deg); }
+  62% { transform: translate(38px, 4px) scaleX(-1) rotate(7deg); }
+  76% { transform: translate(20px, -3px) scaleX(-1) rotate(-8deg); }
+  88% { transform: translate(7px, 1px) scaleX(-1) rotate(5deg); }
+  95% { transform: translate(1px, 0) scaleX(-1) rotate(0deg); }
 }
 @keyframes e-swim2 {
-  0% { transform: translate(0, 0) scaleX(1); }
-  45% { transform: translate(40px, -6px) scaleX(1); }
-  50% { transform: translate(40px, -6px) scaleX(-1); }
-  95% { transform: translate(0, 0) scaleX(-1); }
-  100% { transform: translate(0, 0) scaleX(1); }
+  0%, 100% { transform: translate(0, 0) scaleX(1) rotate(0deg); }
+  14% { transform: translate(10px, 3px) scaleX(1) rotate(6deg); }
+  30% { transform: translate(26px, -5px) scaleX(1) rotate(-9deg); }
+  45% { transform: translate(39px, -6px) scaleX(1) rotate(0deg); }
+  50% { transform: translate(40px, -6px) scaleX(-1) rotate(0deg); }
+  66% { transform: translate(27px, -1px) scaleX(-1) rotate(8deg); }
+  82% { transform: translate(11px, -4px) scaleX(-1) rotate(-6deg); }
+  95% { transform: translate(1px, 0) scaleX(-1) rotate(0deg); }
 }
 .e-sway { animation: e-sway 3.6s ease-in-out infinite; }
 @keyframes e-sway { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(6deg); } }
@@ -2629,6 +2642,311 @@ body.decorating .add-fab { display: none; }
 .e-flap-back { animation-name: e-flap-back; }
 @keyframes e-flap { from { transform: rotate(14deg); } to { transform: rotate(-18deg); } }
 @keyframes e-flap-back { from { transform: rotate(10deg); } to { transform: rotate(-14deg); } }
+
+/* ---------------------------------------------------------- living things */
+
+/* rig.js: the joints of the dragons, animals and everything else that moves
+   about. Each says how far (--a), how long a cycle takes (--t) and where in
+   it to start (--d). Every movement starts and ends at rest, so at rest the
+   drawing is as drawn. Times are in parts of a cycle: 50% of a 6s one is 3s. */
+.m { animation: none var(--t, 5s) cubic-bezier(0.37, 0, 0.63, 1) var(--d, 0s) infinite; }
+
+/* To and fro: a neck, a tail, a stem, anything hanging. */
+.m-sway { animation-name: m-sway; }
+@keyframes m-sway {
+  0% { transform: rotate(0deg); animation-timing-function: cubic-bezier(0.61, 1, 0.88, 1); }
+  25% { transform: rotate(var(--a)); }
+  75% { transform: rotate(calc(var(--a) * -1)); animation-timing-function: cubic-bezier(0.12, 0, 0.39, 0); }
+  100% { transform: rotate(0deg); }
+}
+/* Looking about: turns, stays a while, looks the other way. */
+.m-look { animation-name: m-look; }
+@keyframes m-look {
+  0%, 12%, 100% { transform: rotate(0deg); }
+  20%, 40% { transform: rotate(var(--a)); }
+  47%, 54% { transform: rotate(calc(var(--a) * 0.25)); }
+  64%, 86% { transform: rotate(calc(var(--a) * -0.75)); }
+}
+/* The same, sideways: a face turning on a round head, a pupil. */
+.m-glare { animation-name: m-glare; }
+@keyframes m-glare {
+  0%, 12%, 100% { transform: translateX(0); }
+  16%, 40% { transform: translateX(var(--a)); }
+  45%, 56% { transform: translateX(0); }
+  60%, 86% { transform: translateX(calc(var(--a) * -1)); }
+}
+/* Eyes going along a line of print, and back for the next. */
+.m-read { animation-name: m-read; animation-timing-function: linear; }
+@keyframes m-read {
+  0%, 100% { transform: translate(0, 0); }
+  4% { transform: translate(calc(var(--a) * -1), 0); }
+  30% { transform: translate(var(--a), 0); }
+  34% { transform: translate(calc(var(--a) * -1), 0.3px); }
+  60% { transform: translate(var(--a), 0.3px); }
+  64% { transform: translate(calc(var(--a) * -1), 0.6px); }
+  92% { transform: translate(var(--a), 0.6px); }
+}
+/* Twice close together, then once on its own. */
+.m-blink { animation-name: m-blink; }
+@keyframes m-blink {
+  0%, 28%, 32%, 34%, 38%, 82%, 86%, 100% { transform: scaleY(1); }
+  30%, 36%, 84% { transform: scaleY(0.06); }
+}
+/* In, a moment held, and a longer breath out. */
+.m-breathe { animation-name: m-breathe; }
+@keyframes m-breathe {
+  0%, 100% { transform: scale(1, 1); }
+  40%, 48% { transform: scale(calc(1 + var(--a) * 0.4), calc(1 + var(--a))); }
+}
+.m-bob { animation-name: m-bob; }
+@keyframes m-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(calc(var(--a) * -1)); } }
+.m-slide { animation-name: m-slide; }
+@keyframes m-slide {
+  0% { transform: translateX(0); animation-timing-function: cubic-bezier(0.61, 1, 0.88, 1); }
+  25% { transform: translateX(var(--a)); }
+  75% { transform: translateX(calc(var(--a) * -1)); animation-timing-function: cubic-bezier(0.12, 0, 0.39, 0); }
+  100% { transform: translateX(0); }
+}
+/* Water, or jelly: the top goes from side to side, the bottom stays put. */
+.m-slosh { animation-name: m-slosh; }
+@keyframes m-slosh {
+  0%, 50%, 100% { transform: skewX(0deg) scaleY(1); }
+  25% { transform: skewX(var(--a)) scaleY(1.08); }
+  75% { transform: skewX(calc(var(--a) * -1)) scaleY(1.08); }
+}
+/* An ear, a whisker: still for most of it, then a quick double flick. */
+.m-twitch { animation-name: m-twitch; }
+@keyframes m-twitch {
+  0%, 68%, 84%, 100% { transform: rotate(0deg); }
+  70.5% { transform: rotate(var(--a)); }
+  73% { transform: rotate(calc(var(--a) * -0.3)); }
+  75.5% { transform: rotate(calc(var(--a) * 0.8)); }
+  79% { transform: rotate(calc(var(--a) * -0.12)); }
+}
+/* A tail at ease, and then a good swish. */
+.m-swish { animation-name: m-swish; }
+@keyframes m-swish {
+  0%, 100% { transform: rotate(0deg); }
+  20% { transform: rotate(calc(var(--a) * 0.22)); }
+  42% { transform: rotate(calc(var(--a) * -0.15)); }
+  54% { transform: rotate(var(--a)); }
+  66% { transform: rotate(calc(var(--a) * -0.8)); }
+  78% { transform: rotate(calc(var(--a) * 0.5)); }
+  89% { transform: rotate(calc(var(--a) * -0.2)); }
+}
+/* A tail that's pleased to see you: a burst of wags, a breather. */
+.m-wag { animation-name: m-wag; }
+@keyframes m-wag {
+  0%, 9%, 18%, 27%, 36%, 45%, 54% { transform: rotate(var(--a)); }
+  4.5%, 13.5%, 22.5%, 31.5%, 40.5%, 49.5% { transform: rotate(calc(var(--a) * -0.9)); }
+  64%, 90% { transform: rotate(calc(var(--a) * 0.1)); }
+  100% { transform: rotate(var(--a)); }
+}
+/* A wing shaken out: lifted, two beats, and folded away again. Drawn in,
+   it gets shorter as well as lower, the way one does coming toward you. */
+.m-wing { animation-name: m-wing; }
+@keyframes m-wing {
+  0%, 62%, 100% { transform: rotate(0deg) scale(1, 1); }
+  67% { transform: rotate(calc(var(--a) * 0.55)) scale(1.02, 1.04); }
+  72% { transform: rotate(calc(var(--a) * -1)) scale(0.97, 0.84); }
+  77.5% { transform: rotate(calc(var(--a) * 0.7)) scale(1.02, 1.05); }
+  83% { transform: rotate(calc(var(--a) * -0.85)) scale(0.98, 0.87); }
+  89% { transform: rotate(calc(var(--a) * 0.25)) scale(1, 1.02); }
+  95% { transform: rotate(calc(var(--a) * -0.06)) scale(1, 1); }
+}
+/* And the body it lifts a little each time. */
+.m-lift { animation-name: m-lift; }
+@keyframes m-lift {
+  0%, 64%, 96%, 100% { transform: translateY(0); }
+  69% { transform: translateY(calc(var(--a) * 0.35)); }
+  74% { transform: translateY(calc(var(--a) * -1)); }
+  79.5% { transform: translateY(calc(var(--a) * 0.1)); }
+  85% { transform: translateY(calc(var(--a) * -0.8)); }
+}
+/* A wing in flight: down hard, up easy. --u is how far up it goes, as a
+   part of how far down. */
+.m-beat { animation-name: m-beat; }
+@keyframes m-beat {
+  0%, 100% { transform: rotate(calc(var(--a) * var(--u, 0.7))) scale(1, 1.04); animation-timing-function: cubic-bezier(0.45, 0, 0.35, 1); }
+  42% { transform: rotate(calc(var(--a) * -1)) scale(0.97, 0.78); animation-timing-function: cubic-bezier(0.35, 0, 0.5, 1); }
+}
+/* A puff that gathers, breaks away and thins out as it goes. */
+.m-puff { animation-name: m-puff; opacity: 0; }
+@keyframes m-puff {
+  0%, 55% { transform: translate(0, 0) scale(0.2); opacity: 0; }
+  62% { opacity: 0.6; }
+  100% { transform: translate(var(--x, 6px), var(--y, -14px)) scale(1.9); opacity: 0; }
+}
+/* Falling: a petal, a leaf, a feather, side to side on its way. */
+.m-fall { animation-name: m-fall; animation-timing-function: linear; opacity: 0; }
+@keyframes m-fall {
+  0%, 40% { transform: translate(0, 0) rotate(0deg); opacity: 0; }
+  44% { opacity: 1; }
+  58% { transform: translate(calc(var(--x) * 1.1), calc(var(--y) * 0.3)) rotate(50deg); }
+  74% { transform: translate(calc(var(--x) * -0.3), calc(var(--y) * 0.64)) rotate(-20deg); }
+  90% { transform: translate(var(--x), var(--y)) rotate(80deg); opacity: 1; }
+  100% { transform: translate(var(--x), var(--y)) rotate(80deg); opacity: 0; }
+}
+/* A paw in the air: hello. */
+.m-wave { animation-name: m-wave; }
+@keyframes m-wave {
+  0%, 58%, 92%, 100% { transform: rotate(0deg); }
+  65%, 73%, 81% { transform: rotate(var(--a)); }
+  69%, 77% { transform: rotate(calc(var(--a) * 0.72)); }
+}
+/* A fish's tail, seen from the side: away and back. */
+.m-fin { animation-name: m-fin; }
+@keyframes m-fin { 0%, 100% { transform: scaleX(1); } 50% { transform: scaleX(0.45); } }
+/* A bird a long way off. */
+.m-flap { animation-name: m-flap; }
+@keyframes m-flap { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(-0.5); } }
+/* An insect's wing, too quick to follow. */
+.m-buzz { animation-name: m-buzz; }
+@keyframes m-buzz { 0%, 100% { transform: rotate(0deg) scaleY(1); } 50% { transform: rotate(var(--a)) scaleY(0.62); } }
+/* A big ear, fanned. */
+.m-fan { animation-name: m-fan; }
+@keyframes m-fan {
+  0%, 48%, 92%, 100% { transform: scaleX(1) skewY(0deg); }
+  56%, 74% { transform: scaleX(0.68) skewY(-6deg); }
+  65%, 83% { transform: scaleX(1.06) skewY(2deg); }
+}
+/* Down, up, and land. */
+.m-hop { animation-name: m-hop; }
+@keyframes m-hop {
+  0%, 76%, 100% { transform: translateY(0) scale(1, 1); }
+  80% { transform: translateY(0) scale(1.06, 0.88); }
+  85.5% { transform: translateY(calc(var(--a) * -1)) scale(0.97, 1.07); }
+  91% { transform: translateY(0) scale(1.07, 0.9); }
+  95% { transform: translateY(0) scale(0.99, 1.02); }
+}
+/* Swimming to and fro in a small place, turning at each end. */
+.m-roam { animation-name: m-roam; }
+@keyframes m-roam {
+  0%, 100% { transform: translate(0, 0) scaleX(1); animation-timing-function: cubic-bezier(0.3, 0.6, 0.7, 1); }
+  30% { transform: translate(var(--a), -2px) scaleX(1); }
+  36% { transform: translate(var(--a), -2px) scaleX(-1); }
+  72% { transform: translate(calc(var(--a) * -1), 3px) scaleX(-1); }
+  78% { transform: translate(calc(var(--a) * -1), 3px) scaleX(1); animation-timing-function: cubic-bezier(0.3, 0, 0.7, 0.5); }
+}
+/* A bubble that lets go of the bottom and is gone at the top. */
+.m-bubble { animation-name: m-bubble; animation-timing-function: linear; }
+@keyframes m-bubble {
+  0% { transform: translate(0, 14px) scale(0.5); opacity: 0; }
+  18% { transform: translate(-1px, 9px) scale(0.8); opacity: 1; }
+  45% { transform: translate(1px, 2px) scale(0.95); }
+  72% { transform: translate(-1px, -4px) scale(1); opacity: 1; }
+  88%, 100% { transform: translate(0, -8px) scale(1.15); opacity: 0; }
+}
+/* Going where the air takes it, always the long way round. */
+.m-drift { animation-name: m-drift; }
+@keyframes m-drift {
+  0%, 100% { transform: translate(0, 0); }
+  20% { transform: translate(calc(var(--a) * 0.8), calc(var(--a) * -0.5)); }
+  42% { transform: translate(calc(var(--a) * 0.2), calc(var(--a) * 0.6)); }
+  63% { transform: translate(calc(var(--a) * -0.9), calc(var(--a) * 0.1)); }
+  82% { transform: translate(calc(var(--a) * -0.4), calc(var(--a) * -0.7)); }
+}
+/* An hourglass: the top runs down to the neck while the bottom heaps up,
+   and then it's turned over. */
+.m-drain { animation-name: m-drain; animation-timing-function: linear; }
+@keyframes m-drain { 0% { transform: scale(1, 1); } 88%, 100% { transform: scale(0.16, 0.1); } }
+.m-fill { animation-name: m-fill; animation-timing-function: linear; }
+@keyframes m-fill { 0% { transform: scale(0.5, 0.1); } 88%, 100% { transform: scale(1, 1); } }
+.m-flip { animation-name: m-flip; }
+@keyframes m-flip { 0%, 91% { transform: scaleY(1); } 100% { transform: scaleY(-1); } }
+/* The near half of an orbit. */
+.m-front { animation-name: m-front; animation-timing-function: steps(1); }
+@keyframes m-front { 0% { opacity: 0; } 50%, 100% { opacity: 1; } }
+/* A coin that gets away down the side of the heap. */
+.m-tumble { animation-name: m-tumble; }
+@keyframes m-tumble {
+  0%, 68% { transform: translate(0, 0) rotate(0deg); opacity: 1; animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6); }
+  86% { transform: translate(var(--x), var(--y)) rotate(400deg); opacity: 1; }
+  92% { transform: translate(var(--x), var(--y)) rotate(400deg); opacity: 0; }
+  93% { transform: translate(0, 0) rotate(0deg); opacity: 0; }
+  100% { transform: translate(0, 0) rotate(0deg); opacity: 1; }
+}
+/* Embers: brighter as the breath goes in. */
+.m-glow { animation-name: m-glow; }
+@keyframes m-glow { 0%, 100% { opacity: 0.45; } 42%, 50% { opacity: 1; } }
+/* Dozing: heavy, heavier, shut; then wide open to see who's there. */
+.m-doze { animation-name: m-doze; }
+@keyframes m-doze {
+  0%, 30%, 72%, 76%, 100% { transform: scaleY(1); }
+  36%, 74% { transform: scaleY(0.5); }
+  39% { transform: scaleY(0.75); }
+  46%, 68% { transform: scaleY(0.06); }
+}
+/* A jaw with a lot to say: a burst of it, then listening. */
+.m-chat { animation-name: m-chat; }
+@keyframes m-chat {
+  0%, 52%, 100% { transform: rotate(0deg); }
+  55%, 65%, 75%, 88% { transform: rotate(var(--a)); }
+  60%, 70%, 81% { transform: rotate(calc(var(--a) * 0.15)); }
+  94% { transform: rotate(0deg); }
+}
+/* Small wings: a lazy open and shut, and now and then a whirr. */
+.m-flit { animation-name: m-flit; }
+@keyframes m-flit {
+  0%, 100% { transform: rotate(0deg) scale(1, 1); }
+  14%, 42% { transform: rotate(calc(var(--a) * -0.5)) scale(0.96, 0.9); }
+  28%, 54% { transform: rotate(calc(var(--a) * 0.3)) scale(1, 1.02); }
+  58%, 66%, 74%, 82% { transform: rotate(calc(var(--a) * -1)) scale(0.94, 0.78); }
+  62%, 70%, 78%, 87% { transform: rotate(calc(var(--a) * 0.6)) scale(1.02, 1.04); }
+}
+/* A lid lifted for a look out, and let down again. */
+.m-peek { animation-name: m-peek; }
+@keyframes m-peek {
+  0%, 62%, 90%, 100% { transform: translate(0, 0) rotate(0deg); }
+  65% { transform: translate(0, 0) rotate(calc(var(--a) * -0.3)); }
+  70%, 84% { transform: translate(1.5px, -4.5px) rotate(var(--a)); }
+}
+/* A page turned over onto the one before. Back at the start it's the next. */
+.m-page { animation-name: m-page; }
+@keyframes m-page {
+  0%, 72% { transform: scaleX(1) skewY(0deg); }
+  79% { transform: scaleX(0.05) skewY(-14deg); }
+  88%, 100% { transform: scaleX(-1) skewY(0deg); }
+}
+/* Round and round. */
+.m-spin { animation-name: m-spin; animation-timing-function: linear; }
+@keyframes m-spin { to { transform: rotate(360deg); } }
+/* A leg in a run: back along the ground, quickly forward in the air. */
+.m-run { animation-name: m-run; }
+@keyframes m-run {
+  0%, 100% { transform: rotate(var(--a)); animation-timing-function: linear; }
+  55% { transform: rotate(calc(var(--a) * -1)); }
+  78% { transform: rotate(0deg) scaleY(0.72); }
+}
+/* A foot that's had enough of waiting: up, and down, and again. */
+.m-tap { animation-name: m-tap; }
+@keyframes m-tap {
+  0%, 60%, 80%, 100% { transform: rotate(0deg); }
+  66% { transform: rotate(var(--a)); }
+  71% { transform: rotate(0deg); }
+  75% { transform: rotate(calc(var(--a) * 0.7)); }
+}
+/* Clockwork: a tick, a catch, a tick back. */
+.m-tock { animation-name: m-tock; animation-timing-function: cubic-bezier(0.3, 1.7, 0.5, 1); }
+@keyframes m-tock {
+  0%, 100% { transform: rotate(0deg); }
+  18%, 24% { transform: rotate(calc(var(--a) * 0.5)); }
+  30%, 48% { transform: rotate(var(--a)); }
+  54%, 60% { transform: rotate(calc(var(--a) * 0.3)); }
+  66%, 88% { transform: rotate(calc(var(--a) * -0.7)); }
+}
+/* Snapping at whatever's in front of it. */
+.m-snap { animation-name: m-snap; }
+@keyframes m-snap {
+  0%, 70%, 88%, 100% { transform: rotate(0deg); }
+  74%, 80% { transform: rotate(var(--a)); }
+  77%, 84% { transform: rotate(2deg); }
+}
+
+/* Nothing moves where it can't be seen: scrolled away, or under a sheet. */
+.resting *,
+html.locked .case .decor *,
+html.locked .case-topper * { animation-play-state: paused !important; }
 
 /* --------------------------------------------------------- tap reactions */
 
@@ -2762,6 +3080,15 @@ body.decorating .add-fab { display: none; }
 @keyframes rx-rattle { 0%, 100% { transform: translateY(0) rotate(0); } 25% { transform: translateY(-2px) rotate(-1.8deg); } 75% { transform: translateY(-1px) rotate(1.8deg); } }
 .rx-m-read > svg { animation: rx-wiggle 1.6s ease-in-out; transform-origin: 50% 100%; }
 
+/* While it puts on its show, a creature holds its head still (react.js,
+   hold) and its wings beat. */
+.rx-on .m-wing { animation: m-rouse 0.55s cubic-bezier(0.37, 0, 0.63, 1) 4; }
+@keyframes m-rouse {
+  0%, 100% { transform: rotate(0deg) scale(1, 1); }
+  28% { transform: rotate(calc(var(--a) * 0.6)) scale(1.02, 1.05); }
+  68% { transform: rotate(calc(var(--a) * -1)) scale(0.97, 0.84); }
+}
+
 /* A dragon's own moving parts (decor-dragons.js). */
 .rx-on .d-jaw { animation: d-jaw 2.1s ease-in-out; }
 @keyframes d-jaw { 0%, 8%, 100% { transform: rotate(0); } 17%, 82% { transform: rotate(20deg); } }
@@ -2801,6 +3128,7 @@ body.decorating .add-fab { display: none; }
 .rx-m-tune .e-twirl { animation-duration: 0.8s; }
 .rx-m-fast .hw-wheel { animation-duration: 0.35s; }
 .rx-m-fast .e-scurry { animation-duration: 0.1s; }
+.rx-m-fast .m-run { animation-duration: 0.12s; }
 .rx-m-dart .aq-fish { animation: aq-dart 0.5s ease-out 3; }
 @keyframes aq-dart { 0%, 100% { transform: translateX(0); } 40% { transform: translateX(10px) scaleY(0.8); } }
 

@@ -83,7 +83,11 @@ from its length (about 33 pages for every hour).
 
 ## The shelf
 
-- **‹ 2026 ›** at the top switches years. Each year has its own shelf, count and goal.
+- **‹ 2027 ›** at the top switches years. Each year has its own shelf, count and goal.
+- **On January 1** the app turns to the new year's shelf by itself, even if it
+  was left open overnight. Nothing is cleared: past years stay as they were, a
+  tap on **‹** away. You can always page back to 2025, or to a year before
+  your earliest book if that's further.
 - **Arrange** orders the books by date finished, color (a rainbow, with blacks,
   greys and creams at the end), author surname, or height.
 - The dashed slot at the end of the last row is a shortcut to Add a book.
@@ -171,6 +175,16 @@ aquarium.
 of its book, Kilnback erupts, Tidecurl brings the sea in, Hush turns out the
 lights, Windlass takes off and flies over you, Bicker & Snap argue about fire or
 ice, and so on.
+
+**Everything alive moves** by itself. Each dragon and animal is jointed like a
+puppet (`js/rig.js`): it breathes, blinks, looks about, shakes out its wings,
+and a wave runs down its tail. Each of those has its own rhythm, so it never
+quite repeats. Whatever is scrolled out of sight holds still, to save battery.
+
+To make part of a new drawing move, wrap it with `SV.rig.part(kind, x, y, {a, t},
+art)`: the joint is at x, y, `a` is how far it goes and `t` how many seconds a
+cycle takes. The kinds are the `m-*` classes under "living things" in
+`style.css`. `chain` does a neck or a tail, `wing` a wing, `blink` an eye.
 
 **Tap a creature** on the shelf (outside decorate mode) and it reacts. 63
 decorations do something; the catalog marks them with a little hand, and a
@@ -310,6 +324,7 @@ js/util.js            dates, colors, text helpers
 js/store.js           the book records, localStorage, sorting, sizes, stats,
                       laying books out around decorations, shelf styles,
                       coins and what you own
+js/rig.js             the joints that make the creatures move
 js/decor.js           decorations, drawn as SVG: the original 52
 js/decor-worlds.js    the first dragons, wizardry, faerie and legends
 js/decor-dragons.js   sixteen more dragons
@@ -393,7 +408,7 @@ What's new list, the TBR (adding, ordering, removing and undoing, no
 duplicates, saving and loading, Goodreads want-to-read), cover-out sizes, and
 the enchanted decorations and the tap reactions (every one belongs to a real
 decoration, starts on its drawing and draws, and no two dragons share a name, a
-drawing or a trick).
+drawing or a trick), and that every dragon and animal has joints that move.
 
 **test/browser.mjs** serves the repository over http, so IndexedDB and storage
 behave as they will once hosted, and drives the real screens in a headless
@@ -413,7 +428,9 @@ to someone new, and again from settings), coins and collections surviving
 a backup and erasing, the TBR (adding from search and by hand, its cover,
 reordering, removing and undoing, and finishing a book onto the shelf),
 standing a book cover-out, and tapping creatures (a dragon's fire filling the
-screen, a rocket leaving the shelf, a cat's meow, press-and-hold to decorate, trying one out on its page). Any uncaught error in the page fails it.
+screen, a rocket leaving the shelf, a cat's meow, press-and-hold to decorate,
+trying one out on its page), and creatures holding still when they're out of
+sight. Any uncaught error in the page fails it.
 It finds Chrome or Edge on its own; set `CHROME_PATH` to point it elsewhere.
 With no browser available it skips rather than fails.
 
