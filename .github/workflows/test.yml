@@ -1,7 +1,8 @@
 # Runs both test suites on every push and pull request.
 #
-# No install step: the project has no dependencies. The browser suite uses
-# the Chrome that ships on GitHub's Ubuntu runners.
+# The app itself needs nothing installed. npm ci is for the App Store app's
+# storage test, which runs Capacitor's own script. The browser suite uses the
+# Chrome that ships on GitHub's Ubuntu runners.
 
 name: test
 
@@ -18,6 +19,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+
+      - run: npm ci
 
       - name: Logic tests
         run: node test/logic.mjs

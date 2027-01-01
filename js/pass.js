@@ -219,7 +219,7 @@
     var it = R.item(id);
     if (!it) return;
     var s = R.season(U.yearOf(U.today()));
-    var inUse = it.kind === "look" && S.state.look === id;
+    var inUse = it.kind === "look" && S.bookcase(SV.app.year).look === id;
     var status, act = "";
 
     if (it.usable) {
@@ -296,9 +296,9 @@
   P.use = function (id) {
     var look = S.findLook(id);
     if (look) {
-      if (S.setLook(id)) {
+      if (S.setLook(SV.app.year, id)) {
         SV.app.refresh();
-        UI.toast("Your bookcase is now " + look.name + ".");
+        UI.toast("Your " + SV.app.year + " bookcase is now " + look.name + ".");
         var c = $("case");
         if (c.getBoundingClientRect().top > innerHeight * 0.6) c.scrollIntoView({ block: "start", behavior: "smooth" });
       }

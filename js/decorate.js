@@ -26,6 +26,10 @@
 
   var drag = null, justDragged = false, scroller = 0;
 
+  /* Everything here is done to the bookcase of the year you're looking at. */
+  function decorOf(id) { return S.getDecor(SV.app.year, id); }
+  function update(id, patch) { return S.updateDecor(SV.app.year, id, patch); }
+
   /* ------------------------------------------------------------- mode */
 
   D.start = function (selectId) {
@@ -65,7 +69,8 @@
   /* Called by app.refresh after every render of the shelf. */
   D.after = function (info) {
     D.info = info;
-    if (D.selected && !S.getDecor(D.selected)) D.selected = null;
+    $("decoTitle").textContent = "Decorating " + SV.app.year;
+    if (D.selected && !decorOf(D.selected)) D.selected = null;
     placeMenu();
   };
 
@@ -131,7 +136,7 @@
     if (old) old.remove();
     if (!D.on || !D.selected) return;
     var el = SV.shelf.decorFor(c, D.selected);
-    var rec = S.getDecor(D.selected);
+    var rec = decorOf(D.selected);
     var art = rec && SV.decor.get(rec.kind);
     if (!el || !art) return;
 
@@ -161,12 +166,12 @@
   }
 
   D.menu = function (act) {
-    var id = D.selected, rec = id && S.getDecor(id);
+    var id = D.selected, rec = id && decorOf(id);
     if (!rec) return;
     var art = SV.decor.get(rec.kind);
     if (act === "lock") {
       if (rec.locked) {
-        S.updateDecor(id, { locked: false });
+        update(id, { locked: false });
         SV.app.refresh({ glide: true });
         UI.toast("Unlocked. It’ll sit after your last book and move along as you add more.");
       } else {
@@ -175,14 +180,14 @@
         UI.toast("Locked in place. New books will fill in around it.");
       }
     } else if (act === "remove") {
-      var gone = S.removeDecor(id);
+      var gone = S.removeDecor(SV.app.year, id);
       D.selected = null;
       SV.app.refresh({ glide: true });
       UI.toast("Removed the " + art.name.toLowerCase() + ".", {
         action: "Undo",
         onAction: function () {
           var back = S.restoreDecor(gone);
-          if (back && D.on) D.selected = back.id;
+          if (back && D.on && gone.year === SV.app.year) D.selected = back.id;
           SV.app.refresh();
         }
       });
@@ -191,11 +196,11 @@
 
   /* Pin an unlocked decoration to the spot it's showing in. */
   function lockWhereItIs(id) {
-    var rec = S.getDecor(id), art = SV.decor.get(rec.kind);
+    var rec = decorOf(id), art = SV.decor.get(rec.kind);
     var pos = D.info && D.info.decor[id];
     if (!pos) return;
     var room = D.info.avail - art.w;
-    S.updateDecor(id, { locked: true, row: pos.row, x: room > 0 ? U.clamp(pos.x / room, 0, 1) : 0 });
+    update(id, { locked: true, row: pos.row, x: room > 0 ? U.clamp(pos.x / room, 0, 1) : 0 });
   }
 
   /* ---------------------------------------------------------- dragging */
@@ -203,7 +208,7 @@
   /* The other locked decorations on a row, in px, to keep clear of. */
   function othersOn(row, except) {
     var out = [];
-    S.state.decor.forEach(function (o) {
+    S.bookcase(SV.app.year).decor.forEach(function (o) {
       if (o.id === except || !o.locked || o.row !== row) return;
       var oa = SV.decor.get(o.kind);
       if (oa) out.push({ x: o.x * Math.max(0, D.info.avail - oa.w), w: oa.w });
@@ -214,11 +219,11 @@
   /* Put decoration id at x px along row, or the nearest free spot to it.
      Returns false when that shelf has no room for it. */
   function moveTo(id, row, x) {
-    var rec = S.getDecor(id), art = SV.decor.get(rec.kind);
+    var rec = decorOf(id), art = SV.decor.get(rec.kind);
     var spot = S.freeSpot(othersOn(row, id), D.info.avail, art.w, x);
     if (spot < 0) return false;
     var room = D.info.avail - art.w;
-    S.updateDecor(id, { locked: true, row: row, x: room > 0 ? spot / room : 0 });
+    update(id, { locked: true, row: row, x: room > 0 ? spot / room : 0 });
     return true;
   }
 
@@ -302,7 +307,7 @@
     justDragged = true;
     setTimeout(function () { justDragged = false; }, 450);
     var t = target(d);
-    var rec = S.getDecor(d.id);
+    var rec = decorOf(d.id);
     var wasLocked = rec && rec.locked;
     if (!rec || !moveTo(d.id, t.row, t.x)) {
       UI.toast("There’s no room for it there.");
@@ -347,7 +352,7 @@
   function add(kind) {
     var art = SV.decor.get(kind);
     if (art && !S.usable(kind)) { SV.pass.item(kind, D.catalog); return; }
-    var rec = art && S.addDecor({ kind: kind, locked: false });
+    var rec = art && S.addDecor(SV.app.year, { kind: kind, locked: false });
     if (!rec) {
       UI.toast("Your shelf is full of decorations. Remove one to add another.");
       return;
@@ -407,7 +412,7 @@
   /* group (optional): open at that part of it. */
   D.catalog = function (group) {
     var counts = {};
-    S.state.decor.forEach(function (d) { counts[d.kind] = (counts[d.kind] || 0) + 1; });
+    S.bookcase(SV.app.year).decor.forEach(function (d) { counts[d.kind] = (counts[d.kind] || 0) + 1; });
     var G = SV.decor.GROUPS;
     var body = UI.sheet(
       '<div class="sheet-grip"></div>' +
@@ -483,7 +488,7 @@
     var have = S.usable(l.id);
     var from = !have && !l.cost ? SV.rewards.where(l.id) : null;
     var price = have ? "" : l.cost ? SV.pass.coin(l.cost) : from ? '<span class="how-tag">Tier ' + from.tier + "</span>" : "";
-    return '<button type="button" role="radio" class="look-tile' + (have ? "" : " locked") + (l.excl ? " excl" : "") + '" data-pick="' + l.id + '" aria-checked="' + (l.id === S.state.look) + '"' +
+    return '<button type="button" role="radio" class="look-tile' + (have ? "" : " locked") + (l.excl ? " excl" : "") + '" data-pick="' + l.id + '" aria-checked="' + (l.id === S.bookcase(SV.app.year).look) + '"' +
       (have ? "" : ' aria-label="' + U.esc(l.name) + ", " + (l.cost ? l.cost + " coins" : "a Reading Pass reward") + '. Preview"') + ">" +
       mini(l.id, colors, false, price ? '<span class="lt-price" aria-hidden="true">' + U.icon("lock", 10) + price + "</span>" : "") +
       '<span class="lt-name">' + U.esc(l.name) + "</span>" +
@@ -491,16 +496,18 @@
   }
 
   D.looks = function () {
-    var colors = shelfColors();
+    var colors = shelfColors(), year = SV.app.year;
+    function current() { return S.bookcase(year).look; }
+    var lead = '<p class="fine look-lead">Change it as often as you like. This is your ' + year + " bookcase, and every year has its own.</p>";
     var groups = S.LOOK_GROUPS;
     var LEAD = { Themes: "A whole bookcase dressed for a kind of story — with something on top, and something in the air." };
 
     var body = UI.sheet(
       '<div class="sheet-grip"></div>' +
       '<div class="sheet-head"><h2>Shelf style</h2><button type="button" class="text-btn" data-act="close">Done</button></div>' +
-      '<div class="look-hero" id="lookHero">' + mini(S.state.look, colors, true) + "</div>" +
-      '<p class="look-now" id="lookNow" aria-live="polite">' + U.esc(S.look().name) + "</p>" +
-      '<div class="look-get" id="lookGet"><p class="fine look-lead">Change it as often as you like. Every year’s shelf uses the same bookcase.</p></div>' +
+      '<div class="look-hero" id="lookHero">' + mini(current(), colors, true) + "</div>" +
+      '<p class="look-now" id="lookNow" aria-live="polite">' + U.esc(S.look(current()).name) + "</p>" +
+      '<div class="look-get" id="lookGet">' + lead + "</div>" +
       groups.map(function (g) {
         var list = S.LOOKS.filter(function (l) { return l.group === g; });
         return '<section class="look-group" data-group="' + U.esc(g) + '"><h3>' + U.esc(g) + "</h3>" +
@@ -516,8 +523,8 @@
        ringed as a preview. */
     function mark(preview) {
       Array.prototype.forEach.call(body.querySelectorAll("[data-pick]"), function (b) {
-        b.setAttribute("aria-checked", b.dataset.pick === S.state.look ? "true" : "false");
-        b.classList.toggle("previewing", b.dataset.pick === preview && preview !== S.state.look);
+        b.setAttribute("aria-checked", b.dataset.pick === current() ? "true" : "false");
+        b.classList.toggle("previewing", b.dataset.pick === preview && preview !== current());
       });
     }
 
@@ -533,9 +540,9 @@
         var id = p.dataset.pick, l = S.findLook(id);
         show(id);
         if (S.usable(id)) {
-          S.setLook(id);
+          S.setLook(year, id);
           SV.app.refresh();
-          $("lookGet").innerHTML = '<p class="fine look-lead">Change it as often as you like. Every year’s shelf uses the same bookcase.</p>';
+          $("lookGet").innerHTML = lead;
         } else {
           var from = SV.rewards.where(id);
           $("lookGet").innerHTML = l.cost

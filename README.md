@@ -171,10 +171,11 @@ waterfall, a mimic chest that peeks, a friendly ghost, a jellyfish tank and a
 star whale. Animals gained a puppy that wags, a hamster in its wheel and an
 aquarium.
 
-**Dragons** each have their own name, shape and trick: Folio lets the pages out
-of its book, Kilnback erupts, Tidecurl brings the sea in, Hush turns out the
-lights, Windlass takes off and flies over you, Bicker & Snap argue about fire or
-ice, and so on.
+**Dragons** are each a breed of their own, with their own shape and trick: the
+Purple Bookwyrm lets the pages out of its book, the Molten Lavaback erupts, the
+Blue Sea Serpent brings the sea in, the Midnight Starback turns out the lights,
+the Saddled Swiftwing takes off and flies over you, the Fire & Ice Twinhead
+argues with itself, and so on.
 
 **Everything alive moves** by itself. Each dragon and animal is jointed like a
 puppet (`js/rig.js`): it breathes, blinks, looks about, shakes out its wings,
@@ -218,9 +219,12 @@ bookcase is made of. Change it as often as you like. There are 43:
 Tapping a style you don't have yet previews it at the top without changing
 your bookcase, with a **Buy it** or **How to get it** button under it.
 
-The shelf style and decorations belong to the bookcase, not a year, so every
-year's shelf shares them. Erasing your books keeps them, and a backup saves
-them.
+**Every year has its own bookcase.** Its shelf style and decorations are for the
+year you're looking at, and changing them never changes another year's. The bar
+at the top says which one you're decorating. A new year starts as a copy of the
+year before, then goes its own way. Coins, and the things you've bought or
+earned, are shared by them all. Erasing your books keeps every year's bookcase,
+and a backup saves them.
 
 ## The Reading Pass
 
@@ -277,18 +281,69 @@ Review Guideline 5.2). When adding one, use a plain fantasy idea and a name made
 up here. The names are plain strings in `js/store.js` and the `js/decor-*.js`
 files. The ids next to them never change, because saves are written with them.
 
+Dragons are named for a color and a feature you can see (Orange Flametail, Brown
+Ramhorn). Keep away from tails named after weapons, such as daggertail,
+swordtail, clubtail, scorpiontail and morningstartail: a color and one of those
+is how the Fourth Wing books name their dragons. `test/logic.mjs` checks for
+those and a few other series' breeds.
+
 ### Before selling it or putting it in a store
 
 - **Apple Books covers.** Apple's terms for the search the app uses allow its
   artwork only for promoting what Apple sells, next to a badge linking to the
-  store. Showing them on a shelf isn't that. Set `USE_APPLE = false` at the top
-  of `js/lookup.js` and the app uses Open Library alone.
+  store. Showing them on a shelf isn't that, so the App Store app uses Open
+  Library alone. To do the same on the web, set `USE_APPLE = false` at the top of
+  `js/lookup.js`.
 - **Covers in general** belong to their publishers, and spines made from them
   reuse the same picture. Settings says so. Ask a lawyer about this one.
 - **The name.** The app was called Shelved until December 2026, when it turned
   out the App Store already had a book app by that name. A web search found no
   app called Shelf Esteem, but did find book podcasts. Before relying on it,
   check the trademark database, the App Store itself and the social handles.
+
+## The App Store app
+
+The same files, in a native shell made by [Capacitor 8](https://capacitorjs.com).
+The website and the app come from this one repository, and neither affects
+the other: people using the website keep it, and their books, as they are. The
+app starts with an empty shelf. To move in, **Save a backup** on the website and
+**Restore from a backup** in the app.
+
+What's different in the app (`js/native.js`):
+
+- The save and the pictures are files in the app's own folder, because iOS may
+  clear a web page's storage when a phone runs low on space. They're included in
+  the phone's own backups.
+- **Save a backup** opens the iPhone's share sheet.
+- Searches ask Open Library only.
+
+It needs Xcode 26 (26.3 is the last that runs on macOS Sequoia). The first time,
+on the Mac:
+
+```
+xcode-select --install
+git clone https://github.com/CalebByrne1/Shelved.git
+cd Shelved
+npm ci
+npm run ios
+npx cap open ios
+```
+
+In Xcode, choose your team under **Signing & Capabilities**, pick an iPhone or a
+simulator and press Run. Then commit the `Package.resolved` file Xcode makes
+inside `ios/App/App.xcodeproj`: Xcode Cloud can't build without it.
+
+After changing anything, run `npm run ios` and press Run again. Never edit
+`www/` or `ios/App/App/public`, which are copies.
+
+**The id**, `com.calebbyrne.shelfesteem`, can't change once a build has been
+uploaded. Until then, change it in `capacitor.config.json` and in Xcode.
+
+**Xcode Cloud** builds on Apple's computers, which is the way to upload from a
+Mac that can't run Xcode 27 (the App Store requires the iOS 27 SDK from April
+2027). Set it up in Xcode under **Integrate → Create Workflow**, and choose
+Xcode 27 for its environment. `ios/App/ci_scripts/ci_post_clone.sh` gets the
+project ready for it.
 
 ## What's new
 
@@ -321,9 +376,11 @@ it. Covers and spine colors are fetched in the background, two at a time.
 index.html            markup only
 style.css             all styling; the color tokens are at the top
 js/util.js            dates, colors, text helpers
+js/native.js          the App Store app's storage and share sheet; does
+                      nothing on the web
 js/store.js           the book records, localStorage, sorting, sizes, stats,
-                      laying books out around decorations, shelf styles,
-                      coins and what you own
+                      laying books out around decorations, each year's
+                      bookcase, coins and what you own
 js/rig.js             the joints that make the creatures move
 js/decor.js           decorations, drawn as SVG: the original 52
 js/decor-worlds.js    the first dragons, wizardry, faerie and legends
@@ -356,10 +413,17 @@ js/app.js             event wiring and boot
 manifest.webmanifest  makes it installable as a home-screen app
 sw.js                 offline cache
 icon.svg              app icon; apple-touch-icon.png is the iPhone's copy
-package.json          npm scripts only; there are no dependencies
+fonts/                Fraunces and Oswald, and their licenses
+package.json          npm scripts, and Capacitor for the App Store app; the
+                      website needs nothing installed
+capacitor.config.json the App Store app's name and id
+scripts/build-www.mjs gathers the app's files for the App Store app
+ios/                  its Xcode project
 test/logic.mjs        the rules, run in Node with no browser
 test/browser.mjs      serves the app and drives it in headless Chrome/Edge
 test/harness.js       the in-page half of the browser tests
+test/native.mjs       the App Store app's storage, tested without a Mac
+test/fake-ios.js      the pretend iPhone it runs on
 test/cdp.mjs          a small DevTools-protocol driver the browser test uses
 .github/workflows/    runs both suites on every push
 ```
@@ -390,7 +454,9 @@ npm run test:logic     just the rules: fast, needs only Node
 npm run test:browser   the real app in headless Chrome or Edge
 ```
 
-There is nothing to install. Node 22 or newer is the only requirement.
+Node 22 or newer is the only requirement. Run `npm ci` first to include the App
+Store app's storage test, which is skipped without it. The browser tests are in
+parts that run side by side; `node test/browser.mjs shelf` runs just one.
 
 **test/logic.mjs** loads util, store, the decorations, themes, rewards,
 spine art, palette, lookup and importer into a bare Node context and checks the

@@ -1,49 +1,69 @@
 /* ==========================================================================
    test/browser.mjs — the real app in a headless Chrome or Edge.
 
-     node test/browser.mjs
+     node test/browser.mjs            everything, its parts side by side
+     node test/browser.mjs shelf      one part (see PARTS)
 
    Serves the repository over http (so IndexedDB and storage behave as they
    will once hosted), injects test/harness.js, which drives the screens
-   against a fake Open Library, and reads the results back. Any uncaught
+   against a fake Open Library, and reads the results back. The parts don't
+   need each other, so each has a browser of its own and they run at once.
+   "native" is the App Store app's storage: see test/native.mjs. Any uncaught
    error in the page fails the run too.
 
    Skips, with a zero exit, when there's no browser to drive.
    ========================================================================== */
 
 import { setTimeout as sleep } from "node:timers/promises";
-import { launch } from "./cdp.mjs";
+import { launch, findBrowser } from "./cdp.mjs";
+import { native } from "./native.mjs";
 
-const b = await launch({ inject: ["/test/harness.js"] });
-if (!b) {
+const PARTS = ["books", "shelf", "after", "years", "native"];
+const only = process.argv.slice(2);
+const unknown = only.filter((p) => !PARTS.includes(p));
+if (unknown.length) {
+  console.log("no such part: " + unknown.join(", ") + ". There are: " + PARTS.join(", "));
+  process.exit(1);
+}
+
+if (!findBrowser()) {
   console.log("browser tests skipped — no Chrome or Edge found. Set CHROME_PATH to run them.");
   process.exit(0);
 }
 
-let report = "";
-try {
-  await b.phone(390, 844, 2);
-  await b.goto("");
-  const start = Date.now();
-  while (Date.now() - start < 120000) {
-    const text = await b.evaluate("(document.getElementById('testout') || {}).textContent || ''");
-    const m = text && text.match(/@@RESULTS@@([\s\S]*?)@@END@@/);
-    if (m) { report = m[1].trim(); break; }
-    await sleep(250);
+/* Returns { passed, failed, lines }. */
+async function harness(part) {
+  const b = await launch({ inject: [`<script>window.SV_PART = "${part}";</script>`, "/test/harness.js"] });
+  try {
+    await b.phone(390, 844, 2);
+    await b.goto("");
+    const start = Date.now();
+    while (Date.now() - start < 120000) {
+      const text = await b.evaluate("(document.getElementById('testout') || {}).textContent || ''");
+      const m = text && text.match(/@@RESULTS@@([\s\S]*?)browser: (\d+) passed, (\d+) failed\n@@END@@/);
+      if (m) {
+        const errors = b.logs.filter((l) => l.startsWith("EXCEPTION"));
+        return { passed: Number(m[2]), failed: Number(m[3]) + errors.length, lines: [m[1].trimEnd().replace(/^\n/, ""), ...errors.map((e) => "  ✗ page error: " + e)].filter(Boolean) };
+      }
+      await sleep(250);
+    }
+    return { passed: 0, failed: 1, lines: ["  ✗ no results after 120s — page said: " + await b.evaluate("document.body.innerText.slice(0, 300)")] };
+  } finally {
+    await b.close();
   }
-  if (!report) {
-    report = "browser: 0 passed, 1 failed\n  ✗ no results after 120s — page said: " +
-      await b.evaluate("document.body.innerText.slice(0, 300)");
-  }
-} catch (e) {
-  report = "browser: 0 passed, 1 failed\n  ✗ " + e.message;
-} finally {
-  await b.close();
 }
 
-const errors = b.logs.filter((l) => l.startsWith("EXCEPTION"));
-console.log(report);
-if (errors.length) console.log("page errors:\n  " + errors.join("\n  "));
+const results = await Promise.all((only.length ? only : PARTS).map(async (part) => {
+  const r = await (part === "native" ? native() : harness(part)).catch((e) => ({ passed: 0, failed: 1, lines: ["  ✗ " + (e.stack || e)] }));
+  return { part, ...r };
+}));
 
-const tally = report.match(/(\d+) passed, (\d+) failed/);
-process.exit(tally && Number(tally[2]) === 0 && !errors.length ? 0 : 1);
+let passed = 0, failed = 0;
+for (const r of results) {
+  console.log(`${r.part}: ${r.passed} passed, ${r.failed} failed`);
+  r.lines.forEach((l) => console.log(l));
+  passed += r.passed;
+  failed += r.failed;
+}
+console.log(`browser: ${passed} passed, ${failed} failed`);
+process.exit(failed ? 1 : 0);

@@ -171,7 +171,7 @@
         kind: "backup",
         version: 1,
         exported: new Date().toISOString(),
-        state: state,
+        state: SV.store.snapshot(),
         images: images
       });
     });

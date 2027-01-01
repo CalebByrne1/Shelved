@@ -17,9 +17,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Shelf Esteem">
 
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..700&family=Oswald:wght@400..600&display=swap">
+<link rel="stylesheet" href="fonts/fonts.css">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -76,7 +74,7 @@
 <div class="deco-bar" id="decoBar" hidden>
   <div class="deco-bar-in">
     <span class="deco-title">
-      <b>Decorating</b>
+      <b id="decoTitle">Decorating</b>
       <span>Drag a decoration to move it. Books make room.</span>
     </span>
     <button type="button" class="deco-done" id="decoDone">Done</button>
@@ -110,6 +108,7 @@
   double-click this file. Order matters: each hangs itself off window.SV.
 -->
 <script src="js/util.js"></script>
+<script src="js/native.js"></script>
 <script src="js/store.js"></script>
 <script src="js/rig.js"></script>
 <script src="js/decor.js"></script>

@@ -226,25 +226,25 @@
 
   var ITEMS = [
 
-    { id: "red-dragon", name: "Cinnabar, the fire dragon", group: "Dragons", w: 90, h: 84, art:
+    { id: "red-dragon", name: "Red Spadetail", group: "Dragons", w: 90, h: 84, art:
       dragon({ body: "#a82c22", dark: "#5e1712", belly: "#e09a58", wing: "#86221a", tail: "spade" }) },
 
-    { id: "brown-dragon", name: "Stompworth, the hill dragon", group: "Dragons", w: 90, h: 84, art:
+    { id: "brown-dragon", name: "Brown Ramhorn", group: "Dragons", w: 90, h: 84, art:
       dragon({ body: "#7d5a3a", dark: "#46301e", belly: "#d0aa78", wing: "#64452c", tail: "club", crest: "ram", back: "plates", wings: "stub", horn: "#d8c6a0", ridge: "#a8793f" }) },
 
-    { id: "black-dragon", name: "Sootmantle, the shadow dragon", group: "Dragons", cost: 300, w: 90, h: 84, art:
+    { id: "black-dragon", name: "Black Scythetail", group: "Dragons", cost: 300, w: 90, h: 84, art:
       dragon({ body: "#2a2433", dark: "#110d18", belly: "#5d5170", wing: "#3a2f4a", tail: "scythe", crest: "crown", back: "smooth", wings: "torn", horn: "#8d7fa6", tip: "#8d7fa6", eye: "#c59bff" }) },
 
-    { id: "navy-dragon", name: "Flurry, the blizzard dragon", group: "Dragons", cost: 250, w: 90, h: 84, art:
+    { id: "navy-dragon", name: "Blue Frostmane", group: "Dragons", cost: 250, w: 90, h: 84, art:
       dragon({ body: "#3d6fa3", dark: "#1c3a5c", belly: "#dcefff", wing: "#6fa6d4", tail: "fork", crest: "frill", back: "fin", horn: "#eaf6ff", ridge: "#a8d6f2", tip: "#1c3a5c", tip2: "#a8d6f2", eye: "#fff3b0" }) },
 
-    { id: "orange-dragon", name: "Marmalade, the spark dragon", group: "Dragons", cost: 250, w: 90, h: 84, art:
+    { id: "orange-dragon", name: "Orange Flametail", group: "Dragons", cost: 250, w: 90, h: 84, art:
       dragon({ body: "#e07b2a", dark: "#8f4512", belly: "#ffe0a4", wing: "#f0a03c", tail: "tuft", crest: "unicorn", back: "mane", wings: "fan", horn: "#fff0cc", ridge: "#ffce5c", tip: "#ffce5c", tip2: "#fff3c8" }) },
 
-    { id: "emerald-dragon", name: "Verdigris, the whirlwind dragon", group: "Dragons", excl: true, w: 90, h: 84, art:
+    { id: "emerald-dragon", name: "Emerald Leaftail", group: "Dragons", excl: true, w: 90, h: 84, art:
       dragon({ body: "#2f8f78", dark: "#14493c", belly: "#cdeedd", wing: "#5fc4a4", tail: "leaf", crest: "antler", back: "spines", wings: "leaf", horn: "#c98a4a", ridge: "#c98a4a", tip: "#14493c", tip2: "#5fc4a4", eye: "#ffe27a" }) },
 
-    { id: "sleeping-dragon", name: "Old Moss, fast asleep", group: "Dragons", cost: 200, w: 96, h: 46, art:
+    { id: "sleeping-dragon", name: "Sleeping Mossback", group: "Dragons", cost: 200, w: 96, h: 46, art:
       sleeper({ body: "#5d6b5a", dark: "#343d33", belly: "#a7b39c", wing: "#4c5849" }) },
 
     { id: "dragon-egg", name: "Dragon egg", group: "Dragons", cost: 150, w: 44, h: 56, art:

@@ -17,11 +17,24 @@
 
   var RELEASES = [
     {
+      id: "2027-01-own-bookcases",
+      title: "Every year has its own bookcase",
+      items: [
+        { icon: "shelf", title: "Decorate each year its own way",
+          text: "Changing one year’s decorations or shelf style no longer changes the others. Tap the year’s arrows to pick one, then Decorate." },
+        { icon: "flame", title: "New names for the dragons",
+          text: "Meet the Orange Flametail, the Black Scythetail, the Blue Frostmane and the rest. Yours are right where you left them." },
+        { icon: "sparkle", title: "Creatures that really move",
+          text: "Dragons curl their necks and stretch their wings, cats flick their ears, and the goldfish swims round its bowl." }
+      ],
+      cta: { label: "See the dragons", run: function () { SV.decorate.catalog("Dragons"); } }
+    },
+    {
       id: "2027-01-creatures-move",
       title: "Your creatures have come to life",
       items: [
         { icon: "flame", title: "Dragons that really move",
-          text: "Necks curl, tails swish, wings stretch and eyes blink. Folio turns the pages of its book, and Bicker & Snap argue." },
+          text: "Necks curl, tails swish, wings stretch and eyes blink. The Purple Bookwyrm turns the pages of its book, and the Fire & Ice Twinhead argues with itself." },
         { icon: "sparkle", title: "Livelier animals",
           text: "The cats flick their ears, the teddy waves, the bunny hops, the puppy tilts its head and the goldfish swims round its bowl." },
         { icon: "tap", title: "And the rest of the magic",

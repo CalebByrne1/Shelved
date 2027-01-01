@@ -1,0 +1,2 @@
+# Xcode Cloud runs these on a Mac.
+*.sh text eol=lf

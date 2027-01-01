@@ -2,13 +2,18 @@
    Bump CACHE whenever you change any file below, or phones will keep
    serving the old copy. An open app reloads into the new copy by itself
    once it's safe to (app.js, "updates"). */
-var CACHE = "shelved-v10";
+var CACHE = "shelved-v11";
 
 var SHELL = [
   "./",
   "./index.html",
   "./style.css",
+  "./fonts/fonts.css",
+  "./fonts/fraunces-latin.woff2",
+  "./fonts/fraunces-italic-latin.woff2",
+  "./fonts/oswald-latin.woff2",
   "./js/util.js",
+  "./js/native.js",
   "./js/store.js",
   "./js/rig.js",
   "./js/decor.js",
@@ -41,9 +46,6 @@ var SHELL = [
   "./manifest.webmanifest"
 ];
 
-/* Fonts are the only thing from another origin worth keeping offline. */
-var FONT_HOSTS = ["fonts.googleapis.com", "fonts.gstatic.com"];
-
 self.addEventListener("install", function (ev) {
   ev.waitUntil(
     /* Straight from the server: the browser's own cache could hand back
@@ -64,20 +66,18 @@ self.addEventListener("activate", function (ev) {
   );
 });
 
-/* Cache first, refreshed in the background. Only the app's own files and its
-   fonts: Open Library and Apple Books searches and covers go straight to the network (covers
+/* Cache first, refreshed in the background. Only the app's own files: Open Library and Apple Books searches and covers go straight to the network (covers
    are kept in IndexedDB with each book, so they're there offline anyway). */
 self.addEventListener("fetch", function (ev) {
   if (ev.request.method !== "GET") return;
 
   var url = new URL(ev.request.url);
-  var mine = url.origin === self.location.origin;
-  if (!mine && FONT_HOSTS.indexOf(url.hostname) < 0) return;
+  if (url.origin !== self.location.origin) return;
 
   ev.respondWith(
-    caches.match(ev.request, { ignoreSearch: mine }).then(function (cached) {
+    caches.match(ev.request, { ignoreSearch: true }).then(function (cached) {
       var network = fetch(ev.request).then(function (res) {
-        if (res && (res.ok || res.type === "opaque")) {
+        if (res && res.ok) {
           var copy = res.clone();
           caches.open(CACHE).then(function (c) { c.put(ev.request, copy); });
         }

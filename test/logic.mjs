@@ -13,7 +13,7 @@
    What's new.
    ========================================================================== */
 
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import vm from "node:vm";
 
@@ -41,6 +41,9 @@ function check(name, cond, detail) {
   if (cond) passed++;
   else { failed++; fails.push(name + (detail !== undefined ? "  → " + JSON.stringify(detail) : "")); }
 }
+/* This year: the one whose bookcase the tests dress, unless they say. */
+const Y = new Date().getFullYear();
+
 function eq(name, got, want) { check(name, JSON.stringify(got) === JSON.stringify(want), { got, want }); }
 
 /* ------------------------------------------------------------------ util */
@@ -498,42 +501,91 @@ function eq(name, got, want) { check(name, JSON.stringify(got) === JSON.stringif
   const glows = D.ITEMS.filter((d) => d.glow);
   check("decor: lights glow from inside their own box", glows.length >= 3 && glows.every((d) => d.glow[0] >= 0 && d.glow[0] <= d.w && d.glow[1] >= 0 && d.glow[1] <= d.h));
 
-  eq("a new shelf has the fern, not locked", S.state.decor.map((d) => [d.kind, d.locked]), [["fern", false]]);
-  eq("a new shelf is walnut", S.state.look, "walnut");
+  eq("a new shelf has the fern, not locked", S.bookcase(Y).decor.map((d) => [d.kind, d.locked]), [["fern", false]]);
+  eq("a new shelf is walnut", S.bookcase(Y).look, "walnut");
 
-  check("shelf style: set one", S.setLook("marble") && S.state.look === "marble");
-  check("shelf style: change it again, and again", S.setLook("steel") && S.setLook("loft") && S.state.look === "loft");
-  check("shelf style: unknown ones are refused", !S.setLook("plaid") && S.state.look === "loft");
+  check("shelf style: set one", S.setLook(Y, "marble") && S.bookcase(Y).look === "marble");
+  check("shelf style: change it again, and again", S.setLook(Y, "steel") && S.setLook(Y, "loft") && S.bookcase(Y).look === "loft");
+  check("shelf style: unknown ones are refused", !S.setLook(Y, "plaid") && S.bookcase(Y).look === "loft");
   eq("shelf style: saved", JSON.parse(mem["shelved.v1"]).look, "loft");
-  eq("shelf style: look() names it", S.look().name, "Brick & iron");
+  eq("shelf style: look() names it", S.look(S.bookcase(Y).look).name, "Brick & iron");
   check("shelf styles: plenty, and most aren't wood", S.LOOKS.length >= 20 && S.LOOKS.filter((l) => l.group !== "Wood").length >= 12);
   check("shelf styles: unique ids", new Set(S.LOOKS.map((l) => l.id)).size === S.LOOKS.length);
 
-  const a = S.addDecor({ kind: "lamp", locked: true, row: 1, x: 0.5 });
-  check("addDecor", a && S.getDecor(a.id).kind === "lamp" && S.getDecor(a.id).locked);
-  S.updateDecor(a.id, { x: 0.2, row: 2, kind: "cactus", id: "hijack" });
-  eq("updateDecor moves it but keeps its id and kind", [S.getDecor(a.id).kind, S.getDecor(a.id).row, S.getDecor(a.id).x], ["lamp", 2, 0.2]);
-  const before = S.state.decor.map((d) => d.id);
-  const gone = S.removeDecor(a.id);
-  check("removeDecor", !S.getDecor(a.id) && gone.decor.kind === "lamp");
+  const a = S.addDecor(Y, { kind: "lamp", locked: true, row: 1, x: 0.5 });
+  check("addDecor", a && S.getDecor(Y, a.id).kind === "lamp" && S.getDecor(Y, a.id).locked);
+  S.updateDecor(Y, a.id, { x: 0.2, row: 2, kind: "cactus", id: "hijack" });
+  eq("updateDecor moves it but keeps its id and kind", [S.getDecor(Y, a.id).kind, S.getDecor(Y, a.id).row, S.getDecor(Y, a.id).x], ["lamp", 2, 0.2]);
+  const before = S.bookcase(Y).decor.map((d) => d.id);
+  const gone = S.removeDecor(Y, a.id);
+  check("removeDecor", !S.getDecor(Y, a.id) && gone.decor.kind === "lamp");
   S.restoreDecor(gone);
-  eq("restoreDecor puts it back where it was", S.state.decor.map((d) => d.id), before);
-  check("restoreDecor twice doesn't double it", S.restoreDecor(gone) === null && S.state.decor.length === before.length);
-  check("addDecor: a kind the save wouldn't accept", S.addDecor({ kind: "Bad Kind!" }) === null);
-  for (let i = 0; i < S.MAX_DECOR + 5; i++) S.addDecor({ kind: "candle" });
-  eq("decorations are capped", S.state.decor.length, S.MAX_DECOR);
-  check("addDecor at the cap says no", S.addDecor({ kind: "candle" }) === null);
+  eq("restoreDecor puts it back where it was", S.bookcase(Y).decor.map((d) => d.id), before);
+  check("restoreDecor twice doesn't double it", S.restoreDecor(gone) === null && S.bookcase(Y).decor.length === before.length);
+  check("addDecor: a kind the save wouldn't accept", S.addDecor(Y, { kind: "Bad Kind!" }) === null);
+  for (let i = 0; i < S.MAX_DECOR + 5; i++) S.addDecor(Y, { kind: "candle" });
+  eq("decorations are capped", S.bookcase(Y).decor.length, S.MAX_DECOR);
+  check("addDecor at the cap says no", S.addDecor(Y, { kind: "candle" }) === null);
 
   const n = S.normalize({ books: [], look: "plaid", decor: [
     { id: "a", kind: "lamp", locked: true, row: 2, x: 0.3 }, { id: "a", kind: "owl" }, { kind: "NOT OK" }, null,
     { kind: "globe", row: -3, x: 7, locked: "yes" }
   ] });
-  eq("normalize: an unknown look falls back to walnut", n.look, "walnut");
-  eq("normalize: decorations kept, bad ones dropped", n.decor.map((d) => d.kind), ["lamp", "owl", "globe"]);
-  check("normalize: duplicate ids made unique", new Set(n.decor.map((d) => d.id)).size === 3 && n.decor[0].id === "a");
-  eq("normalize: nonsense place and lock fixed", [n.decor[2].row, n.decor[2].x, n.decor[2].locked], [0, 1, false]);
-  eq("an older save, from before decorations, gets the fern", S.normalize({ books: [] }).decor.map((d) => d.kind), ["fern"]);
-  eq("a shelf you cleared of decorations stays clear", S.normalize({ books: [], decor: [] }).decor, []);
+  eq("normalize: an unknown look falls back to walnut", n.shelves[Y].look, "walnut");
+  eq("normalize: decorations kept, bad ones dropped", n.shelves[Y].decor.map((d) => d.kind), ["lamp", "owl", "globe"]);
+  check("normalize: duplicate ids made unique", new Set(n.shelves[Y].decor.map((d) => d.id)).size === 3 && n.shelves[Y].decor[0].id === "a");
+  eq("normalize: nonsense place and lock fixed", [n.shelves[Y].decor[2].row, n.shelves[Y].decor[2].x, n.shelves[Y].decor[2].locked], [0, 1, false]);
+  eq("an older save, from before decorations, gets the fern", S.normalize({ books: [] }).shelves[Y].decor.map((d) => d.kind), ["fern"]);
+  eq("a shelf you cleared of decorations stays clear", S.normalize({ books: [], decor: [] }).shelves[Y].decor, []);
+}
+
+/* ------------------------------------------ every year its own bookcase */
+{
+  const { SV, mem, storage } = fresh();
+  const S = SV.store, NOW = Y + "-03-01", kinds = (y) => S.bookcase(y).decor.map((d) => d.kind), copy = (v) => JSON.parse(JSON.stringify(v));
+
+  /* A save just as the version before this one wrote it. */
+  const old = {
+    v: 1, books: [{ id: "a", title: "Old Book", finished: (Y - 3) + "-05-05" }, { id: "b", title: "New Book", finished: Y + "-01-01", cover: true }],
+    goals: { [Y]: 30 }, sort: "color", look: "marble",
+    decor: [{ id: "plant", kind: "fern", locked: false, row: 0, x: 1 }, { id: "l1", kind: "lamp", locked: true, row: 1, x: 0.25 }, { id: "d1", kind: "black-dragon", locked: true, row: 2, x: 0.5 }],
+    coins: 420, owned: { "black-dragon": 1 }, claimed: { [Y + ":t:1"]: 1 }, seen: "2026-12-reading-pass", tbr: [{ id: "t", title: "Next" }]
+  };
+  mem["shelved.v1"] = JSON.stringify(old);
+  S.load();
+  eq("upgrade: every year has the bookcase they all shared", S.years().map((y) => [S.bookcase(y).look, copy(S.bookcase(y).decor)]), S.years().map(() => ["marble", old.decor]));
+  eq("upgrade: books, goals, order, coins, rewards and TBR are untouched", [S.state.books.map((b) => b.id), S.state.goals, S.state.sort, S.state.coins, S.state.owned, S.state.claimed, S.state.seen, S.state.tbr.map((t) => t.title)],
+    [["a", "b"], old.goals, "color", 420, old.owned, old.claimed, old.seen, ["Next"]]);
+
+  const last = copy(S.bookcase(Y - 1)), far = copy(S.bookcase(Y - 3));
+  for (const d of S.bookcase(Y).decor.slice()) S.removeDecor(Y, d.id);
+  S.setLook(Y, "navy");
+  eq("years: clearing this year's leaves the others alone", [S.bookcase(Y), S.bookcase(Y - 1), S.bookcase(Y - 3)], [{ look: "navy", decor: [] }, last, far]);
+  S.updateDecor(Y - 1, "l1", { row: 4 });
+  S.addDecor(Y - 1, { kind: "owl" });
+  eq("years: nor does changing last year's reach this one", [kinds(Y), S.getDecor(Y - 3, "l1").row, S.getDecor(Y - 1, "l1").row, kinds(Y - 1)], [[], 1, 4, ["fern", "lamp", "black-dragon", "owl"]]);
+
+  const gone = S.removeDecor(Y - 1, "l1");
+  S.restoreDecor(gone);
+  eq("years: undo puts it back on the year it came from", [kinds(Y), kinds(Y - 1)], [[], ["fern", "lamp", "black-dragon", "owl"]]);
+
+  const before = copy(S.state.shelves);
+  S.load();
+  eq("years: saved and loaded as they were", copy(S.state.shelves), before);
+  eq("years: the version before this one would find this year's", [JSON.parse(mem["shelved.v1"]).look, JSON.parse(mem["shelved.v1"]).decor], ["navy", []]);
+  check("years: dress one you've not opened, and the rest keep what they had", (() => {
+    mem["shelved.v1"] = JSON.stringify(old); S.load();
+    S.setLook(Y, "navy");
+    return S.years().filter((y) => y !== Y).every((y) => S.bookcase(y).look === "marble");
+  })());
+
+  const next = S.normalize(copy(S.snapshot()), (Y + 1) + "-01-01");
+  eq("years: a new year starts as the last one was left", next.shelves[Y + 1], S.bookcase(Y));
+  check("years: as a copy, not the same one", next.shelves[Y + 1] !== next.shelves[Y] && next.shelves[Y + 1].decor !== next.shelves[Y].decor);
+  S.add({ title: "Found in the attic", finished: (Y - 9) + "-02-02" });
+  eq("years: a year before all the others gets one too", S.bookcase(Y - 9).look, "marble");
+  S.setStorage(storage);
+  eq("years: nonsense is ignored", Object.keys(S.normalize({ books: [], shelves: { soon: {}, [Y]: "x", [Y - 1]: { look: "plaid", decor: 7 } } }, NOW).shelves).map(Number).filter((y) => !(y > 2000)), []);
 }
 
 /* ------------------------------------------------- books around decor */
@@ -688,8 +740,8 @@ function eq(name, got, want) { check(name, JSON.stringify(got) === JSON.stringif
   check("free things are yours from the start", S.usable("walnut") && S.usable("fern") && S.usable("red-dragon") && S.usable("owl-letter"));
   check("shop and earned things aren't, until you own them", !S.usable("rosethorn") && !S.usable("black-dragon") && !S.usable("dragonkeep") && !S.usable("phoenix"));
   check("built-in names are nothing you own or were given", !S.owns("constructor") && !SV.decor.get("constructor") && !S.isClaimed("constructor") && !S.isClaimed("__proto__"));
-  check("setLook: a style you don't have is refused", !S.setLook("rosethorn") && S.state.look === "walnut");
-  check("addDecor: a decoration you don't have is refused", S.addDecor({ kind: "phoenix" }) === null);
+  check("setLook: a style you don't have is refused", !S.setLook(Y, "rosethorn") && S.bookcase(Y).look === "walnut");
+  check("addDecor: a decoration you don't have is refused", S.addDecor(Y, { kind: "phoenix" }) === null);
   check("a brand-new user didn't exist before", !S.existed);
 
   eq("a season starts with tier 1's coins", R.sync("2026-03-01").map((g) => [g.key, g.coins]), [["2026:t:1", 100]]);
@@ -719,7 +771,7 @@ function eq(name, got, want) { check(name, JSON.stringify(got) === JSON.stringif
   check("sync: the item is yours, and saved", S.owns("emerald-dragon") && S.usable("emerald-dragon") && saved().owned["emerald-dragon"] === 1);
   eq("sync: coins add up", S.state.coins, 100 + 50 + 6 * 50);
   check("sync: what was given is remembered", saved().claimed["2026:c:binge:1"] === 1 && S.isClaimed("2026:t:3"));
-  check("an earned decoration can go on the shelf", S.addDecor({ kind: "emerald-dragon" }) !== null);
+  check("an earned decoration can go on the shelf", S.addDecor(Y, { kind: "emerald-dragon" }) !== null);
 
   S.remove(c.id);
   eq("deleting a book takes nothing back", [R.sync("2026-03-01"), S.state.coins, S.owns("emerald-dragon")], [[], 450, true]);
@@ -753,10 +805,10 @@ function eq(name, got, want) { check(name, JSON.stringify(got) === JSON.stringif
   const n = S.normalize({ books: [], coins: "12.6", owned: { rosethorn: 1, "Bad Key!": 1, phoenix: 0 }, claimed: { "2026:t:1": 1, ["x".repeat(41)]: 1 }, seen: "2026-12-reading-pass",
     look: "rosethorn", decor: [{ kind: "phoenix" }, { kind: "rosethorn" }, { kind: "fern" }] });
   eq("normalize: coins, owned, claimed, seen", [n.coins, n.owned, n.claimed, n.seen], [13, { rosethorn: 1 }, { "2026:t:1": 1 }, "2026-12-reading-pass"]);
-  eq("normalize: a style you own is kept", n.look, "rosethorn");
-  eq("normalize: a decoration you don't own is dropped", n.decor.map((d) => d.kind), ["rosethorn", "fern"]);
+  eq("normalize: a style you own is kept", n.shelves[Y].look, "rosethorn");
+  eq("normalize: a decoration you don't own is dropped", n.shelves[Y].decor.map((d) => d.kind), ["rosethorn", "fern"]);
   eq("normalize: nonsense", ["coins", "owned", "claimed", "seen"].map((k) => S.normalize({ books: [], coins: -4, owned: ["a"], claimed: "x", seen: "<b>" })[k]), [0, {}, {}, ""]);
-  eq("normalize: a style you don't own falls back to walnut", S.normalize({ books: [], look: "dragonkeep" }).look, "walnut");
+  eq("normalize: a style you don't own falls back to walnut", S.normalize({ books: [], look: "dragonkeep" }).shelves[Y].look, "walnut");
   eq("normalize: an older save has none of it", ["coins", "owned", "claimed", "seen"].map((k) => S.normalize({ books: [] })[k]), [0, {}, {}, ""]);
 
   const I = SV.importer;
@@ -919,6 +971,24 @@ function eq(name, got, want) { check(name, JSON.stringify(got) === JSON.stringif
   check("news: ids are unique, and ones the save keeps", new Set(ids).size === ids.length && ids.every((id) => /^[a-z0-9-]{1,40}$/.test(id)));
   eq("news: each item has an icon, a title and a little text", N.RELEASES.flatMap((r) => r.items).filter((it) => !(U.icon(it.icon).length > U.icon("no-such-icon").length && it.title && it.text && it.text.length < 200)).map((it) => it.title), []);
   check("news: a short list, not an essay", N.RELEASES.every((r) => r.items.length >= 1 && r.items.length <= 6));
+}
+
+/* ------------------------------------------------- the files that ship */
+{
+  const read = (f) => readFileSync(join(ROOT, f), "utf8");
+  const html = read("index.html"), sw = read("sw.js"), build = read("scripts/build-www.mjs");
+  const shell = [...sw.slice(0, sw.indexOf("];")).matchAll(/"\.\/([^"]+)"/g)].map((m) => m[1]);
+  const used = [...html.matchAll(/(?:src|href)="((?!https?:|#)[^"]+)"/g)].map((m) => m[1]);
+  /* One missing file and a phone can't install the update at all. */
+  eq("sw: every file it saves exists", shell.filter((f) => !existsSync(join(ROOT, f))), []);
+  eq("sw: every file the page uses works offline", used.filter((f) => !shell.includes(f)), []);
+  eq("the page loads nothing from anywhere else", [...html.matchAll(/<(?:script|link)[^>]+https?:/g)].map((m) => m[0]), []);
+  eq("fonts: every file is there", [...read("fonts/fonts.css").matchAll(/url\(([^)]+)\)/g)].map((m) => m[1]).filter((f) => !existsSync(join(ROOT, "fonts", f))), []);
+  eq("App Store app: every file the page uses is packed", used.filter((f) => !build.includes('"' + f.split("/")[0] + '"')), []);
+  check("App Store app: Capacitor's script can go in first", html.includes('<script src="js/util.js"></script>'));
+  /* Breeds other people's books made up. */
+  const { SV } = fresh();
+  eq("names: no dragon is one of another series' breeds", SV.decor.ITEMS.filter((d) => /(dagger|sword|club|scorpion|morningstar|feather|horn)tail|ridgeback|ironbelly|opaleye|vipertooth|night ?fury|zippleback/i.test(d.name)).map((d) => d.name), []);
 }
 
 /* ----------------------------------------------------------- the name */

@@ -221,7 +221,7 @@
     ITEMS.push(Object.assign({ id: id, name: name, group: "Dragons", w: w, h: h, art: art }, cost ? { cost: cost } : {}, more || {}));
   }
 
-  /* Folio: the library's dragon, on a stack of books, in its glasses. */
+  /* Purple Bookwyrm: the library's dragon, on a stack of books, in its glasses. */
   (function () {
     var c = { body: "#8a5480", dark: "#573150", belly: "#f0dcc0" };
     var tail = spine([[62, 60, 4], [74, 62, 3.4], [80, 70, 2.6], [77, 80, 2], [70, 84, 0.6]]);
@@ -229,7 +229,7 @@
       return '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="1.4" fill="' + a + '"/><rect x="' + (x + w - 5) + '" y="' + (y + 1.6) + '" width="4" height="' + (h - 3.2) + '" fill="#f1e6cd"/>' +
         '<path d="M' + (x + 6) + " " + y + "v" + h + "M" + (x + 9) + " " + y + "v" + h + '" stroke="' + b + '" stroke-width="1.2"/>';
     };
-    add("library-dragon", "Folio, the library dragon", 86, 98, 0,
+    add("library-dragon", "Purple Bookwyrm", 86, 98, 0,
       book(10, 88, 62, 10, "#2f5d62", "#e0b56a") + book(15, 79, 54, 9, "#a8442f", "#f0d8a0") + book(9, 71, 58, 8, "#38456e", "#d8c08a") +
       G.wing(29, 49, { a: 20, b: 6, t: 10 }, path("M26 44 C16 34 8 34 3 38 C8 40 9 44 6 49 C12 48 15 51 14 56 C20 53 25 53 29 56Z", c.dark) + line("M26 44 L6 49 M26 44 L14 56", "#3d2038", 0.9)) +
       limb(tail, { body: c.body, plain: true }, 0, 28, 4, { a0: 3, a1: 11, t: 5.4 }, path("M70 84 L64 82 L66 89 Z", c.dark)) +
@@ -255,13 +255,13 @@
       path("M25 55 C27 52 31 53 31 56 C31 59 27 60 25 58Z M63 55 C61 52 57 53 57 56 C57 59 61 60 63 58Z", c.body));
   })();
 
-  /* Kilnback: half tortoise, half volcano. */
+  /* Molten Lavaback: half tortoise, half volcano. */
   (function () {
     var c = { body: "#6d5a50", dark: "#3d302b", belly: "#c9a27c", claw: "#d8c8b0" };
     var tail = spine([[2, 54, 0.6], [10, 60, 2.4], [20, 58, 4.4], [32, 52, 7]]);
     var neck = spine([[80, 50, 8], [90, 44, 7], [97, 35, 6], [100, 30, 5.6]]);
     var rock = "M12 54 C14 38 26 30 36 24 L46 10 L52 7 L58 10 L64 7 L70 11 L78 24 C88 32 94 42 94 54 C80 60 26 60 12 54Z";
-    add("volcano-dragon", "Kilnback, the volcano dragon", 122, 74, 0,
+    add("volcano-dragon", "Molten Lavaback", 122, 74, 0,
       leg(28, 50, 24, 6, c, true) + leg(80, 50, 24, 6, c, true) +
       limb(tail, { body: c.body, plain: true }, 21, 0, 4, { a0: 3, a1: 10, t: 5.8 }, path("M2 54 L-1 47 L7 53Z M10 57 L9 50 L15 56Z", c.dark)) +
       neckOf(neck, { body: c.body, dark: c.dark, belly: c.belly, scales: 5, from: 0.1 }, 2, 3, { a0: 3, a1: 5, t: 7.4, look: 8 },
@@ -281,7 +281,7 @@
       { glow: [58, 14, 40], glowColor: "255, 130, 50" });
   })();
 
-  /* Briarback: a hedge that got up and walked. */
+  /* Green Thornback: a hedge that got up and walked. */
   (function () {
     var c = { body: "#6d8c45", dark: "#3c5427", belly: "#d3d79c", claw: "#efe6c8" };
     var sp = spine([[3, 60, 0.6], [12, 52, 2], [24, 50, 4.4], [40, 46, 9], [60, 43, 12], [80, 43, 10.6], [94, 36, 7.4], [102, 28, 5.6]]);
@@ -293,7 +293,7 @@
     }
     var skin = { body: c.body, dark: c.dark, belly: c.belly, from: 0.3, scales: 12, spikes: [[1, 0.12, 0.9, 13, 6, 1.8, 0.5, c.dark]],
       on: [[12, leaf(22, 45, -50, 0.42, "#8fc060") + rose(24, 44, 2.8, "#f9c0cb", "#c44a6a")]] };
-    add("bramble-dragon", "Briarback, the bramble dragon", 128, 74, 0,
+    add("bramble-dragon", "Green Thornback", 128, 74, 0,
       leg(44, 48, 26, 5, c, true) + leg(86, 46, 28, 5, c, true) +
       part("wing", 60, 40, { a: 16, t: 11, d: -2 }, leaf(60, 36, -52, 1.35, "#4e7a3a")) + part("wing", 66, 40, { a: 20, t: 11, d: -2.2 }, leaf(66, 36, -24, 1.5, "#5e8f42")) +
       limb(sp, skin, 18, 0, 4, { a0: 2.5, a1: 11, t: 5.6 }) +
@@ -305,7 +305,7 @@
       leg(52, 50, 24, 6, c) + leg(78, 50, 24, 6, c));
   })();
 
-  /* Tidecurl: comes up out of its own wave. */
+  /* Blue Sea Serpent: comes up out of its own wave. */
   (function () {
     var c = { body: "#1f86a3", dark: "#0f4c66", belly: "#c4eee2" };
     var neck = spine([[52, 88, 11], [60, 72, 10.6], [58, 56, 9], [54, 42, 7.6], [60, 28, 6.4], [72, 22, 5.6]]);
@@ -313,7 +313,7 @@
     var tail = spine([[92, 92, 4], [97, 76, 3.4], [102, 66, 2.2], [103, 60, 1]]);
     var skin = { body: c.body, dark: c.dark, belly: c.belly, from: 0.08, scales: 12 };
     function fin(d) { return path(d, "#4fd0c0") + path(d, "#fff", ' opacity=".12"'); }
-    add("tide-dragon", "Tidecurl, the tide dragon", 112, 96, 0,
+    add("tide-dragon", "Blue Sea Serpent", 112, 96, 0,
       limb(tail, { body: c.body, plain: true }, 0, 21, 3, { a0: 4, a1: 9, t: 4.8 }, part("sway", 103, 61, { a: 11, t: 4.8, d: -1.2 },
         fin("M103 62 C94 58 90 50 92 43 C98 46 102 50 103.4 55 C105 49 109 45 113 44 C114 52 110 59 103 62Z") + line("M103 60 L94 47 M103 60 L111 48", c.dark, 0.8, ' opacity=".5"'))) +
       part("slide", 26, 90, { a: 1.6, t: 5.4, d: -1.3 }, part("bob", 26, 90, { a: 5, t: 5.4, d: 0 }, spikes(hump, 1, 0.2, 0.85, 7, 6, 2.6, 0.3, "#4fd0c0") + tube(hump, { body: c.body, dark: c.dark, belly: c.belly, from: 0.12, scales: 8 }))) +
@@ -326,12 +326,12 @@
       part("bob", 0, 0, { a: 4, t: 2.7 }, dots([[12, 78], [74, 77]], 1.3, "#e8fbff")) + part("bob", 0, 0, { a: 5, t: 3.3 }, dots([[48, 77], [96, 75]], 1.3, "#e8fbff")) + part("bob", 0, 0, { a: 4, t: 2.2 }, dots([[30, 78]], 1.3, "#e8fbff")));
   })();
 
-  /* Thimblewing: small enough to stand on a toadstool. */
+  /* Pink Fairy Dragon: small enough to stand on a toadstool. */
   (function () {
     var c = { body: "#d98ac4", dark: "#8f4a86", belly: "#fdeaf0" };
     var tail = spine([[26, 40, 2.6], [18, 43, 2.2], [12, 38, 1.7], [14, 32, 1.2], [18, 33, 0.5]]);
     function pane(d, a, b) { return path(d, a, ' fill-opacity=".92"') + path(d, "none", ' stroke="' + b + '" stroke-width="1.1"'); }
-    add("pixie-dragon", "Thimblewing, the pixie dragon", 62, 66, 150,
+    add("pixie-dragon", "Pink Fairy Dragon", 62, 66, 150,
       path("M26 66 C28 58 28 54 27 49 H37 C36 54 36 58 38 66Z", "#f6ead2") + path("M33 49 H37 C36 54 36 58 38 66 H34Z", "#000", ' opacity=".12"') +
       path("M10 51 C12 40 22 37 32 37 C42 37 52 40 54 51 C44 55 20 55 10 51Z", "#d8443c") + '<ellipse cx="20" cy="46" rx="3.4" ry="2.4" fill="#fff4e4"/><ellipse cx="44" cy="47" rx="3" ry="2" fill="#fff4e4"/><ellipse cx="33" cy="50" rx="2.6" ry="1.4" fill="#fff4e4"/>' +
       put(28, 30, part("flit", 0, 0, { a: 26, t: 5.2, d: -0.1 }, pane("M0 0 C-6 -16 -14 -24 -22 -24 C-28 -22 -26 -10 -18 -5 C-12 -2 -6 0 0 0Z", "#7fd4e8", "#3a7fa8") + dots([[-19, -18], [-14, -12]], 1.7, "#fff7c8") + pane("M0 1 C-8 0 -18 3 -20 10 C-16 16 -6 10 0 3Z", "#a6e4d8", "#3a7fa8"))) +
@@ -346,7 +346,7 @@
       line("M43 25 C46 26.4 49 26.2 51 24.8", c.dark, 0.9) + line("M27 18 C29 14.4 33 13 37 13", "#fff", 1.1, ' opacity=".4"'))));
   })();
 
-  /* Pennypinch: asleep on its savings with one eye open. */
+  /* Ruby Goldhoarder: asleep on its savings with one eye open. */
   (function () {
     var c = { body: "#b83f6d", dark: "#741f42", belly: "#f6c9a8", claw: "#fff1d0" };
     var sp = spine([[4, 60, 0.6], [6, 48, 2.2], [16, 40, 4.6], [32, 32, 11], [52, 28, 15], [70, 32, 11], [82, 36, 7.4]]);
@@ -356,7 +356,7 @@
       var x = 8 + (i * 37 % 94), top = 50 + Math.abs(x - 54) * 0.22;
       coins.push('<ellipse cx="' + x + '" cy="' + f(top + (i * 13 % 16)) + '" rx="5" ry="2.1" fill="' + ["#f3cc5c", "#e2b03a", "#ffdf86"][i % 3] + '" transform="rotate(' + (i * 29 % 26 - 13) + " " + x + " " + f(top) + ')"/>');
     }
-    add("hoard-dragon", "Pennypinch, the hoard dragon", 116, 72, 200,
+    add("hoard-dragon", "Ruby Goldhoarder", 116, 72, 200,
       path("M0 72 C6 56 30 46 56 46 C84 46 108 56 116 72Z", "#c9952b") +
       G.wing(48, 27, { a: 12, b: 4, t: 13, bt: 5.6 }, wing([50, 24], [40, 4], [[24, 2], [18, 12], [22, 20]], [36, 26], { skin: "#8f2c54", bone: c.dark, sag: 0.24 })) +
       limb(sp, skin, 18, 0, 4, { a0: 3, a1: 9, t: 6.6 }, path("M1 60 L4 66 L8 59Z", "#ffcf6a")) +
@@ -371,7 +371,7 @@
       put(66, 60, '<path class="a-glint" style="animation-delay:-1.2s" d="M0 -5 L1.2 -1.2 L5 0 L1.2 1.2 L0 5 L-1.2 1.2 L-5 0 L-1.2 -1.2Z" fill="#fff8dc"/>'));
   })();
 
-  /* Frostfern: glass-thin, with fern fronds for wings. */
+  /* White Frostwing: glass-thin, with fern fronds for wings. */
   (function () {
     var c = { body: "#a9d6ec", dark: "#4f86a8", belly: "#f2fbff", claw: "#ffffff" };
     var sp = spine([[4, 80, 0.5], [10, 96, 1.8], [26, 100, 3.6], [42, 90, 6.6], [50, 74, 9], [50, 58, 7.4], [48, 44, 5.6], [54, 31, 4.8], [66, 25, 4.4]]);
@@ -387,7 +387,7 @@
     /* the fronds open and close like a fan, one after another */
     function fan(x, y, a, late, inner) { return part("wing", x, y, { a: a * 2.6, t: 12, d: late - 3 }, part("sway", x, y, { a: a, t: 5, d: late - 5 }, inner)); }
     function shard(d, a) { return path(d, a) + path(d, "none", ' stroke="#fff" stroke-width=".6" stroke-opacity=".8"'); }
-    add("ice-dragon", "Frostfern, the ice dragon", 100, 108, 250,
+    add("ice-dragon", "White Frostwing", 100, 108, 250,
       fan(48, 58, 7, 0, frond(48, 58, -158, 44, "#5fa9d0")) + fan(49, 56, 5.5, 0.35, frond(49, 56, -136, 52, "#7fc4e6")) + fan(51, 54, 4.5, 0.7, frond(51, 54, -114, 54, "#9ad6f0")) +
       leg(44, 80, 28, 4, c, true) +
       limb(sp, skin, 20, 0, 5, { a0: 2, a1: 11, t: 6.2 }) +
@@ -402,7 +402,7 @@
       { glow: [52, 52, 46], glowColor: "150, 215, 255" });
   })();
 
-  /* Mama Bristle: wrapped round her clutch, all spikes on the outside. */
+  /* Bronze Spineback: wrapped round her clutch, all spikes on the outside. */
   (function () {
     var c = { body: "#8b7440", dark: "#4b3b1c", belly: "#e8d2a0", claw: "#fff1d0" };
     var sp = spine([[92, 70, 0.8], [74, 74, 3], [48, 72, 5.6], [24, 64, 9], [14, 48, 11.4], [22, 30, 12], [44, 22, 11], [64, 25, 8.4], [78, 24, 6.6], [88, 20, 6]]);
@@ -416,7 +416,7 @@
         path("M-8 -2 L-5 -5 L-2.4 -1.6 L0.4 -5 L3 -1.6 L5.6 -4.6 L8 -2 C9 6 5 12 0 12 C-5 12 -9 6 -8 -2Z", a) + dots([[-4, 3], [2, 6], [4, 1.4], [-1, 8.6]], 1.1, spot) +
         lid('<g class="d-lid">' + path("M-8 -1.6 C-7.6 -10 -4 -15 0 -15 C4 -15 7.6 -10 8 -1.6 L5.6 -4.2 L3 -1.2 L0.4 -4.6 L-2.4 -1.2 L-5 -4.6Z", a) + dots([[-3, -8], [2.4, -10], [4, -6.4]], 1, spot) + '<ellipse cx="-3.4" cy="-8.6" rx="1.3" ry="3" fill="#fff" opacity=".45" transform="rotate(18 -3.4 -8.6)"/></g>')), cl);
     }
-    add("nest-dragon", "Mama Bristle & her clutch", 134, 84, 250, put(9, 0,
+    add("nest-dragon", "Bronze Spineback & eggs", 134, 84, 250, put(9, 0,
       part("breathe", 50, 78, { a: 0.03, t: 5.2 }, piece(sp, skin, 0, 40) +
       neckOf(sp, skin, 40, 4, { a0: 1.8, a1: 4, t: 7, look: 9 }, head(92, 20, 16, 0.98, { body: c.body, dark: c.dark, horns: "crown", horn: "#e2b96c", eye: "#ff9a3a", extra: path("M20 -4 L22 -10 L24.4 -3.4Z", "#e2b96c") }))) +
       egg(46, 58, "#efe3cc", "#b58a5a") + egg(62, 60, "#cfe3da", "#5f9a88") + egg(78, 58, "#e3d4ee", "#8a68b0", "", true) +
@@ -425,7 +425,7 @@
       part("swish", 92, 73, { a: 13, t: 7.4 }, path("M92 70 C96 74 104 74 108 69 L112 74 L104 78 C98 78 92 76 90 72Z", c.body) + path("M108 69 L119 65 L112 74Z", "#e2b96c"))));
   })();
 
-  /* Ribbonwind: a long sky dragon tying itself in a bow above a cloud. */
+  /* Jade Sky Serpent: a long sky dragon tying itself in a bow above a cloud. */
   (function () {
     var c = { body: "#2f9c86", dark: "#14594c", belly: "#fbe6b4" };
     var sp = spine([[10, 104, 0.6], [22, 110, 2.6], [44, 108, 4.4], [62, 98, 5.8], [66, 84, 6.6], [50, 74, 7], [28, 66, 7], [20, 50, 7], [34, 38, 7], [54, 36, 6.6], [66, 27, 6.2], [70, 18, 5.8]], 8);
@@ -434,7 +434,7 @@
       on: [[20, paw(56, 100)], [48, paw(26, 70, true)], [72, paw(48, 42)]] };
     /* It swims: one wave, out from the middle of it to both ends. */
     var swim = { a0: 2.6, a1: 5, t: 6.2, lag: 0.62, d: 0 }, end = sp[sp.length - 1];
-    add("sky-dragon", "Ribbonwind, the sky dragon", 112, 122, 300,
+    add("sky-dragon", "Jade Sky Serpent", 112, 122, 300,
       cls("e-cloud", '<ellipse cx="30" cy="116" rx="22" ry="6" fill="#dfe8f2"/><ellipse cx="58" cy="117" rx="26" ry="5" fill="#eef4fa"/><circle cx="42" cy="110" r="8" fill="#eef4fa"/><circle cx="62" cy="111" r="7" fill="#dfe8f2"/><circle cx="24" cy="112" r="5" fill="#eef4fa"/>') +
       /* d-self: all but its cloud and its pearl, which stay when it flies off */
       '<g class="d-self">' + part("bob", 0, 0, { a: 4, t: 6.2, d: -1 }, part("sway", 46, 72, { a: 2, t: 9.4 },
@@ -447,7 +447,7 @@
       { glow: [96, 44, 26], glowColor: "255, 236, 190" });
   })();
 
-  /* Old Rattle: only the bones, and none the worse for it. */
+  /* Skeletal Bonewing: only the bones, and none the worse for it. */
   (function () {
     var B = "#e9dfc8", D = "#a4957a", GH = "#6affc8";
     var sp = spine([[4, 66, 0.8], [14, 78, 1.6], [30, 76, 2.6], [46, 62, 3.6], [62, 52, 4], [76, 44, 3.4], [82, 30, 3], [90, 22, 2.6]]);
@@ -464,7 +464,7 @@
       return "M" + f(s.x) + " " + f(s.y) + "c6 " + f(l * 0.3) + " 6 " + f(l * 0.8) + " -2 " + l;
     }).join("");
     function bone(x1, y1, x2, y2, w) { return line("M" + x1 + " " + y1 + "L" + x2 + " " + y2, B, w) + dots([[x1, y1], [x2, y2]], w * 0.82, B); }
-    add("bone-dragon", "Old Rattle, the bone dragon", 118, 96, 300,
+    add("bone-dragon", "Skeletal Bonewing", 118, 96, 300,
       cls("a-pulse", '<ellipse cx="62" cy="64" rx="11" ry="8" fill="' + GH + '" opacity=".35"/>') +
       /* a wing with only scraps of skin left on it */
       G.wing(61, 49, { a: 16, b: 4, t: 9, bt: 5.2 }, path("M36 4 C40 10 41 16 38 22 L54 8Z M22 20 C28 22 32 26 32 31 L50 11Z", "#5d5a6a", ' opacity=".75"') +
@@ -482,7 +482,7 @@
       { glow: [66, 56, 38], glowColor: "106, 255, 200" });
   })();
 
-  /* Brasswhistle: wound up every morning. */
+  /* Brass Gearwing: wound up every morning. */
   (function () {
     var B = "#c8923e", D = "#7a4f1c", C = "#b0603a", S = "#8f98a3", H = "#f2cf86";
     function gear(x, y, r, n, col, hole, c) {
@@ -496,7 +496,7 @@
     var rivets = function (l) { return dots(l, 0.9, H); };
     var tail = [[36, 66, 6], [27, 70, 5], [19, 72, 4.2], [12, 69, 3.4], [7, 62, 2.6]].map(function (p, i) { return { x: p[0] + 3, y: p[1], a: 2 + i * 2.6, art: (i === 4 ? path("M7 62 L2 54 L9 48 L13 56Z", S) : "") + '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="' + p[2] + '" fill="' + (i % 2 ? C : B) + '"/><circle cx="' + (p[0] - 1) + '" cy="' + (p[1] - 1.4) + '" r="' + p[2] * 0.35 + '" fill="' + H + '" opacity=".6"/>' }; });
     var neck = [[76, 44, 9], [81, 36, 8], [85, 28, 7], [89, 21, 6.4]].map(function (p, i) { return { x: p[0] - 1, y: p[1] + 3, a: 1.6 + i * 0.5, art: '<rect x="' + (p[0] - p[2]) + '" y="' + (p[1] - 4) + '" width="' + p[2] * 2 + '" height="9" rx="3" fill="' + (i % 2 ? C : B) + '" transform="rotate(' + (-26 + i * 3) + " " + p[0] + " " + p[1] + ')"/>' }; });
-    add("clockwork-dragon", "Brasswhistle, the clockwork dragon", 122, 96, 300,
+    add("clockwork-dragon", "Brass Gearwing", 122, 96, 300,
       chain(tail, { t: 4.8, lag: 0.16, kind: "tock" }) +
       /* chimney, and the key in its back */
       '<rect x="40" y="26" width="9" height="20" fill="' + C + '"/><rect x="38" y="23" width="13" height="5" rx="1" fill="' + D + '"/>' + puff(44.5, 21, 3.4, "#dfe3e8", -6, -20, { t: 3, d: 0 }) + puff(44.5, 21, 2.8, "#cfd5dc", -2, -24, { t: 3, d: -1 }) + puff(44.5, 21, 3.1, "#eef1f4", -9, -17, { t: 3, d: -2 }) +
@@ -515,7 +515,7 @@
         '<circle cx="5" cy="-3" r="4.2" fill="' + D + '"/>' + G.blink(5, -3, '<circle cx="5" cy="-3" r="2.8" fill="#8ff0ff"/><circle cx="4" cy="-4" r=".9" fill="#fff"/>') + rivets([[-5, 1], [14, -1.6], [19, -1.6]]) + '<circle cx="24" cy="-.6" r="1" fill="' + D + '"/></g>' }]), { t: 6.4, lag: 0.18, kind: "tock", cls: "m-neck" }));
   })();
 
-  /* Bicker & Snap: two heads, one body, no agreement. */
+  /* Fire & Ice Twinhead: two heads, one body, no agreement. */
   (function () {
     var r = { body: "#c4482e", dark: "#742213", belly: "#f7c98a" }, b = { body: "#3f7fc4", dark: "#1c4373", belly: "#d4ecfb" };
     var nr = spine([[68, 74, 12], [78, 58, 9.4], [82, 42, 7.4], [88, 28, 6.2], [97, 22, 5.6]]);
@@ -526,7 +526,7 @@
     function shake(w, d) { return G.wing(82, 62, { a: -16, b: -5, t: 10, d: d }, w); }
     var wr = wing([80, 60], [104, 34], [[124, 36], [122, 48], [112, 56]], [90, 66], { skin: "#9a3420", bone: r.dark, sag: 0.24 });
     var wb = wing([80, 60], [104, 34], [[124, 36], [122, 48], [112, 56]], [90, 66], { skin: "#2f62a0", bone: b.dark, sag: 0.24 });
-    add("twin-dragon", "Bicker & Snap, the twin dragon", 128, 100, 350,
+    add("twin-dragon", "Fire & Ice Twinhead", 128, 100, 350,
       shake(wr, -2) + mirror(64, shake(wb, -6.5)) +
       limb(tr, { body: r.body, plain: true }, 0, 21, 4, { a0: 3, a1: 10, t: 4.7 }, path("M112 74 L107 66 L114 60 L118 69Z", r.dark)) + limb(tb, { body: b.body, plain: true }, 0, 21, 4, { a0: 3, a1: 10, t: 5.5 }, path("M16 74 L21 66 L14 60 L10 69Z", b.dark)) +
       path("M64 56 C78 58 90 68 90 84 C90 92 86 98 78 98 H64Z", r.body) + path("M64 56 C50 58 38 68 38 84 C38 92 42 98 50 98 H64Z", b.body) +
@@ -538,13 +538,13 @@
       neckOf(nb, ob, 6, 4, { a0: 2, a1: 5, t: 6.9, lt: 7, ld: -6.1, look: -9 }, head(28, 20, -4, 0.84, { body: b.body, dark: b.dark, horns: "ram", horn: "#e6f8ff", eye: "#bff4ff", flip: true, chat: { t: 7, d: -3.5 } })));
   })();
 
-  /* Hush: what the dark looks like curled up. */
+  /* Midnight Starback: what the dark looks like curled up. */
   (function () {
     var c = { body: "#1f1b3a", dark: "#0d0b1e", belly: "#4a4378" };
     var tail = spine([[24, 66, 7], [40, 76, 6], [62, 78, 4.6], [80, 76, 3], [90, 72, 0.8]]);
     function sheen(a, b) { return path(span(tail, 0.55, 0.8, a, b), "#7a6fc0", ' opacity=".5"'); }
     function ear(x, y, a, s) { return part("twitch", x, y, { a: a, t: 6.7 }, s); }
-    add("night-dragon", "Hush, the night dragon", 118, 84, 350,
+    add("night-dragon", "Midnight Starback", 118, 84, 350,
       part("breathe", 50, 82, { a: 0.045, t: 5.4, d: 0 }, path("M10 80 C2 60 12 36 38 32 C62 28 84 38 88 58 C90 70 88 80 84 82 H16Z", c.body) +
       G.wing(38, 42, { a: 9, b: 3.5, t: 12, bt: 5.4, bd: -0.4 }, path("M34 40 C30 20 40 6 60 2 C56 8 57 12 62 16 C70 12 80 14 86 20 C80 22 78 27 80 33 C86 34 90 38 92 44 C82 42 74 46 70 54 C58 44 46 40 34 40Z", "#2c2658") +
       line("M34 40 C40 24 48 10 60 2 M40 38 L62 16 M48 40 L86 20 M56 44 L80 33", c.dark, 1.4) + line("M34 40 C33 22 42 8 60 2", "#7a6fc0", 0.9, ' opacity=".6"')) +
@@ -563,12 +563,12 @@
       { glow: [91, 42, 40], glowColor: "150, 130, 255" });
   })();
 
-  /* Windlass: saddled, and waiting for you to hurry up. */
+  /* Saddled Swiftwing: saddled, and waiting for you to hurry up. */
   (function () {
     var c = { body: "#5b7488", dark: "#2c3d4b", belly: "#dcd6bd", claw: "#f1e8d2" }, L = "#8a4f2a", Y = "#e0b35a";
     var sp = spine([[3, 30, 0.6], [10, 46, 2.4], [24, 54, 5], [44, 54, 10], [66, 53, 12.4], [84, 48, 10.4], [98, 36, 7.4], [106, 24, 6]]);
     var skin = { body: c.body, dark: c.dark, belly: c.belly, from: 0.3, scales: 12, spikes: [[1, 0.1, 0.52, 8, 5, 2.4, 0.4, Y], [1, 0.8, 0.97, 4, 5, 2, 0.4, Y]] };
-    add("saddle-dragon", "Windlass, the saddle dragon", 138, 104, 350,
+    add("saddle-dragon", "Saddled Swiftwing", 138, 104, 350,
       G.wing(70, 46, { a: 17, b: 5, t: 9.6, d: -1.8 }, wing([72, 44], [74, 8], [[58, -2], [40, 6], [36, 22], [42, 36]], [58, 46], { skin: "#3f5566", bone: c.dark, sag: 0.22 })) +
       leg(44, 56, 48, 6, c, true) + leg(86, 54, 50, 5.6, c, true) +
       limb(sp, skin, 19, 0, 5, { a0: 2, a1: 10, t: 5.2 }, path("M3 30 L-1 20 L6 14 L10 24Z", Y)) +
@@ -584,14 +584,14 @@
       part("sway", 92, 30, { a: 4, t: 6, d: -5.5, cls: "m-neck" }, part("look", 92, 30, { a: 2, t: 9.6, cls: "m-neck" }, line("M121 21 C116 34 104 34 92 30", L, 1.4))));
   })();
 
-  /* Old Grumblecrag: has been up here since before the mountain. */
+  /* Stone Cragback: has been up here since before the mountain. */
   (function () {
     var c = { body: "#a29e93", dark: "#56534c", belly: "#d9d2bd", claw: "#3a3732" };
     var sp = spine([[8, 116, 0.6], [12, 100, 2.4], [20, 84, 4.6], [36, 70, 9.4], [54, 58, 12.6], [70, 46, 10], [82, 40, 7.6], [93, 42, 6.4]]);
     var skin = { body: c.body, dark: c.dark, belly: c.belly, from: 0.3, scales: 11, spikes: [[1, 0.08, 0.95, 14, function (k) { return 5 + (Math.round(k * 13) % 3) * 2.6; }, 2.6, 0.4, "#6b665e"]] };
     var far = wing([62, 46], [80, 6], [[104, 0], [110, 12], [100, 18], [106, 28]], [80, 40], { skin: "#5f5b54", bone: c.dark, sag: 0.34 });
     var near = wing([54, 50], [40, 4], [[12, 2], [16, 14], [2, 22], [12, 32], [6, 44], [20, 50]], [36, 62], { skin: "#837d71", bone: c.dark, sag: 0.36, claw: "#e8e0cc", arm: 3 });
-    add("mountain-dragon", "Old Grumblecrag, the mountain dragon", 122, 124, 400,
+    add("mountain-dragon", "Stone Cragback", 122, 124, 400,
       G.wing(68, 46, { a: 15, b: 4.5, t: 15, d: -3, bt: 7.4 }, far) +
       path("M22 124 L26 104 L20 98 L30 84 L44 80 L86 78 L96 88 L92 98 L100 108 L98 124Z", "#6b665e") + path("M70 79 L86 78 L96 88 L92 98 L100 108 L98 124 H78 L82 104 L74 94Z", "#000", ' opacity=".22"') +
       line("M44 80 L40 94 L48 104 L44 124 M62 80 L66 92 L60 102 L64 116 M30 100 L40 94 M66 92 L76 96", "#47433d", 1.3) + path("M28 86 C36 80 60 77 88 78 L94 85 C84 82 78 86 70 83 C60 80 50 87 42 84 C36 83 32 88 28 86Z", "#f2f6fa") +
@@ -604,7 +604,7 @@
       line("M34 66 L38 70 L36 75 M58 52 L62 56 L59 61 M74 42 L77 46", c.dark, 1, ' opacity=".6"'));
   })();
 
-  /* Scorchwick: looking straight at you. */
+  /* Scarlet Blazehorn: looking straight at you. */
   (function () {
     var W = "#7e1f1a", M = "#b0362a", D = "#2e0d10", B = "#4a1418", H = "#f0d6a8", F = "#ff9a3a";
     var half =
@@ -612,7 +612,7 @@
       path("M78 82 C92 80 100 90 98 104 H74Z", B) + path("M76 104 L78 98 H98 L102 104Z", D) + line("M82 104 V101 M88 104 V101 M95 104 V101.4", H, 1.8);
     var face =
       path("M76 20 C82 12 91 6 101 2 C98 12 92 21 82 27Z", H) + path("M80 28 C87 26 93 27 98 30 C92 32 87 35 81 36Z", H) + path("M79 36 C84 36 88 38 91 42 C86 42 82 43 78 43Z", H);
-    add("inferno-dragon", "Scorchwick, the inferno dragon", 140, 106, 400,
+    add("inferno-dragon", "Scarlet Blazehorn", 140, 106, 400,
       half + mirror(70, half) +
       part("breathe", 70, 104, { a: 0.035, t: 4.4, d: 0 }, path("M52 60 C46 76 48 96 56 104 H84 C92 96 94 76 88 60 C84 48 76 42 70 42 C64 42 56 48 52 60Z", W) +
       path("M60 60 C56 74 58 94 63 104 H77 C82 94 84 74 80 60 C77 52 73 50 70 50 C67 50 63 52 60 60Z", "#f0a45a") +

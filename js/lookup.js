@@ -16,8 +16,8 @@
    Before putting this app in a store or charging for it: Apple's terms for
    this search allow its artwork only for promoting what it sells, next to a
    badge linking to the store. Showing Apple's covers on a shelf isn't that.
-   USE_APPLE = false turns it off everywhere, and Open Library carries on
-   alone.
+   So the App Store app doesn't ask Apple, and Open Library carries on
+   alone. USE_APPLE = false turns it off on the web, too.
 
    Nothing here is cached by the service worker: covers are downloaded once,
    shrunk, and kept in IndexedDB with the book (images.js).
@@ -25,7 +25,7 @@
 (function (root) {
   var SV = root.SV = root.SV || {};
 
-  var USE_APPLE = true;
+  var USE_APPLE = !SV.native;
 
   var OL = "https://openlibrary.org";
   var COVERS = "https://covers.openlibrary.org";

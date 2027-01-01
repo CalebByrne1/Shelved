@@ -8,8 +8,10 @@
        books: [ Book, ... ],
        goals: { "2026": 30 },          reading goal per year
        sort:  "date",                  how the shelf is arranged
-       look:  "walnut",                what the bookcase is made of (LOOKS)
-       decor: [ Decor, ... ]           ornaments on the bookcase, every year
+       shelves: { "2026": Case, ... }  each year's own bookcase
+       look, decor                     a copy of this year's Case, written but
+                                       not read back: it's what a version
+                                       from before years had their own needs
        coins: 0,                       Reading Pass coins to spend in the shop
        owned: { "black-dragon": 1 },   shop and reward items you have
        claimed: { "2026:t:3": 1 },     rewards already given (rewards.js keys)
@@ -17,6 +19,15 @@
        tbr:   [ Tbr, ... ]             To Be Read: books you mean to read,
                                        next one first — never on the shelf
      }
+
+   A Case (one year's bookcase; dressing one never touches another):
+
+     look        what it's made of (LOOKS), "walnut"
+     decor       [ Decor, ... ], the ornaments on it
+
+   A save from before years had their own has one look and one decor for
+   all of them. Loading it gives every year a copy, so each starts out just
+   as it was. A new year starts as a copy of the year before.
 
    A Tbr (a book on your To Be Read list):
 
@@ -221,7 +232,7 @@
   function seedDecor() { return [{ id: "plant", kind: "fern", locked: false, row: 0, x: 1 }]; }
 
   function blank() {
-    return { v: 1, books: [], goals: {}, sort: "date", look: "walnut", decor: seedDecor(), coins: 0, owned: {}, claimed: {}, seen: "", tbr: [] };
+    return { v: 1, books: [], goals: {}, sort: "date", shelves: {}, coins: 0, owned: {}, claimed: {}, seen: "", tbr: [] };
   }
 
   /* true when load() found a save — someone who used the app before. */
@@ -300,9 +311,10 @@
     return out;
   }
 
-  function normalize(raw) {
+  /* todayISO decides which years there are to give a bookcase to. */
+  function normalize(raw, todayISO) {
     var s = blank();
-    if (!raw || typeof raw !== "object") return s;
+    if (!raw || typeof raw !== "object") { settle(s, todayISO); return s; }
     var seen = {};
     (Array.isArray(raw.books) ? raw.books : []).forEach(function (b) {
       var n = normBook(b);
@@ -323,18 +335,13 @@
     s.owned = keySet(raw.owned, /^[a-z0-9-]{1,30}$/, 600);
     s.claimed = keySet(raw.claimed, /^[a-z0-9:-]{1,40}$/, 4000);
     s.seen = typeof raw.seen === "string" && /^[a-z0-9-]{1,40}$/.test(raw.seen) ? raw.seen : "";
-    if (LOOK_IDS.indexOf(raw.look) >= 0 && usable(raw.look, s.owned)) s.look = raw.look;
-    if (Array.isArray(raw.decor)) {
-      var ids = {};
-      s.decor = [];
-      raw.decor.forEach(function (d) {
-        var n = normDecor(d);
-        if (!n || s.decor.length >= MAX_DECOR || !usable(n.kind, s.owned)) return;
-        while (ids[n.id]) n.id = U.uid();
-        ids[n.id] = true;
-        s.decor.push(n);
+    if (raw.shelves && typeof raw.shelves === "object") {
+      Object.keys(raw.shelves).forEach(function (y) {
+        if (/^\d{4}$/.test(y)) s.shelves[y] = normCase(raw.shelves[y], s.owned);
       });
     }
+    /* From before years had their own: the one bookcase they all shared. */
+    settle(s, todayISO, normCase(raw, s.owned));
     if (Array.isArray(raw.tbr)) {
       var tids = {};
       raw.tbr.forEach(function (t) {
@@ -346,6 +353,24 @@
       });
     }
     return s;
+  }
+
+  function normCase(raw, owned) {
+    var c = { look: "walnut", decor: seedDecor() };
+    if (!raw || typeof raw !== "object") return c;
+    if (LOOK_IDS.indexOf(raw.look) >= 0 && usable(raw.look, owned)) c.look = raw.look;
+    if (Array.isArray(raw.decor)) {
+      var ids = {};
+      c.decor = [];
+      raw.decor.forEach(function (d) {
+        var n = normDecor(d);
+        if (!n || c.decor.length >= MAX_DECOR || !usable(n.kind, owned)) return;
+        while (ids[n.id]) n.id = U.uid();
+        ids[n.id] = true;
+        c.decor.push(n);
+      });
+    }
+    return c;
   }
 
   function normTbr(t) {
@@ -411,8 +436,15 @@
      mode), so the app can say so instead of pretending it saved. */
   function save() {
     if (!storage) return false;
-    try { storage.setItem(KEY, JSON.stringify(state)); return true; }
+    try { storage.setItem(KEY, JSON.stringify(snapshot())); return true; }
     catch (e) { return false; }
+  }
+
+  /* What's written to the save and to a backup: everything, plus this
+     year's bookcase where older versions of the app look for it. */
+  function snapshot() {
+    var now = bookcase(U.yearOf(U.today()));
+    return Object.assign({}, state, { look: now.look, decor: now.decor });
   }
 
   function replace(raw) { state = normalize(raw); return save(); }
@@ -473,19 +505,42 @@
     save();
   }
 
-  /* ------------------------------------------------- look & decorations */
+  /* ------------------------------------------------ a year's bookcase */
 
-  function setLook(id) {
+  /* A copy of the bookcase a year with none of its own starts from: the
+     year before's, or the next one along for a year before them all. */
+  function startFrom(shelves, year) {
+    var ys = Object.keys(shelves).map(Number).sort(function (a, b) { return a - b; });
+    var from = ys.filter(function (y) { return y < year; }).pop() || ys[0];
+    var c = from ? shelves[from] : { look: "walnut", decor: seedDecor() };
+    return { look: c.look, decor: c.decor.map(function (d) { return Object.assign({}, d); }) };
+  }
+
+  /* Give every year you can page to a bookcase of its own. This runs before
+     any change to one, so a year you haven't opened yet is never a copy of
+     something you did to another year since. shared: what they all had, in
+     a save from before they had their own. */
+  function settle(s, todayISO, shared) {
+    var none = !Object.keys(s.shelves).length;
+    yearsOf(s.books, todayISO).forEach(function (y) {
+      if (!s.shelves[y]) s.shelves[y] = startFrom(none && shared ? { 1: shared } : s.shelves, y);
+    });
+  }
+
+  /* One year's bookcase, { look, decor }. */
+  function bookcase(year) {
+    return state.shelves[year] || (state.shelves[year] = startFrom(state.shelves, Number(year)));
+  }
+
+  function setLook(year, id) {
     if (LOOK_IDS.indexOf(id) < 0 || !usable(id)) return false;
-    state.look = id;
+    settle(state);
+    bookcase(year).look = id;
     save();
     return true;
   }
 
-  function look(id) {
-    for (var i = 0; i < LOOKS.length; i++) if (LOOKS[i].id === (id || state.look)) return LOOKS[i];
-    return LOOKS[0];
-  }
+  function look(id) { return findLook(id) || LOOKS[0]; }
 
   function findLook(id) {
     for (var i = 0; i < LOOKS.length; i++) if (LOOKS[i].id === id) return LOOKS[i];
@@ -530,45 +585,49 @@
 
   function setSeen(v) { state.seen = v; save(); }
 
-  function getDecor(id) {
-    for (var i = 0; i < state.decor.length; i++) if (state.decor[i].id === id) return state.decor[i];
-    return null;
+  function getDecor(year, id) {
+    return bookcase(year).decor.filter(function (d) { return d.id === id; })[0] || null;
   }
 
-  /* Returns null once the shelf holds MAX_DECOR. */
-  function addDecor(d) {
-    if (state.decor.length >= MAX_DECOR) return null;
+  /* Returns null once that year's shelf holds MAX_DECOR. */
+  function addDecor(year, d) {
+    settle(state);
+    var list = bookcase(year).decor;
+    if (list.length >= MAX_DECOR) return null;
     var n = normDecor(Object.assign({ id: U.uid() }, d));
     if (!n || !usable(n.kind)) return null;
-    while (getDecor(n.id)) n.id = U.uid();
-    state.decor.push(n);
+    while (getDecor(year, n.id)) n.id = U.uid();
+    list.push(n);
     save();
     return n;
   }
 
-  function updateDecor(id, patch) {
-    var d = getDecor(id);
+  function updateDecor(year, id, patch) {
+    settle(state);
+    var list = bookcase(year).decor, d = getDecor(year, id);
     if (!d) return null;
     var n = normDecor(Object.assign({}, d, patch, { id: d.id, kind: d.kind }));
-    state.decor[state.decor.indexOf(d)] = n;
+    list[list.indexOf(d)] = n;
     save();
     return n;
   }
 
-  /* Returns what was removed and where it was, for undo. */
-  function removeDecor(id) {
-    var d = getDecor(id);
+  /* Returns what was removed, and from where, for undo — which may come
+     after you've turned to another year. */
+  function removeDecor(year, id) {
+    settle(state);
+    var list = bookcase(year).decor, d = getDecor(year, id);
     if (!d) return null;
-    var at = state.decor.indexOf(d);
-    state.decor.splice(at, 1);
+    var at = list.indexOf(d);
+    list.splice(at, 1);
     save();
-    return { decor: d, at: at };
+    return { year: year, decor: d, at: at };
   }
 
   function restoreDecor(gone) {
-    if (!gone || !gone.decor || getDecor(gone.decor.id)) return null;
-    var n = normDecor(gone.decor);
-    state.decor.splice(Math.min(gone.at, state.decor.length), 0, n);
+    if (!gone || !gone.decor || getDecor(gone.year, gone.decor.id)) return null;
+    var list = bookcase(gone.year).decor, n = normDecor(gone.decor);
+    list.splice(Math.min(gone.at, list.length), 0, n);
     save();
     return n;
   }
@@ -656,10 +715,12 @@
   /* The years you can page through: every year with a book, the current
      year, and one before the earliest — so there's always somewhere to put
      a book you finished last year. */
-  function years(todayISO) {
+  function years(todayISO) { return yearsOf(state.books, todayISO); }
+
+  function yearsOf(books, todayISO) {
     var now = U.yearOf(todayISO || U.today());
     var min = Math.min(now, FIRST_YEAR);
-    state.books.forEach(function (b) { min = Math.min(min, U.yearOf(b.finished)); });
+    books.forEach(function (b) { min = Math.min(min, U.yearOf(b.finished)); });
     var out = [];
     for (var y = min - 1; y <= now; y++) out.push(y);
     return out;
@@ -1031,7 +1092,7 @@
     normBook: normBook, autoSpine: autoSpine, inkFor: inkFor,
     get: get, add: add, update: update, remove: remove, restore: restore,
     setGoal: setGoal, goal: goal, setSort: setSort,
-    setLook: setLook, look: look,
+    bookcase: bookcase, snapshot: snapshot, setLook: setLook, look: look,
     getDecor: getDecor, addDecor: addDecor, updateDecor: updateDecor,
     removeDecor: removeDecor, restoreDecor: restoreDecor,
     normTbr: normTbr, getTbr: getTbr, addTbr: addTbr, updateTbr: updateTbr,

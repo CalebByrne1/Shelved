@@ -104,13 +104,13 @@
       puff(12, 26, 0.9, "#ffd36a", -6, -20, { t: 3.3 }) + puff(54, 22, 0.9, "#ffb347", 6, -18, { t: 2.9 }) + puff(28, 66, 0.8, "#ffd36a", -7, 12, { t: 3.9 }) + puff(42, 64, 0.8, "#ff8a2a", 7, 13, { t: 3.5 }) +
       '<path d="M30 56 H36 L35 59 H31Z" fill="#2a1a10"/>' },
 
-    { id: "golden-hatchling", name: "Butterscotch, the opal hatchling", group: "Rare", excl: true, w: 63, h: 59, art:
+    { id: "golden-hatchling", name: "Opal Hatchling", group: "Rare", excl: true, w: 63, h: 59, art:
       '<g transform="scale(.7)">' + hatchling +
       '<g class="a-iris">' + recolor(hatchling, teal) + "</g>" +
       '<g class="a-iris" style="animation-delay:-3.5s">' + recolor(hatchling, violet) + "</g></g>" +
       glint(10, 8, 0.7, 0) + glint(56, 30, 0.6, -1.3) },
 
-    { id: "storm-dragon", name: "Thunderhead, the storm dragon", group: "Rare", excl: true, w: 100, h: 96, glow: [56, 30, 56], glowColor: "130, 180, 255", art:
+    { id: "storm-dragon", name: "Grey Stormcrest", group: "Rare", excl: true, w: 100, h: 96, glow: [56, 30, 56], glowColor: "130, 180, 255", art:
       '<g transform="translate(6 12)">' + dragon({ body: "#48506a", dark: "#20253a", belly: "#aab6d2", wing: "#5c6688", tail: "bolt", crest: "crown", back: "plates", wings: "torn", horn: "#dfe8ff", ridge: "#9fe8ff", tip2: "#9fe8ff", eye: "#9fe8ff", lit: "#9fe8ff" }) + "</g>" +
       bolt("M14 2 L22 12 L17 14 L27 26", 1.8, 0) +
       bolt("M2 30 L10 34 L6 38 L16 44", 1.5, -1.1) +

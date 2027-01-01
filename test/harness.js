@@ -186,12 +186,19 @@
     el.dispatchEvent(new PointerEvent(kind, { bubbles: true, cancelable: true, pointerId: 7, pointerType: "touch", isPrimary: true, clientX: x, clientY: y, button: 0 }));
   }
 
+  /* The run is in parts that don't need each other, so browser.mjs can do
+     them at the same time, each in a browser of its own. SV_PART says which. */
   function steps() {
     U = SV.util; S = SV.store; I = SV.images; A = SV.app;
     Y = U.yearOf(U.today());
     /* Rewards are handed out quietly until the Reading Pass steps, so a
        celebration doesn't pop up in the middle of something else. */
     SV.pass.quiet = true;
+    D = SV.decorate;
+    return PARTS[window.SV_PART]();
+  }
+
+  function books() {
     var id = null, spineBefore = 0;
 
     return Promise.resolve()
@@ -765,9 +772,22 @@
       return until(sheetClosed);
     })
 
+;
+  }
+
+  /* A year with some books in it already, and one on the TBR. */
+  function shelf() {
+    ["The Overstory", "Piranesi", "Leviathan Wakes", "Lakeside Letters"].forEach(function (t, i) {
+      S.add({ title: t, author: "Author " + i, pages: 250 + i * 90, finished: U.today(), coverTried: true });
+    });
+    S.add({ title: "Heard It", author: "Ann Other", audio: true, minutes: 600, finished: U.today(), coverTried: true });
+    S.addTbr({ title: "Someday", author: "Ann Other", coverTried: true });
+    A.refresh();
+
+    return Promise.resolve()
+
     /* ---- decorating */
     .then(function () {
-      D = SV.decorate;
       check("the fern is on the shelf", $$("#case .decor").length === 1 && !!$("#case .decor svg"));
       tap("#decorateBtn");
       return until(function () { return document.body.classList.contains("decorating") && !$("#decoBar").hidden; });
@@ -785,7 +805,7 @@
       var wide = tooWide();
       check("the catalog fits the screen", !wide.length, wide.slice(0, 4).join(", "));
       tap(".cat-tile[data-kind=lamp]");
-      return until(function () { return sheetClosed() && S.state.decor.filter(function (d) { return d.kind === "lamp"; })[0]; });
+      return until(function () { return sheetClosed() && S.bookcase(A.year).decor.filter(function (d) { return d.kind === "lamp"; })[0]; });
     })
     .then(function (lamp) {
       check("a new decoration is locked where it lands", lamp.locked === true);
@@ -805,7 +825,7 @@
       pointer(el, "pointermove", x0 + dx, y0 + dy);
       check("and shows the shelf it's over", $$("#case .row")[0].classList.contains("drop-to"));
       pointer(el, "pointerup", x0 + dx, y0 + dy);
-      return until(function () { var d = S.getDecor(lamp.id); return d.row === 0 && d.x < 0.05 && d; })
+      return until(function () { var d = S.getDecor(A.year, lamp.id); return d.row === 0 && d.x < 0.05 && d; })
         .then(function (d) { return sleep(500).then(function () { return d; }); });   /* the tap that ends a drag is ignored for a moment */
     })
     .then(function (lamp) {
@@ -834,29 +854,29 @@
       tap(el);
       check("tapping a decoration starts decorating, with it picked", D.on && D.selected === lamp.id && !!$("#case .deco-menu"));
       tap("#case [data-dm=lock]");
-      check("the menu unlocks it", S.getDecor(lamp.id).locked === false && /Unlocked/.test(toastText()));
+      check("the menu unlocks it", S.getDecor(A.year, lamp.id).locked === false && /Unlocked/.test(toastText()));
       var loose = SV.shelf.decorFor($("#case"), lamp.id);
       var slot = $("#case .add-slot"), shelves = $$("#case .row");
       var lr = loose ? shelves.indexOf(loose.parentElement) : -1, sr = shelves.indexOf(slot.parentElement);
       check("…and an unlocked one goes back to after the books", loose && !overlaps(loose) && (lr > sr || (lr === sr && loose.offsetLeft > slot.offsetLeft)), [lr, sr]);
       tap("#case [data-dm=lock]");
-      check("and locks it again", S.getDecor(lamp.id).locked === true && /Locked in place/.test(toastText()));
+      check("and locks it again", S.getDecor(A.year, lamp.id).locked === true && /Locked in place/.test(toastText()));
 
       /* Arrow keys nudge it. */
-      var before = S.getDecor(lamp.id).x;
+      var before = S.getDecor(A.year, lamp.id).x;
       el = SV.shelf.decorFor($("#case"), lamp.id);
       el.focus();
       el.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
-      check("the arrow keys nudge it", S.getDecor(lamp.id).x > before, before + " → " + S.getDecor(lamp.id).x);
+      check("the arrow keys nudge it", S.getDecor(A.year, lamp.id).x > before, before + " → " + S.getDecor(A.year, lamp.id).x);
 
-      var spot = JSON.stringify(S.getDecor(lamp.id));
+      var spot = JSON.stringify(S.getDecor(A.year, lamp.id));
       tap("#case [data-dm=remove]");
-      check("remove takes it off the shelf", !S.getDecor(lamp.id) && !SV.shelf.decorFor($("#case"), lamp.id));
+      check("remove takes it off the shelf", !S.getDecor(A.year, lamp.id) && !SV.shelf.decorFor($("#case"), lamp.id));
       var undo = $("#toast button");
       check("with undo", undo && undo.textContent === "Undo");
       tap(undo);
-      check("undo puts it back where it was", JSON.stringify(S.getDecor(lamp.id)) === spot && !!SV.shelf.decorFor($("#case"), lamp.id),
-        [spot, S.getDecor(lamp.id)]);
+      check("undo puts it back where it was", JSON.stringify(S.getDecor(A.year, lamp.id)) === spot && !!SV.shelf.decorFor($("#case"), lamp.id),
+        [spot, S.getDecor(A.year, lamp.id)]);
 
       document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
       check("escape lets go of it first", D.on && !D.selected);
@@ -874,13 +894,13 @@
       var board = function () { return getComputedStyle($("#case .board")).backgroundColor; };
       var walnut = board();
       tap(".look-tile[data-pick=marble]");
-      check("pick a shelf style", S.state.look === "marble" && $("#case").getAttribute("data-look") === "marble");
+      check("pick a shelf style", S.bookcase(A.year).look === "marble" && $("#case").getAttribute("data-look") === "marble");
       check("the case takes on its material", board() !== walnut, walnut + " / " + board());
       check("the sheet marks it", $(".look-tile[data-pick=marble]").getAttribute("aria-checked") === "true" && $("#lookNow").textContent === "Marble");
       var marble = board();
       tap(".look-tile[data-pick=steel]");
       tap(".look-tile[data-pick=loft]");
-      check("and change it again, and again", S.state.look === "loft" && $("#case").getAttribute("data-look") === "loft" && board() !== marble);
+      check("and change it again, and again", S.bookcase(A.year).look === "loft" && $("#case").getAttribute("data-look") === "loft" && board() !== marble);
       check("only one is ever marked", $$(".look-tile[aria-checked=true]").length === 1);
       check("and it's saved", JSON.parse(localStorage.getItem(S.KEY)).look === "loft");
       var wide = tooWide();
@@ -901,7 +921,7 @@
     })
     .then(function () {
       tap(".look-tile[data-pick=walnut]");
-      check("it can be changed from settings too", S.state.look === "walnut" && $("#case").getAttribute("data-look") === "walnut");
+      check("it can be changed from settings too", S.bookcase(A.year).look === "walnut" && $("#case").getAttribute("data-look") === "walnut");
       SV.ui.closeSheet();
       return until(sheetClosed);
     })
@@ -963,7 +983,7 @@
       S.save();
       SV.pass.open("shop");
       tap(".shop-tile[data-item=black-dragon]");
-      return until(function () { return $(".it-name") && /Sootmantle/.test($(".it-name").textContent) && $("[data-act=buy]"); });
+      return until(function () { return $(".it-name") && /Black Scythetail/.test($(".it-name").textContent) && $("[data-act=buy]"); });
     })
     .then(function (buy) {
       check("a shop item opens its page", !!buy && !buy.disabled);
@@ -980,7 +1000,7 @@
       check("buying it shows it off", !!coins0 && /From the shop/.test($("#reveal .rv-kicker").textContent));
       check("it's yours, for its price", S.owns("black-dragon") && S.state.coins === coins0 - 300 && $("#coinCount").textContent === U.num(S.state.coins));
       tap("#reveal [data-rv=use]");
-      return until(function () { return D.on && S.state.decor.filter(function (d) { return d.kind === "black-dragon"; })[0]; });
+      return until(function () { return D.on && S.bookcase(A.year).decor.filter(function (d) { return d.kind === "black-dragon"; })[0]; });
     })
     .then(function (rec) {
       check("and it goes straight onto the shelf", !!rec && !!SV.shelf.decorFor($("#case"), rec.id));
@@ -993,12 +1013,12 @@
     .then(function (tile) {
       check("an earned-only decoration is locked, and says where it comes from", tile.classList.contains("locked") && /Tier 22/.test($(".cat-price", tile).textContent));
       check("a shop one shows its price", /250/.test($(".cat-tile[data-kind=navy-dragon] .cat-price").textContent));
-      var n = S.state.decor.length;
+      var n = S.bookcase(A.year).decor.length;
       tap(tile);
       return until(function () { return $(".it-name") && $(".it-name").textContent === "Phoenix" && n; });
     })
     .then(function (n) {
-      check("tapping it shows how to get it, instead of adding it", !!n && S.state.decor.length === n && /tier 22/.test($(".it-how").textContent));
+      check("tapping it shows how to get it, instead of adding it", !!n && S.bookcase(A.year).decor.length === n && /tier 22/.test($(".it-how").textContent));
       tap("[data-act=back]");
       return until(function () { return $(".cat-tile[data-kind=phoenix]"); });
     })
@@ -1012,10 +1032,10 @@
       return until(function () { return $(".look-tile[data-pick=rosethorn]"); });
     })
     .then(function (tile) {
-      var look0 = S.state.look;
+      var look0 = S.bookcase(A.year).look;
       check("a theme for sale is locked", tile.classList.contains("locked") && /1,200/.test($(".lt-price", tile).textContent));
       tap(tile);
-      check("tapping it previews it, without changing your bookcase", S.state.look === look0 && $("#case").getAttribute("data-look") === look0 && !!$("#lookHero [data-look=rosethorn]"));
+      check("tapping it previews it, without changing your bookcase", S.bookcase(A.year).look === look0 && $("#case").getAttribute("data-look") === look0 && !!$("#lookHero [data-look=rosethorn]"));
       check("the preview is marked, not the one in use", tile.classList.contains("previewing") && tile.getAttribute("aria-checked") === "false");
       var get = $("#lookGet [data-act=get]");
       check("with a way to buy it", !!get && /Buy it/.test(get.textContent));
@@ -1035,7 +1055,7 @@
     .then(function (ok) {
       check("a bought theme is shown off as a theme", !!ok);
       tap("#reveal [data-rv=use]");
-      return until(function () { return S.state.look === "rosethorn" && $("#case").getAttribute("data-look") === "rosethorn"; });
+      return until(function () { return S.bookcase(A.year).look === "rosethorn" && $("#case").getAttribute("data-look") === "rosethorn"; });
     })
     .then(function (ok) {
       check("and goes on the bookcase", !!ok);
@@ -1105,29 +1125,41 @@
       check("and opens them", !!ok);
       SV.ui.closeSheet();
       SV.pass.quiet = true;
-      S.state.decor.filter(function (d) { return d.kind === "black-dragon"; }).forEach(function (d) { S.removeDecor(d.id); });
+      S.bookcase(A.year).decor.filter(function (d) { return d.kind === "black-dragon"; }).forEach(function (d) { S.removeDecor(A.year, d.id); });
       return until(sheetClosed);
     })
 
     /* ---- they're kept: in a backup, and through erasing the books */
     .then(function () {
-      S.setLook("navy");
+      S.setLook(A.year, "navy");
       return SV.importer.backup();
     })
     .then(function (json) {
       var st = JSON.parse(json).state;
       check("a backup keeps the shelf style and decorations", st.look === "navy" && st.decor.length === 2);
       check("and coins, and everything collected", st.coins === S.state.coins && st.owned.rosethorn === 1 && st.owned["black-dragon"] === 1 && st.claimed[Y + ":t:1"] === 1);
-      var decor = JSON.stringify(S.state.decor), coins = S.state.coins;
+      var decor = JSON.stringify(S.bookcase(A.year).decor), coins = S.state.coins;
       A.eraseAll();
       return until(function () { return S.state.books.length === 0 && { decor: decor, coins: coins }; });
     })
     .then(function (was) {
       var decor = was.decor;
-      check("erasing the books keeps the shelf style and decorations", S.state.look === "navy" && JSON.stringify(S.state.decor) === decor);
+      check("erasing the books keeps the shelf style and decorations", S.bookcase(A.year).look === "navy" && JSON.stringify(S.bookcase(A.year).decor) === decor);
       check("and coins, and everything collected", S.state.coins === was.coins && S.owns("rosethorn") && S.owns("black-dragon") && S.isClaimed(Y + ":t:1"));
+      check("and the TBR is emptied too", S.state.tbr.length === 0);
       check("and the empty shelf still shows them", $$("#case .decor").length === 2 && $("#case").getAttribute("data-look") === "navy");
     })
+
+;
+  }
+
+  /* An empty shelf that's been dressed. */
+  function after() {
+    S.addDecor(Y, { kind: "lamp", locked: true, row: 0, x: 0.1 });
+    S.setLook(Y, "navy");
+    A.refresh();
+
+    return Promise.resolve()
 
     /* ---- the TBR */
     .then(function () {
@@ -1239,8 +1271,8 @@
     /* ---- tap a creature */
     .then(function () {
       D = SV.decorate;
-      var dragon = S.addDecor({ kind: "red-dragon", locked: true, row: 1, x: 0.95 });
-      var cat = S.addDecor({ kind: "black-cat", locked: true, row: 1, x: 0 });
+      var dragon = S.addDecor(A.year, { kind: "red-dragon", locked: true, row: 1, x: 0.95 });
+      var cat = S.addDecor(A.year, { kind: "black-cat", locked: true, row: 1, x: 0 });
       A.refresh();
       var del = SV.shelf.decorFor($("#case"), dragon.id);
       check("a creature says what a tap does", /breathes fire/.test(del.getAttribute("aria-label")) && /hold/.test(del.getAttribute("aria-label")), del.getAttribute("aria-label"));
@@ -1273,7 +1305,7 @@
     })
     .then(function (d) {
       /* What's out of sight doesn't move. */
-      var far = S.addDecor({ kind: "teddy", locked: true, row: 14, x: 0.5 });
+      var far = S.addDecor(A.year, { kind: "teddy", locked: true, row: 14, x: 0.5 });
       A.refresh();
       var svg = function () { var e = SV.shelf.decorFor($("#case"), far.id); return e && $("svg", e); };
       var going = function () { return svg().getAnimations({ subtree: true }).some(function (a) { return a.playState === "running"; }); };
@@ -1283,7 +1315,7 @@
         return until(function () { return !svg().classList.contains("resting"); }, 2000);
       }).then(function (on) {
         check("and moves once you scroll to it", !!on && going());
-        S.removeDecor(far.id);
+        S.removeDecor(A.year, far.id);
         A.refresh();
         window.scrollTo(0, 0);
         return d;
@@ -1293,14 +1325,14 @@
 
       /* One that leaves the shelf altogether. */
       S.state.owned.rocket = 1;
-      var ro = S.addDecor({ kind: "rocket", locked: true, row: 0, x: 0.5 });
+      var ro = S.addDecor(A.year, { kind: "rocket", locked: true, row: 0, x: 0.5 });
       A.refresh();
       var rel = SV.shelf.decorFor($("#case"), ro.id);
       SV.react.play(rel, "rocket");
       check("the rocket flies on the stage, and leaves its pad behind", !!$(".rx-stage .rx-actor .rk-body") && $(".rk-body", rel).style.visibility === "hidden" && !!$(".a-twinkle", rel));
       SV.react.stop(rel);
       check("and is back on it afterwards", $(".rk-body", rel).style.visibility === "" && !$(".rx-actor"));
-      S.removeDecor(ro.id);
+      S.removeDecor(A.year, ro.id);
       delete S.state.owned.rocket;
       A.refresh();
 
@@ -1326,7 +1358,7 @@
       tap(cel.parentElement);
       check("letting go doesn't drop it again", D.on && D.selected === d.cat.id);
       tap("#decoDone");
-      var lamp = S.state.decor.filter(function (x) { return x.kind === "lamp"; })[0];
+      var lamp = S.bookcase(A.year).decor.filter(function (x) { return x.kind === "lamp"; })[0];
       var lel = lamp && SV.shelf.decorFor($("#case"), lamp.id);
       if (lel) { tap(lel); check("a decoration that doesn't react still starts decorating", D.on && D.selected === lamp.id); tap("#decoDone"); }
 
@@ -1340,8 +1372,8 @@
       check("and tapping it there shows you, over the page", !!$("body > .rx-stage canvas") && $("#sheet .rx-host").classList.contains("rx-on"));
       SV.react.stopAll();
       SV.ui.closeSheet();
-      S.removeDecor(d.dragon.id);
-      S.removeDecor(d.cat.id);
+      S.removeDecor(A.year, d.dragon.id);
+      S.removeDecor(A.year, d.cat.id);
       A.refresh();
       return until(sheetClosed);
     })
@@ -1427,6 +1459,82 @@
     })
 ;
   }
+
+  /* Every year's bookcase is its own. */
+  function years() {
+    var at = function (y) { A.setYear(y); return $$("#case .decor").map(function (e) { return S.getDecor(y, e.dataset.decor).kind; }).sort().join(); };
+    S.add({ title: "This Year's", finished: U.today(), coverTried: true });
+    S.add({ title: "Last Year's", finished: (Y - 1) + "-06-01", coverTried: true });
+    [Y, Y - 1].forEach(function (y) { S.addDecor(y, { kind: "lamp", locked: true, row: 1, x: 0.2 }); });
+    A.refresh();
+
+    return Promise.resolve()
+    .then(function () {
+      check("both years start with the same things", at(Y) === "fern,lamp" && at(Y - 1) === "fern,lamp", [at(Y), at(Y - 1)]);
+      A.setYear(Y);
+      tap("#decorateBtn");
+      check("the bar says whose shelf you're decorating", $("#decoTitle").textContent === "Decorating " + Y, $("#decoTitle").textContent);
+      S.bookcase(Y).decor.slice().forEach(function (d) { D.select(d.id); D.menu("remove"); });
+      check("this year's can be cleared", $$("#case .decor").length === 0 && !S.bookcase(Y).decor.length);
+      tap("#decoDone");
+      tap("#prevYear");
+      check("and last year's still has everything", A.year === Y - 1 && $$("#case .decor").length === 2, $$("#case .decor").length);
+      tap("#toast button");
+      check("undo, from there, puts it back on the year it came from", S.bookcase(Y).decor.length === 1 && $$("#case .decor").length === 2 && at(Y).length > 0);
+      A.setYear(Y - 1);
+      D.looks();
+      return until(function () { return $(".look-tile[data-pick=marble]"); });
+    })
+    .then(function (t) {
+      check("shelf style says which year it's for", $(".look-lead").textContent.indexOf("your " + (Y - 1) + " bookcase") >= 0, $(".look-lead").textContent);
+      tap(t);
+      SV.ui.closeSheet();
+      return until(sheetClosed);
+    })
+    .then(function () {
+      check("last year's style changes", $("#case").getAttribute("data-look") === "marble");
+      A.setYear(Y);
+      check("and this year's doesn't", $("#case").getAttribute("data-look") === "walnut", $("#case").getAttribute("data-look"));
+      tap("#settingsBtn");
+      return until(function () { return $("[data-act=look]"); });
+    })
+    .then(function (row) {
+      check("settings show this year's", /Walnut/.test(row.textContent) && $("#sheetBody").textContent.indexOf("Your " + Y + " shelf") >= 0, row.textContent);
+      SV.ui.closeSheet();
+      return until(sheetClosed);
+    })
+    /* ---- a backup, old and new */
+    .then(function () { return SV.importer.backup(); })
+    .then(function (json) {
+      var was = JSON.stringify(S.state.shelves);
+      S.setLook(Y, "navy");
+      S.setLook(Y - 1, "sage");
+      var conf = window.confirm;
+      window.confirm = function () { return true; };
+      A.restoreBackup(new File([json], "b.json"));
+      return until(function () { return JSON.stringify(S.state.shelves) === was; }).then(function (ok) {
+        check("a backup brings back every year's", !!ok);
+        var j = JSON.parse(json);
+        delete j.state.shelves;
+        j.state.look = "oak";
+        A.restoreBackup(new File([JSON.stringify(j)], "old.json"));
+        return until(function () { return S.bookcase(Y).look === "oak" && S.bookcase(Y - 1).look === "oak"; });
+      }).then(function (ok) {
+        check("one from before years had their own gives it to them all", !!ok);
+        var j = JSON.parse(json);
+        ["shelves", "look", "decor"].forEach(function (k) { delete j.state[k]; });
+        S.setLook(Y, "navy");
+        j.state.books.pop();
+        A.restoreBackup(new File([JSON.stringify(j)], "older.json"));
+        return until(function () { return S.state.books.length === 1; });
+      }).then(function () {
+        check("one from before decorations leaves yours alone", S.bookcase(Y).look === "navy" && S.bookcase(Y - 1).look === "oak");
+        window.confirm = conf;
+      });
+    });
+  }
+
+  var PARTS = { books: books, shelf: shelf, after: after, years: years };
 
   function report(extra) {
     var out = document.createElement("pre");

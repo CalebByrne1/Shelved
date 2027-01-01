@@ -440,7 +440,7 @@
 
     /* ------------------------------------------------------------ dragons */
 
-    { id: "baby-dragon", name: "Blueberry, the baby dragon", group: "Dragons", cost: 350, w: 70, h: 84, art:
+    { id: "baby-dragon", name: "Baby Bluewing", group: "Dragons", cost: 350, w: 70, h: 84, art:
       at(36, 81) + anim("e-shadow", 0, 2.4) + '<ellipse rx="14" ry="2.4" fill="#000" opacity=".26"/></g></g>' +
       /* hovering: the wings beat, the body lifts on every downstroke, and
          the head, the tail and the feet follow on behind */

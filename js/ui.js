@@ -581,8 +581,8 @@
   function settings(year) {
     var all = S.state.books;
     var pages = all.reduce(function (a, b) { return a + (b.pages || 0); }, 0);
-    var goal = S.goal(year);
-    var canShare = !!(navigator.canShare && root.File &&
+    var goal = S.goal(year), bookcase = S.bookcase(year);
+    var canShare = !!SV.native || !!(navigator.canShare && root.File &&
       navigator.canShare({ files: [new File(["x"], "x.json", { type: "application/json" })] }));
 
     var body = sheet(
@@ -614,19 +614,19 @@
       "</section>" +
 
       '<section class="set-group">' +
-        "<h3>Your shelf</h3>" +
+        "<h3>Your " + year + " shelf</h3>" +
         '<div class="set-rows">' +
           '<button type="button" class="set-row" data-act="look">' + U.icon("shelf", 20) +
-            "<span><b>Shelf style</b><em>" + U.esc(S.look(S.state.look).name) + "</em></span><i>›</i></button>" +
+            "<span><b>Shelf style</b><em>" + U.esc(S.look(bookcase.look).name) + "</em></span><i>›</i></button>" +
           '<button type="button" class="set-row" data-act="decorate">' + U.icon("sparkle", 20) +
-            "<span><b>Decorations</b><em>" + (S.state.decor.length ? S.state.decor.length + " on the shelf" : "None yet") +
+            "<span><b>Decorations</b><em>" + (bookcase.decor.length ? bookcase.decor.length + " on the shelf" : "None yet") +
             "</em></span><i>›</i></button>" +
           (SV.spineart.waiting().length
             ? '<button type="button" class="set-row" data-act="spines">' + U.icon("book", 20) +
               "<span><b>Spines from covers</b><em>Make them for " + U.plural(SV.spineart.waiting().length, "older book") + "</em></span><i>›</i></button>"
             : "") +
         "</div>" +
-        '<p class="fine">Decorations stay where you put them, and books fill in around them.</p>' +
+        '<p class="fine">Every year has its own style and decorations. They stay where you put them, and books fill in around them.</p>' +
       "</section>" +
 
       '<section class="set-group">' +
@@ -634,7 +634,7 @@
         '<p class="fine">All time: <b>' + U.plural(all.length, "book") + "</b>, " + U.num(pages) + ' pages. <span id="persistNote"></span></p>' +
         '<div class="btn-col">' +
           '<button type="button" class="btn" data-act="backup">' + (canShare ? "Save a backup…" : "Download a backup") + "</button>" +
-          (canShare ? '<button type="button" class="link-btn" data-act="download">Download the file instead</button>' : "") +
+          (canShare && !SV.native ? '<button type="button" class="link-btn" data-act="download">Download the file instead</button>' : "") +
           '<button type="button" class="btn ghost" data-act="restore">Restore from a backup</button>' +
           '<button type="button" class="btn ghost" data-act="goodreads">Import from Goodreads</button>' +
         "</div>" +
@@ -655,7 +655,7 @@
     SV.images.persisted().then(function (p) {
       var n = document.getElementById("persistNote");
       if (!n) return;
-      n.textContent = p === true ? "Stored safely — the browser won't clear it to free up space."
+      n.textContent = SV.native ? "Kept safely in the app, and in your iPhone’s own backups." : p === true ? "Stored safely — the browser won't clear it to free up space."
         : p === false ? "Not yet protected from browser clean-up — adding Shelf Esteem to your Home Screen helps." : "";
     });
 

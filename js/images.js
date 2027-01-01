@@ -5,6 +5,8 @@
    They're kept out of localStorage because it holds about 5 MB in total and
    a shelf of covers is more than that.
 
+   In the App Store app they're files instead (native.js).
+
    When IndexedDB isn't there at all (some private modes), everything falls
    back to memory for the session rather than failing.
    ========================================================================== */
@@ -16,6 +18,7 @@
   var dbp = null;
   var memory = new Map();
   var urls = new Map();
+  var N = SV.native && SV.native.images;
 
   function open() {
     if (dbp) return dbp;
@@ -49,6 +52,7 @@
 
   function put(key, blob) {
     drop(key);
+    if (N) return N.put(key, blob);
     return request("readwrite", function (st) {
       if (!st) { memory.set(key, blob); return null; }
       return st.put(blob, key);
@@ -56,6 +60,7 @@
   }
 
   function get(key) {
+    if (N) return N.get(key);
     return request("readonly", function (st) {
       if (!st) return { result: memory.get(key) || null };
       return st.get(key);
@@ -64,6 +69,7 @@
 
   function del(key) {
     drop(key);
+    if (N) return N.del(key);
     return request("readwrite", function (st) {
       if (!st) { memory.delete(key); return null; }
       return st.delete(key);
@@ -71,6 +77,7 @@
   }
 
   function keys() {
+    if (N) return N.keys();
     return request("readonly", function (st) {
       if (!st) return { result: Array.from(memory.keys()) };
       return st.getAllKeys();
@@ -80,6 +87,7 @@
   function clear() {
     urls.forEach(function (u) { URL.revokeObjectURL(u); });
     urls.clear();
+    if (N) return N.clear();
     return request("readwrite", function (st) {
       if (!st) { memory.clear(); return null; }
       return st.clear();
@@ -121,6 +129,7 @@
   }
 
   function persisted() {
+    if (N) return Promise.resolve(true);
     var s = root.navigator && root.navigator.storage;
     if (!s || !s.persisted) return Promise.resolve(null);
     return s.persisted().catch(function () { return null; });

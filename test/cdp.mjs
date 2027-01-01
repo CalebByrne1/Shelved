@@ -44,6 +44,7 @@ const TYPES = {
   ".png": "image/png",
   ".jpg": "image/jpeg",
   ".json": "application/json",
+  ".woff2": "font/woff2",
   ".webmanifest": "application/manifest+json"
 };
 

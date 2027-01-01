@@ -34,7 +34,7 @@
   A.refresh = function (o) {
     o = o || {};
     var s = S.stats(A.year);
-    var D = SV.decorate;
+    var D = SV.decorate, bookcase = S.bookcase(A.year);
     UI.renderTop(s, nav());
     UI.renderSort(S.state.sort);
     var t = U.yearOf(U.today());
@@ -44,8 +44,8 @@
       fresh: A.fresh,
       empty: A.year === t ? "Your " + A.year + " shelf is empty. Every book you finish this year goes here."
         : A.year < t ? "Nothing on the " + A.year + " shelf. Add the books you finished that year." : "",
-      decor: S.state.decor,
-      look: S.state.look,
+      decor: bookcase.decor,
+      look: bookcase.look,
       decorating: D.on,
       selected: D.selected,
       glide: !!o.glide
@@ -191,6 +191,7 @@
     UI.toast("Packing up your shelf…");
     SV.importer.backup().then(function (json) {
       var name = "shelf-esteem-backup-" + stamp() + ".json";
+      if (SV.native) return SV.native.share(name, json).then(function (ok) { if (ok) UI.toast("Backup saved."); });
       if (share) {
         var file = new File([json], name, { type: "application/json" });
         return navigator.share({ files: [file], title: "Shelf Esteem backup" }).then(function () {
@@ -218,8 +219,12 @@
         (have ? "\n\nThis replaces the " + U.plural(have, "book") + " on this device." : "");
       if (!confirm(msg)) return;
       var before = JSON.parse(JSON.stringify(S.state));
-      if (!data.hasLook) data.state.look = S.state.look;
-      if (!data.hasDecor) data.state.decor = S.state.decor;
+      /* One from before shelf styles or decorations keeps yours, year by year. */
+      Object.keys(data.state.shelves).forEach(function (y) {
+        var mine = S.bookcase(y), c = data.state.shelves[y];
+        if (!data.hasLook) c.look = mine.look;
+        if (!data.hasDecor) c.decor = mine.decor;
+      });
       /* A backup from before the Reading Pass keeps what you've earned. */
       if (!data.hasRewards) {
         data.state.coins = S.state.coins;
@@ -289,9 +294,9 @@
     var n = S.state.books.length, nt = S.state.tbr.length;
     if (!n && !nt) { UI.toast("There’s nothing to erase."); return; }
     var what = n ? "all " + U.plural(n, "book") + (nt ? ", your TBR (" + nt + ")," : "") : "your TBR (" + nt + ")";
-    if (!confirm("Erase " + what + " and every cover and spine photo from this device?\n\nThis can’t be undone. Save a backup first if you might want them. Your shelf style, decorations, coins and rewards stay.")) return;
+    if (!confirm("Erase " + what + " and every cover and spine photo from this device?\n\nThis can’t be undone. Save a backup first if you might want them. Your shelf styles, decorations, coins and rewards stay.")) return;
     var st = S.state;
-    S.replace({ look: st.look, decor: st.decor, coins: st.coins, owned: st.owned, claimed: st.claimed, seen: st.seen });
+    S.replace({ shelves: st.shelves, coins: st.coins, owned: st.owned, claimed: st.claimed, seen: st.seen });
     I.clear();
     UI.closeSheet();
     A.month = -1;
@@ -477,7 +482,7 @@
         if (D.consumeDrag()) return;
         if (D.on) { D.select(dec.dataset.decor); return; }
         /* A creature does its thing; anything else starts decorating. */
-        var rec = S.getDecor(dec.dataset.decor);
+        var rec = S.getDecor(A.year, dec.dataset.decor);
         if (rec && SV.react.has(rec.kind)) {
           SV.react.play(dec, rec.kind);
           D.holdHint();
@@ -680,6 +685,12 @@
   }
 
   function boot() {
+    if (!SV.native) { start(); return; }
+    S.setStorage(SV.native.storage);
+    SV.native.open().then(start);
+  }
+
+  function start() {
     S.load();
     var backTo = A.resume();
     wire();
