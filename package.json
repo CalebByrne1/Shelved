@@ -10,6 +10,7 @@
     "test": "node test/logic.mjs && node test/browser.mjs",
     "test:logic": "node test/logic.mjs",
     "test:browser": "node test/browser.mjs",
+    "test:iphone": "node test/iphone.mjs",
     "ios": "node scripts/build-www.mjs && npx cap sync ios"
   },
   "dependencies": {

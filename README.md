@@ -425,7 +425,8 @@ test/harness.js       the in-page half of the browser tests
 test/native.mjs       the App Store app's storage, tested without a Mac
 test/fake-ios.js      the pretend iPhone it runs on
 test/cdp.mjs          a small DevTools-protocol driver the browser test uses
-.github/workflows/    runs both suites on every push
+test/iphone.mjs       the website and the App Store app on a simulated iPhone
+.github/workflows/    runs all of it on every push
 ```
 
 The scripts are plain `<script>` tags rather than ES modules, so the app also
@@ -452,6 +453,7 @@ them.
 npm test               both suites
 npm run test:logic     just the rules: fast, needs only Node
 npm run test:browser   the real app in headless Chrome or Edge
+npm run test:iphone    on a simulated iPhone: needs a Mac with Xcode
 ```
 
 Node 22 or newer is the only requirement. Run `npm ci` first to include the App
@@ -502,7 +504,19 @@ to the pictures). Any uncaught error in the page fails it.
 It finds Chrome or Edge on its own; set `CHROME_PATH` to point it elsewhere.
 With no browser available it skips rather than fails.
 
-Both run on every push to GitHub (`.github/workflows/test.yml`).
+**test/iphone.mjs** makes a simulated iPhone, which takes a Mac with Xcode, and
+tests two things on it. `safari` is the website: the same checks as
+`test/browser.mjs`, in the iPhone's own Safari. `app` is the App Store app: that
+it builds, for the simulator and for a real iPhone; that books and pictures are
+really files on the phone; that they're still there after the app is closed,
+updated, or stopped halfway through a save; and that a backup reaches the share
+sheet. It removes its iPhone afterwards and leaves your own simulators alone. A
+simulator isn't a phone, though: it can't show how fast a real one is, when it
+runs out of memory, or how the app feels under a thumb.
+
+All of them run on every push to GitHub (`.github/workflows/`), the iPhone ones
+on GitHub's Macs, which are free for a public repository. Pictures of the screen
+are on that run's page, under **Artifacts**.
 
 ## Running it locally
 

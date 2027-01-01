@@ -1,0 +1,45 @@
+# The website in Safari and the App Store app, on a simulated iPhone, on every
+# push and pull request. See test/iphone.mjs.
+#
+# GitHub's Macs are free for public repositories. The pictures of the screen are
+# on the run's page, under Artifacts.
+
+name: iphone
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  iphone:
+    name: ${{ matrix.part }}
+    runs-on: macos-26
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [safari, app]
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - run: npm ci
+
+      - name: iPhone tests
+        run: node test/iphone.mjs ${{ matrix.part }}
+        env:
+          SHOTS: ${{ runner.temp }}/shots
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: iphone-${{ matrix.part }}
+          path: ${{ runner.temp }}/shots
+          if-no-files-found: ignore
+          retention-days: 14

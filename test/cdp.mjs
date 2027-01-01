@@ -52,14 +52,17 @@ export function findBrowser() {
   return CANDIDATES.find((p) => existsSync(p)) || null;
 }
 
-export async function launch(opts = {}) {
-  const browser = findBrowser();
-  if (!browser) return null;
-
-  /* ------------------------------------------------------------ server */
-
+/* The repository over http, with scripts added to the page. What the page
+   POSTs goes to opts.onPost(path, body). Returns { url, close }. */
+export async function serve(opts = {}) {
   const server = createServer((req, res) => {
     let path = decodeURIComponent(req.url.split("?")[0]);
+    if (req.method === "POST" && opts.onPost) {
+      const got = [];
+      req.on("data", (d) => got.push(d));
+      req.on("end", () => { res.writeHead(204).end(); opts.onPost(path, Buffer.concat(got).toString("utf8")); });
+      return;
+    }
     if (path === "/") path = "/index.html";
     const file = join(ROOT, path);
     if (!file.startsWith(ROOT) || !existsSync(file) || !statSync(file).isFile()) {
@@ -85,7 +88,17 @@ export async function launch(opts = {}) {
   });
 
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const appUrl = `http://127.0.0.1:${server.address().port}/`;
+  return {
+    url: `http://127.0.0.1:${server.address().port}/`,
+    close() { server.close(); server.closeAllConnections(); }
+  };
+}
+
+export async function launch(opts = {}) {
+  const browser = findBrowser();
+  if (!browser) return null;
+
+  const server = await serve(opts), appUrl = server.url;
 
   /* ----------------------------------------------------------- browser */
 

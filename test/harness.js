@@ -38,6 +38,12 @@
     });
   }
 
+  /* Two screen refreshes. Safari measures an element that's about to animate in
+     as if it weren't moving yet, until it has drawn it once. */
+  function drawn() {
+    return new Promise(function (r) { requestAnimationFrame(function () { requestAnimationFrame(r); }); });
+  }
+
   function $(sel, root) { return (root || document).querySelector(sel); }
   function $$(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
   function tap(target) {
@@ -791,7 +797,7 @@
     .then(function () {
       check("the fern is on the shelf", $$("#case .decor").length === 1 && !!$("#case .decor svg"));
       tap("#decorateBtn");
-      return until(function () { return document.body.classList.contains("decorating") && !$("#decoBar").hidden; });
+      return until(function () { return document.body.classList.contains("decorating") && !$("#decoBar").hidden; }).then(drawn);
     })
     .then(function () {
       check("decorate mode shows its bar and tools, not the add button", !$("#decoTools").hidden && $("#addBtn").offsetParent === null);
@@ -908,6 +914,9 @@
       check("and change it again, and again", S.bookcase(A.year).look === "loft" && $("#case").getAttribute("data-look") === "loft" && board() !== marble);
       check("only one is ever marked", $$(".look-tile[aria-checked=true]").length === 1);
       check("and it's saved", JSON.parse(localStorage.getItem(S.KEY)).look === "loft");
+      return drawn();
+    })
+    .then(function () {
       var wide = tooWide();
       check("the style sheet fits the screen", !wide.length, wide.slice(0, 4).join(", "));
       SV.ui.closeSheet();
@@ -1609,7 +1618,10 @@
       var lamp = S.addDecor(Y, { kind: "lamp", locked: true, row: 1, x: 0.5 });
       D.start(lamp.id);
       add("d", { coverId: 102, coverTried: false });
-      var el = SV.shelf.decorFor($("#case"), lamp.id), r = el.getBoundingClientRect(), x = r.left + 9, y = r.top + 9;
+      var el = SV.shelf.decorFor($("#case"), lamp.id);
+      /* Away from the edges: held near one, the page scrolls under it. */
+      el.scrollIntoView({ block: "center", behavior: "instant" });
+      var r = el.getBoundingClientRect(), x = r.left + 9, y = r.top + 9;
       pointer(el, "pointerdown", x, y);
       pointer(el, "pointermove", x + 60, y);
       check("a decoration in your hand counts as busy", D.dragging());
