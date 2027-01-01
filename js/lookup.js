@@ -101,15 +101,14 @@
 
   /* ------------------------------------------------ merging two answers */
 
-  function words(s) {
-    return String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "")
-      .replace(/[^a-z0-9]+/g, " ").trim().split(" ").filter(Boolean);
-  }
+  function words(s) { return SV.util.plain(s).split(" ").filter(Boolean); }
 
   /* One book whichever catalogue it came from: "The Women: A Novel" by
      Kristin Hannah is "The Women" by Kristin Hannah. */
-  function sameKey(r) {
-    return words(SV.util.spineTitle(r.title)).join(" ") + "|" + words(SV.util.surname(r.author)).join(" ");
+  function keyOf(r) {
+    var k = SV.util.titleKey(r.title);
+    k.author = SV.util.plain(SV.util.surname(r.author));
+    return k;
   }
 
   /* Summaries and study guides of a book crowd the real one in both
@@ -132,12 +131,17 @@
      is dropped when the title's already listed — the closest matches to
      what was typed first, and otherwise in the order the catalogues gave. */
   function merge(q, ol, apple) {
-    var seen = {}, titles = {}, list = [];
+    var keys = [], list = [];
     ol.concat(apple).forEach(function (r) {
       if (!r || !r.title) return;
-      var k = sameKey(r), t = k.split("|")[0], had = seen[k];
-      if (!had && !r.author && titles[t]) return;
-      if (!had) { seen[k] = r; titles[t] = true; list.push(r); return; }
+      var k = keyOf(r), had = null, listed = false;
+      keys.forEach(function (o, i) {
+        if (!SV.util.sameTitle(o, k)) return;
+        listed = true;
+        if (!had && o.author === k.author) had = list[i];
+      });
+      if (!had && !r.author && listed) return;
+      if (!had) { keys.push(k); list.push(r); return; }
       if (!had.coverId && !had.coverSrc && r.coverSrc) { had.coverSrc = r.coverSrc; had.thumb = r.thumb; }
       if (!had.pages && r.pages) had.pages = r.pages;
     });

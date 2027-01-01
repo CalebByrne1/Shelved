@@ -235,6 +235,7 @@
       d.spine = Object.assign({}, d.spine, { src: "cover" });
     } else {
       d.pendingCover = !!(t.coverId || t.coverSrc || t.isbn);
+      d.coverTried = t.coverTried;
     }
     SV.form.form(d, "add", null, {
       heading: "Finished it!",

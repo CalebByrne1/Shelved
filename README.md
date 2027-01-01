@@ -495,8 +495,10 @@ a backup and erasing, the TBR (adding from search and by hand, its cover,
 reordering, removing and undoing, and finishing a book onto the shelf),
 standing a book cover-out, and tapping creatures (a dragon's fire filling the
 screen, a rocket leaving the shelf, a cat's meow, press-and-hold to decorate,
-trying one out on its page), and creatures holding still when they're out of
-sight. Any uncaught error in the page fails it.
+trying one out on its page), creatures holding still when they're out of
+sight, and things happening at a bad moment (a cover arriving while you edit that
+book or drag a decoration, storage filling up, an iPhone dropping its connection
+to the pictures). Any uncaught error in the page fails it.
 It finds Chrome or Edge on its own; set `CHROME_PATH` to point it elsewhere.
 With no browser available it skips rather than fails.
 
@@ -562,9 +564,12 @@ var CACHE = "shelved-v2";   // was v1
 Otherwise phones keep serving the old copy. Your books are untouched by this.
 If the update is one people will notice, add a What's new entry too (above).
 
+A phone gets a version whole or not at all: if it loses its signal partway, it
+stays on the version it has and tries again next time.
+
 An open copy of the app picks up the new version by itself: it downloads in
 the background, and once it's ready the app reloads into it. It waits for a
-quiet moment so nothing is lost: no sheet open, nothing being typed, no undo
+quiet moment so nothing is lost: no sheet or reward open, nothing being typed, no undo
 on offer, not decorating, and a few seconds without a touch. It comes back on
 the same year's shelf, scrolled to the same place, and What's new shows if
 there's an entry. A home-screen app also checks for a new version when it's

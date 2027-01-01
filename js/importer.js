@@ -61,10 +61,11 @@
     var m = /^(\d{4})[\/-](\d{1,2})[\/-](\d{1,2})/.exec(String(s || "").trim());
     if (!m) return null;
     var d = m[1] + "-" + (m[2].length < 2 ? "0" : "") + m[2] + "-" + (m[3].length < 2 ? "0" : "") + m[3];
-    return U.isDate(d) ? d : null;
+    /* A year that hasn't come, or is centuries ago, is a typo, and the book
+       would be on a shelf you can't get to. */
+    if (!U.isDate(d)) return null;
+    return U.yearOf(d) >= SV.store.MIN_YEAR && U.yearOf(d) <= U.yearOf(U.today()) ? d : null;
   }
-
-  function key(b) { return U.spineTitle(b.title).toLowerCase() + "|" + b.finished; }
 
   /* Books on the "read" shelf with a Date Read. Ones with no date can't be
      put in a year, so they're counted and left out. Anything already on
@@ -77,11 +78,18 @@
     if (!rows.length || !("Title" in rows[0]) || !("Exclusive Shelf" in rows[0])) {
       throw new Error("That doesn't look like a Goodreads export. It should be the file called goodreads_library_export.csv.");
     }
+    /* What's been finished on each day, ready to compare. */
     var have = {};
-    (existing || []).forEach(function (b) { have[key(b)] = true; });
+    function had(b) {
+      var k = U.titleKey(b.title), day = have[b.finished] || (have[b.finished] = []);
+      if (day.some(function (x) { return U.sameTitle(x, k); })) return true;
+      day.push(k);
+      return false;
+    }
+    (existing || []).forEach(had);
 
     var out = [], undated = 0, dupes = 0, unread = 0, tbr = [], tbrDupes = 0;
-    var onTbr = (existingTbr || []).slice();
+    var onTbr = (existingTbr || []).map(SV.store.bookKey);
     var toRead = [];
     rows.forEach(function (r) {
       if (r["Exclusive Shelf"] === "to-read") { toRead.push(r); return; }
@@ -102,8 +110,7 @@
         added: Date.now() + out.length
       };
       if (!b.title) return;
-      if (have[key(b)]) { dupes++; return; }
-      have[key(b)] = true;
+      if (had(b)) { dupes++; return; }
       out.push(b);
     });
     /* Oldest first, so the one you've wanted longest is up next. */
@@ -118,8 +125,9 @@
         added: Date.now() + tbr.length
       };
       if (!t.title) return;
-      if (onTbr.some(function (x) { return SV.store.sameBook(x, t); })) { tbrDupes++; return; }
-      onTbr.push(t);
+      var k = SV.store.bookKey(t);
+      if (onTbr.some(function (x) { return SV.store.sameKey(x, k); })) { tbrDupes++; return; }
+      onTbr.push(k);
       tbr.push(t);
     });
     return { books: out, tbr: tbr, undated: undated, dupes: dupes, unread: unread, tbrDupes: tbrDupes };

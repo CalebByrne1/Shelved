@@ -95,6 +95,7 @@
   ];
   var COLORS = { 101: "#2e6b3a", 102: "#1f2e4a", 103: "#b5553a" };
   var calls = { search: 0, cover: 0, apple: 0 };
+  var coverWait = 0;   /* ms a cover takes to come */
 
   /* ------------------------------------------------- fake Apple Books */
 
@@ -137,7 +138,7 @@
       var id = (/\/b\/id\/(\d+)-/.exec(url) || [])[1];
       if (id === "404") return Promise.resolve(new Response("", { status: 404 }));
       var edge = COLORS[id] || "#6b1f24";
-      return image(400, 600, edge, "#efe6d0").then(function (b) {
+      return sleep(coverWait).then(function () { return image(400, 600, edge, "#efe6d0"); }).then(function (b) {
         return new Response(b, { status: 200, headers: { "content-type": "image/jpeg" } });
       });
     }
@@ -1539,7 +1540,232 @@
     });
   }
 
-  var PARTS = { books: books, shelf: shelf, after: after, years: years };
+  /* Things that happen at a bad moment: a cover that turns up while you're
+     busy, storage that gives out, a tap a little too early. */
+  function races() {
+    var sum = function (key) {
+      return I.get(key).then(function (b) { return b ? b.arrayBuffer() : null; }).then(function (a) {
+        return a && Array.prototype.reduce.call(new Uint8Array(a), function (h, x) { return (h * 31 + x) >>> 0; }, 7);
+      });
+    };
+    var add = function (id, more) { return S.add(Object.assign({ id: id, title: "Book " + id, finished: U.today(), coverTried: true }, more)); };
+    var save = function () { tap("#sheetBody [data-act=save]"); };
+    var closed = function () { SV.ui.closeSheet(); return until(sheetClosed); };
+
+    return Promise.resolve()
+
+    /* ---- a cover arriving */
+    .then(function () {
+      coverWait = 500;
+      add("a", { coverId: 101, coverTried: false });
+      A.queueCovers();
+      SV.form.edit("a");
+      type("textarea[name=notes]", "Loved it");
+      return until(function () { return S.get("a").cover; });
+    })
+    .then(function () {
+      save();
+      return until(function () { return $(".card-title"); });
+    })
+    .then(function () {
+      var b = S.get("a");
+      check("a cover that comes while you're editing is kept", b.notes === "Loved it" && b.cover && b.spine.src === "cover", [b.cover, b.spine.src]);
+      tap(".foot [data-act=edit]");
+      return until(function () { return $("textarea[name=notes]"); });
+    })
+    .then(function () {
+      check("editing takes the book off the shelf", !!$("#case .pulled"));
+      tap("#scrim");
+      return until(sheetClosed);
+    })
+    .then(function () {
+      check("and tapping outside puts it back", !$("#case .pulled"));
+      add("b", { coverTried: false });
+      SV.form.edit("b");
+      save();
+      return until(function () { return $(".card-title"); });
+    })
+    .then(function () {
+      check("editing a book before its cover's been looked for doesn't call off the search", S.get("b").coverTried === false);
+      return closed();
+    })
+    .then(function () {
+      add("c", { coverId: 103, coverTried: false });
+      A.queueCovers();
+      return sleep(120).then(function () { return image(200, 300, "#aa00aa", "#aa00aa"); });
+    })
+    .then(function (mine) {
+      return I.put(I.coverKey("c"), mine).then(function () {
+        S.update("c", { cover: true, coverTried: true });
+        return sum(I.coverKey("c"));
+      });
+    })
+    .then(function (was) {
+      return sleep(1200).then(function () { return sum(I.coverKey("c")); }).then(function (now) {
+        check("a cover you chose isn't replaced by one still on its way", was && was === now);
+      });
+    })
+    .then(function () {
+      var lamp = S.addDecor(Y, { kind: "lamp", locked: true, row: 1, x: 0.5 });
+      D.start(lamp.id);
+      add("d", { coverId: 102, coverTried: false });
+      var el = SV.shelf.decorFor($("#case"), lamp.id), r = el.getBoundingClientRect(), x = r.left + 9, y = r.top + 9;
+      pointer(el, "pointerdown", x, y);
+      pointer(el, "pointermove", x + 60, y);
+      check("a decoration in your hand counts as busy", D.dragging());
+      coverWait = 50;
+      A.queueCovers();
+      return until(function () { return S.get("d").cover; }).then(function () { return sleep(900); }).then(function () {
+        check("a cover that comes while you're dragging doesn't redraw the shelf", el.isConnected);
+        pointer(el, "pointermove", x + 61, y);
+        pointer(el, "pointerup", x + 61, y);
+        var now = S.getDecor(Y, lamp.id), moved = SV.shelf.decorFor($("#case"), lamp.id).offsetLeft;
+        check("and it lands where you let go", now.row === 1 && now.x > 0.5, [now, moved]);
+        return until(function () { var b = SV.shelf.elFor($("#case"), "d"); return b && /cover|art/.test(b.innerHTML + b.style.cssText) && !D.dragging(); });
+      }).then(function () { D.stop(); });
+    })
+
+    /* ---- a tap too early, or too late */
+    .then(function () {
+      add("gone");
+      A.openBook("gone");
+      return until(sheetOpen).then(function () {
+        var star = $("#sheetBody [data-star='4']");
+        S.remove("gone");
+        star.click();
+        check("rating a book that's just been removed does nothing", S.get("gone") === null);
+        return closed();
+      });
+    })
+    .then(function () {
+      SV.form.form(SV.form.blankDraft(""), "add");
+      type("input[name=title]", "   ");
+      check("a title of spaces previews as Untitled", /Untitled/i.test($("#pvSpine").textContent), $("#pvSpine").textContent);
+      type("input[name=title]", "Long ago");
+      type("input[name=finished]", "0202-03-04");
+      save();
+      check("a year that can't be right is asked about, not shelved", /Check the year/.test(toastText()) && !S.state.books.some(function (b) { return b.title === "Long ago"; }), toastText());
+      return closed();
+    })
+    .then(function () {
+      SV.ui.settings(Y);
+      var el = $("#goalIn");
+      el.value = "24";
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+      return closed();
+    })
+    .then(function () {
+      check("a goal typed and closed on is kept, and shown", S.goal(Y) === 24 && /of 24/.test($("#tally").textContent), [S.goal(Y), $("#tally").textContent]);
+      SV.pass.reveal({ kicker: "x", items: ["opal"], coins: 0 });
+      var q = A.quiet;
+      A.quiet = 0;
+      $("#toast").classList.remove("show");
+      document.activeElement.blur();
+      check("an update waits while a reward is showing", A.idle() === false);
+      SV.pass.closeReveal("later");
+      return until(function () { return !SV.pass.revealOpen() && A.idle(); }).then(function (ok) {
+        check("and comes after it", !!ok);
+        A.quiet = q;
+      });
+    })
+
+    /* ---- storage that gives out */
+    .then(function () {
+      S.setStorage({ getItem: function () { return null; }, setItem: function () { throw new DOMException("full", "QuotaExceededError"); } });
+      A.shelved(add("full"));
+      return until(function () { return /couldn’t be saved/.test(toastText()); });
+    })
+    .then(function (ok) {
+      check("a save that fails is owned up to", !!ok, toastText());
+      S.setStorage(localStorage);
+      check("and the next one goes through", S.save() && JSON.parse(localStorage.getItem(S.KEY)).books.some(function (b) { return b.id === "full"; }));
+      /* What an iPhone does to a page that's been in the background. */
+      var real = IDBDatabase.prototype.transaction, dead = null;
+      IDBDatabase.prototype.transaction = function () {
+        dead = dead || this;
+        if (this === dead) throw new DOMException("Connection to Indexed Database server lost.", "UnknownError");
+        return real.apply(this, arguments);
+      };
+      return image(60, 90, "#123456", "#654321").then(function (b) { return I.put("cover:lost", b); }).then(function () { return I.get("cover:lost"); })
+        .catch(function (e) { return e.message; }).then(function (got) {
+          IDBDatabase.prototype.transaction = real;
+          check("pictures come back when the phone drops the connection to them", got instanceof Blob, got);
+          return I.del("cover:lost");
+        });
+    })
+    .then(function () {
+      var real = I.put, d = SV.form.blankDraft("No Room");
+      I.put = function () { return Promise.reject(new Error("full")); };
+      d.coverId = 101;
+      d.pendingCover = true;
+      SV.form.form(d, "add");
+      return until(function () { return $("#pvCover img") && $(".sw-cover"); }).then(function () {
+        save();
+        return until(function () { return S.state.books.filter(function (b) { return b.title === "No Room"; })[0]; });
+      }).then(function (b) {
+        I.put = real;
+        check("a picture there's no room for isn't written down as there", b.cover === false && b.coverTried === false, b);
+        check("and you're told", /picture couldn’t be/.test(toastText()), toastText());
+        S.remove(b.id);
+        return until(sheetClosed);
+      });
+    })
+
+    /* ---- backups */
+    .then(function () {
+      var mine;
+      return SV.importer.backup().then(function (json) {
+        return image(200, 300, "#22bbbb", "#bb2222").then(function (b) { return I.put(I.coverKey("a"), b); })
+          .then(function () { return sum(I.coverKey("a")); })
+          .then(function (s) { mine = s; A.restoreBackup(new File([json], "b.json")); });
+      }).then(function () {
+        return until(function () { return /^Restored/.test(toastText()) && $("#toast button"); });
+      }).then(function (undo) {
+        return sum(I.coverKey("a")).then(function (s) {
+          check("a restore brings the backup's pictures", s !== mine);
+          tap(undo);
+          return until(function () { return !/^Restored/.test(toastText()) || !$("#toast").classList.contains("show"); }).then(function () { return sleep(300); });
+        });
+      }).then(function () { return sum(I.coverKey("a")); }).then(function (s) {
+        check("and undoing it brings yours back", s === mine);
+      });
+    })
+    .then(function () {
+      var had = Object.getOwnPropertyDescriptor(navigator, "share"), asked = 0;
+      Object.defineProperty(navigator, "share", { configurable: true, value: function (o) {
+        asked++;
+        return asked === 1 ? Promise.reject(new DOMException("too late", "NotAllowedError")) : Promise.resolve(o);
+      } });
+      A.saveBackup(true);
+      return until(function () { return /ready/.test(toastText()) && $("#toast button"); }).then(function (b) {
+        check("a backup that took too long to pack asks for one more tap", !!b && asked === 1);
+        tap(b);
+        return until(function () { return /Backup saved/.test(toastText()); });
+      }).then(function (ok) {
+        check("and then it's shared", !!ok && asked === 2);
+        if (had) Object.defineProperty(navigator, "share", had); else delete navigator.share;
+      });
+    })
+
+    /* ---- a big import */
+    .then(function () {
+      var rows = ["Title,Author,Number of Pages,Binding,Date Read,My Rating,Exclusive Shelf,Date Added"], saves = 0;
+      for (var i = 0; i < 300; i++) rows.push("Import " + i + ",Author " + i + ",200,Paperback," + (Y - 1) + "/01/05,4,read,2020/01/01");
+      var fetchCovers = A.queueCovers;
+      A.queueCovers = function () {};
+      S.setStorage({ getItem: function (k) { return localStorage.getItem(k); }, setItem: function (k, v) { saves++; localStorage.setItem(k, v); } });
+      var n = S.state.books.length;
+      A.importGoodreads(new File([rows.join("\n")], "g.csv"));
+      return until(function () { return S.state.books.length === n + 300; }).then(function (ok) {
+        check("a big import is saved once, not once a book", ok && saves === 1, saves);
+        check("and all of it is there", JSON.parse(localStorage.getItem(S.KEY)).books.length === n + 300);
+        S.setStorage(localStorage);
+        A.queueCovers = fetchCovers;
+      });
+    });
+  }
+
+  var PARTS = { books: books, shelf: shelf, after: after, years: years, races: races };
 
   function report(extra) {
     var out = document.createElement("pre");

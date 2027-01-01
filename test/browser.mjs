@@ -20,7 +20,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { launch, findBrowser } from "./cdp.mjs";
 import { native } from "./native.mjs";
 
-const PARTS = ["books", "shelf", "after", "years", "native"];
+const PARTS = ["books", "shelf", "after", "years", "races", "native"];
 const only = process.argv.slice(2);
 const unknown = only.filter((p) => !PARTS.includes(p));
 if (unknown.length) {

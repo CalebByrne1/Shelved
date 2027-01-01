@@ -224,7 +224,9 @@
   /* A front cover's width ÷ height, for a book standing face out. */
   var COVER_RATIO = { hardcover: 0.67, paperback: 0.65, pocket: 0.6, audio: 0.9 };
 
-  var storage = root.localStorage || null;
+  /* Just asking for it throws when the browser is set to block it. */
+  var storage = null;
+  try { storage = root.localStorage || null; } catch (e) { /* nothing is kept */ }
   var state = blank();
 
   /* A first visit — or a save from before decorations — gets the plant the
@@ -337,7 +339,7 @@
     s.seen = typeof raw.seen === "string" && /^[a-z0-9-]{1,40}$/.test(raw.seen) ? raw.seen : "";
     if (raw.shelves && typeof raw.shelves === "object") {
       Object.keys(raw.shelves).forEach(function (y) {
-        if (/^\d{4}$/.test(y)) s.shelves[y] = normCase(raw.shelves[y], s.owned);
+        if (/^\d{4}$/.test(y) && Number(y) >= MIN_YEAR) s.shelves[y] = normCase(raw.shelves[y], s.owned);
       });
     }
     /* From before years had their own: the one bookcase they all shared. */
@@ -433,11 +435,28 @@
   }
 
   /* Returns false when the browser refuses to write (storage full, private
-     mode), so the app can say so instead of pretending it saved. */
+     mode), and tells whoever asked to know (onSaveFail), so the app can say
+     so instead of pretending it saved. */
+  var held = 0, onFail = null;
   function save() {
-    if (!storage) return false;
-    try { storage.setItem(KEY, JSON.stringify(snapshot())); return true; }
-    catch (e) { return false; }
+    if (held) return true;
+    try {
+      if (!storage) throw new Error("no storage");
+      storage.setItem(KEY, JSON.stringify(snapshot()));
+      return true;
+    } catch (e) {
+      if (onFail) onFail();
+      return false;
+    }
+  }
+  function onSaveFail(fn) { onFail = fn; }
+
+  /* Many changes, saved once at the end: adding a thousand books one save
+     at a time freezes a phone. */
+  function batch(fn) {
+    held++;
+    try { fn(); } finally { held--; }
+    return save();
   }
 
   /* What's written to the save and to a backup: everything, plus this
@@ -522,10 +541,15 @@
      a save from before they had their own. */
   function settle(s, todayISO, shared) {
     var none = !Object.keys(s.shelves).length;
-    yearsOf(s.books, todayISO).forEach(function (y) {
+    var books = s.books.filter(function (b) { return U.yearOf(b.finished) >= MIN_YEAR; });
+    yearsOf(books, todayISO).forEach(function (y) {
       if (!s.shelves[y]) s.shelves[y] = startFrom(none && shared ? { 1: shared } : s.shelves, y);
     });
   }
+
+  /* Earlier than this is a slip of the finger (a book finished in 0202),
+     and isn't worth two thousand bookcases. */
+  var MIN_YEAR = 1900;
 
   /* One year's bookcase, { look, decor }. */
   function bookcase(year) {
@@ -689,13 +713,18 @@
     return true;
   }
 
+  /* Whether two books are the same one, by title and author. To check one
+     against many, make each one's key once (bookKey) and compare those. */
+  function bookKey(b) {
+    var k = U.titleKey(b.title);
+    k.author = U.plain(b.author).replace(/ /g, "") || String(b.author || "").trim();
+    return k;
+  }
+  function sameKey(a, b) { return U.sameTitle(a, b) && (!a.author || !b.author || a.author === b.author); }
+  function sameBook(a, b) { return sameKey(bookKey(a), bookKey(b)); }
+
   /* The TBR entry with this title and author, if there is one — so the
      same book isn't added twice. */
-  function sameBook(a, b) {
-    function k(s) { return String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, ""); }
-    return k(U.spineTitle(a.title)) === k(U.spineTitle(b.title)) &&
-      (!a.author || !b.author || k(a.author) === k(b.author));
-  }
   function findTbr(title, author) {
     var want = { title: title, author: author };
     for (var i = 0; i < state.tbr.length; i++) if (sameBook(state.tbr[i], want)) return state.tbr[i];
@@ -840,8 +869,7 @@
     var x = to - w;
     for (var i = blocks.length - 1; i >= 0; i--) {
       var bl = blocks[i];
-      if (bl.a >= x + w) continue;
-      if (bl.b <= x) break;
+      if (bl.a >= x + w || bl.b <= x) continue;
       x = bl.a - w;
     }
     return x >= lo ? x : -1;
@@ -1079,7 +1107,7 @@
   }
 
   SV.store = {
-    KEY: KEY, FORMATS: FORMATS, FORMAT_KEYS: FORMAT_KEYS, SCALE: SCALE, MAX_H: MAX_H,
+    KEY: KEY, MIN_YEAR: MIN_YEAR, FORMATS: FORMATS, FORMAT_KEYS: FORMAT_KEYS, SCALE: SCALE, MAX_H: MAX_H,
     DEFAULT_PAGES: DEFAULT_PAGES, CLOTH: CLOTH, STYLES: STYLES, SORTS: SORTS,
     AUDIO: AUDIO, READ_PPH: READ_PPH, LISTEN_PPH: LISTEN_PPH,
     LOOKS: LOOKS, LOOK_GROUPS: LOOK_GROUPS, MAX_DECOR: MAX_DECOR, DECOR_PAD: DECOR_PAD,
@@ -1088,7 +1116,7 @@
     get existed() { return existed; },
     findLook: findLook, usable: usable, owns: owns, own: own, addCoins: addCoins,
     isClaimed: isClaimed, claim: claim, buy: buy, setSeen: setSeen,
-    setStorage: setStorage, load: load, save: save, replace: replace, normalize: normalize,
+    setStorage: setStorage, load: load, save: save, onSaveFail: onSaveFail, batch: batch, replace: replace, normalize: normalize,
     normBook: normBook, autoSpine: autoSpine, inkFor: inkFor,
     get: get, add: add, update: update, remove: remove, restore: restore,
     setGoal: setGoal, goal: goal, setSort: setSort,
@@ -1096,7 +1124,7 @@
     getDecor: getDecor, addDecor: addDecor, updateDecor: updateDecor,
     removeDecor: removeDecor, restoreDecor: restoreDecor,
     normTbr: normTbr, getTbr: getTbr, addTbr: addTbr, updateTbr: updateTbr,
-    removeTbr: removeTbr, restoreTbr: restoreTbr, moveTbr: moveTbr, findTbr: findTbr, sameBook: sameBook,
+    removeTbr: removeTbr, restoreTbr: restoreTbr, moveTbr: moveTbr, findTbr: findTbr, sameBook: sameBook, bookKey: bookKey, sameKey: sameKey,
     inYear: inYear, years: years, arrange: arrange, colorOf: colorOf,
     dims: dims, shelfDims: shelfDims, pagesEq: pagesEq, pack: pack, layout: layout, freeSpot: freeSpot,
     stats: stats, part: part, compare: compare, pace: pace

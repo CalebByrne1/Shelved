@@ -9,6 +9,11 @@
 
    When IndexedDB isn't there at all (some private modes), everything falls
    back to memory for the session rather than failing.
+
+   An iPhone can drop the connection to it while the app is in the
+   background, and every request after that fails until it's opened again. So
+   a request that fails is tried once more on a new connection, and pictures
+   that had to wait in memory are stored as soon as there is one.
    ========================================================================== */
 (function (root) {
   var SV = root.SV = root.SV || {};
@@ -22,31 +27,61 @@
 
   function open() {
     if (dbp) return dbp;
-    dbp = new Promise(function (resolve) {
+    var mine = dbp = new Promise(function (resolve) {
       if (!root.indexedDB) return resolve(null);
       var req;
       try { req = root.indexedDB.open(DB_NAME, 1); } catch (e) { return resolve(null); }
       req.onupgradeneeded = function () { req.result.createObjectStore(STORE); };
-      req.onsuccess = function () { resolve(req.result); };
+      req.onsuccess = function () {
+        req.result.onclose = forget;
+        resolve(req.result);
+      };
       req.onerror = function () { resolve(null); };
       req.onblocked = function () { resolve(null); };
+    }).then(function (db) {
+      if (!db) forget();
+      return db;
     });
+    function forget() { if (dbp === mine) dbp = null; }
     return dbp;
   }
 
-  function request(mode, fn) {
+  function run(db, mode, fn) {
+    return new Promise(function (resolve, reject) {
+      var tx = db.transaction(STORE, mode);
+      var req = fn(tx.objectStore(STORE));
+      tx.oncomplete = function () { resolve(req ? req.result : undefined); };
+      tx.onerror = function () { reject(tx.error); };
+      tx.onabort = function () { reject(tx.error || new Error("aborted")); };
+    });
+  }
+
+  /* Everything fn does (put, get, delete) comes to the same done twice. */
+  function request(mode, fn, again) {
     return open().then(function (db) {
       if (!db) {
+        if (root.indexedDB && !again) return request(mode, fn, true);
         var r = fn(null);
         return r ? r.result : undefined;
       }
-      return new Promise(function (resolve, reject) {
-        var tx = db.transaction(STORE, mode);
-        var req = fn(tx.objectStore(STORE));
-        tx.oncomplete = function () { resolve(req ? req.result : undefined); };
-        tx.onerror = function () { reject(tx.error); };
-        tx.onabort = function () { reject(tx.error || new Error("aborted")); };
+      return store(db).then(function () { return run(db, mode, fn); }).catch(function (e) {
+        if (again || (e && e.name === "QuotaExceededError")) throw e;
+        try { db.close(); } catch (x) { /* already gone */ }
+        dbp = null;
+        return request(mode, fn, true);
       });
+    });
+  }
+
+  /* Pictures that had to wait in memory. */
+  function store(db) {
+    if (!memory.size) return Promise.resolve();
+    var held = Array.from(memory);
+    return run(db, "readwrite", function (st) {
+      held.forEach(function (kv) { st.put(kv[1], kv[0]); });
+      return null;
+    }).then(function () {
+      held.forEach(function (kv) { if (memory.get(kv[0]) === kv[1]) memory.delete(kv[0]); });
     });
   }
 

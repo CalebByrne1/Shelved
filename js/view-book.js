@@ -106,10 +106,7 @@
         '<button type="button" class="btn ghost" data-act="edit">Edit details</button>' +
         '<button type="button" class="btn ghost danger" data-act="remove">Remove</button>' +
       "</div>",
-      {
-        cls: "tall book-sheet",
-        onClose: function () { SV.app.pull(null); }
-      }
+      { cls: "tall book-sheet" }
     );
 
     /* The spine and cover, from IndexedDB. */
@@ -132,6 +129,7 @@
       if (star) {
         var r = Number(star.dataset.star);
         var cur = S.get(id);
+        if (!cur) return;   /* just removed, and the card is still sliding away */
         var next = cur.rating === r ? 0 : r;
         S.update(id, { rating: next });
         UI.paintStars(body.querySelector(".stars"), next);

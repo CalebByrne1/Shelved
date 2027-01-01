@@ -172,7 +172,7 @@
     var thick = d.w - pad * 2;
     var tf = FONTS[D.title], af = FONTS[D.author];
 
-    var title = U.spineTitle(book.title);
+    var title = U.spineTitle(book.title) || "Untitled";
     if (tf.upper) title = title.toUpperCase();
 
     var tLen = d.h * D.t[1] - d.h * 0.02;

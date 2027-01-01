@@ -192,17 +192,26 @@
     SV.importer.backup().then(function (json) {
       var name = "shelf-esteem-backup-" + stamp() + ".json";
       if (SV.native) return SV.native.share(name, json).then(function (ok) { if (ok) UI.toast("Backup saved."); });
-      if (share) {
+      if (share) return hand(false);
+      download(name, json, "application/json");
+      UI.toast("Backup downloaded.");
+
+      function hand(again) {
         var file = new File([json], name, { type: "application/json" });
         return navigator.share({ files: [file], title: "Shelf Esteem backup" }).then(function () {
           UI.toast("Backup saved.");
         }, function (e) {
           if (e && e.name === "AbortError") return;
+          /* Packing a big library takes longer than a phone lets a tap
+             count for, and sharing has to follow one. */
+          if (e && e.name === "NotAllowedError" && !again) {
+            UI.toast("Your backup is ready.", { action: "Save it", ms: 30000, onAction: function () { hand(true); } });
+            return;
+          }
           download(name, json, "application/json");
+          UI.toast("Backup downloaded.");
         });
       }
-      download(name, json, "application/json");
-      UI.toast("Backup downloaded.");
     }).catch(function () {
       UI.toast("Couldn’t make the backup.");
     });
@@ -234,11 +243,22 @@
       data.state.seen = S.state.seen;
       /* A backup from before the TBR keeps the one you have. */
       if (!data.hasTbr) data.state.tbr = S.state.tbr;
+      /* The pictures it's about to replace, for undo: copies, since a
+         picture read from storage can go when what's stored does. */
+      var old = {};
+      function putAll(images) {
+        return Promise.all(Object.keys(images).map(function (k) {
+          /* A spine made from the cover it's replacing is made again. */
+          if (k.slice(0, 6) === "cover:") I.del(SV.spineart.key(k.slice(6)));
+          return I.put(k, images[k]);
+        }));
+      }
       return Promise.all(Object.keys(data.images).map(function (k) {
-        /* A spine made from the cover it's replacing is made again. */
-        if (k.slice(0, 6) === "cover:") I.del(SV.spineart.key(k.slice(6)));
-        return I.put(k, data.images[k]);
+        return I.get(k).then(function (blob) {
+          return blob && blob.arrayBuffer().then(function (buf) { old[k] = new Blob([buf], { type: blob.type }); });
+        });
       }))
+        .then(function () { return putAll(data.images); })
         .then(function () {
           S.replace(data.state);
           A.year = U.yearOf(U.today());
@@ -246,7 +266,12 @@
           A.refresh();
           UI.toast("Restored " + U.plural(n, "book") + ".", {
             action: "Undo",
-            onAction: function () { S.replace(before); A.refresh(); }
+            onAction: function () {
+              putAll(old).catch(function () { /* the books come back all the same */ }).then(function () {
+                S.replace(before);
+                A.refresh();
+              });
+            }
           });
           A.queueCovers();
         });
@@ -278,8 +303,10 @@
         (r.tbr.length > tbr.length ? "\n" + (r.tbr.length - tbr.length) + " won’t fit: a TBR holds " + S.MAX_TBR + "." : "") +
         "\n\nCovers download in the background — keep the app open for a minute.";
       if (!confirm(msg)) return;
-      r.books.forEach(function (b) { S.add(b); });
-      tbr.forEach(function (t) { S.addTbr(t); });
+      S.batch(function () {
+        r.books.forEach(function (b) { S.add(b); });
+        tbr.forEach(function (t) { S.addTbr(t); });
+      });
       UI.closeSheet();
       A.refresh();
       UI.toast("Added " + (r.books.length ? U.plural(r.books.length, "book") : "") +
@@ -294,9 +321,9 @@
     var n = S.state.books.length, nt = S.state.tbr.length;
     if (!n && !nt) { UI.toast("There’s nothing to erase."); return; }
     var what = n ? "all " + U.plural(n, "book") + (nt ? ", your TBR (" + nt + ")," : "") : "your TBR (" + nt + ")";
-    if (!confirm("Erase " + what + " and every cover and spine photo from this device?\n\nThis can’t be undone. Save a backup first if you might want them. Your shelf styles, decorations, coins and rewards stay.")) return;
+    if (!confirm("Erase " + what + " and every cover and spine photo from this device?\n\nThis can’t be undone. Save a backup first if you might want them. Your goals, shelf styles, decorations, coins and rewards stay.")) return;
     var st = S.state;
-    S.replace({ shelves: st.shelves, coins: st.coins, owned: st.owned, claimed: st.claimed, seen: st.seen });
+    S.replace({ goals: st.goals, sort: st.sort, shelves: st.shelves, coins: st.coins, owned: st.owned, claimed: st.claimed, seen: st.seen });
     I.clear();
     UI.closeSheet();
     A.month = -1;
@@ -309,7 +336,10 @@
   /* Books with no cover that haven't been looked up — imported ones, mostly.
      Two at a time, and gently: Open Library is a free service. */
   var queue = [], running = 0, queued = {};
-  var refreshSoon = U.debounce(function () { A.refresh(); }, 600);
+  var refreshSoon = U.debounce(function () {
+    if (SV.decorate.dragging()) refreshSoon();
+    else A.refresh();
+  }, 600);
 
   /* late (optional): a book saved before its cover came, { id, src }: src
      is where Apple Books has it, which isn't saved with the book. */
@@ -353,7 +383,7 @@
     return info.then(function (i) {
       return SV.lookup.fetchCover(Object.assign({ coverSrc: sources[id] }, i)).then(function (blob) {
         var cur = S.get(id);
-        if (!cur) return;
+        if (!cur || cur.cover) return;   /* removed, or you've given it one yourself */
         var patch = { coverTried: true, coverId: cur.coverId || i.coverId || null, olKey: cur.olKey || i.olKey || "" };
         if (!cur.pages && i.pages) patch.pages = i.pages;
         if (!blob) { S.update(id, patch); refreshSoon(); return; }
@@ -559,7 +589,7 @@
     else root.addEventListener("resize", repack);
 
     /* Back online: finish any covers that failed for want of a signal. */
-    root.addEventListener("online", function () { queued = {}; A.queueCovers(); });
+    root.addEventListener("online", function () { queued = {}; queue = []; A.queueCovers(); });
   }
 
   /* The spines are measured with the real fonts; wait briefly for them, then
@@ -619,8 +649,8 @@
   /* sw.js serves the saved copy at once and fetches any new version in the
      background. When a new version takes over, reload into it, so the update
      (and its What's new) shows now instead of at the next launch. It waits
-     until nothing would be lost or interrupted: no sheet or crop open, not
-     decorating, no undo on offer, nothing being typed, no creature mid-act,
+     until nothing would be lost or interrupted: no sheet, reward or crop
+     open, not decorating, no undo on offer, nothing being typed, no creature mid-act,
      and no touch for a few seconds (unless the app is in the background).
      The year and the scroll position come back after the reload. */
   var RESUME = "shelved.resume";
@@ -628,7 +658,7 @@
   A.quiet = 3000;   /* ms without a touch before an update may reload */
 
   A.idle = function () {
-    if (UI.sheetOpen() || SV.decorate.on || document.querySelector(".crop, .rx")) return false;
+    if (UI.sheetOpen() || SV.pass.revealOpen() || SV.decorate.on || document.querySelector(".crop, .rx")) return false;
     var t = $("toast");
     if (t.classList.contains("show") && t.querySelector("button")) return false;
     var f = document.activeElement;
@@ -690,7 +720,13 @@
     SV.native.open().then(start);
   }
 
+  /* After whatever the change itself has to say ("On the shelf…"). */
+  var cantSave = U.debounce(function () {
+    UI.toast("That couldn’t be saved: this browser has no room for it. Save a backup from Settings to be safe.", { ms: 9000 });
+  }, 400);
+
   function start() {
+    S.onSaveFail(cantSave);
     S.load();
     var backTo = A.resume();
     wire();

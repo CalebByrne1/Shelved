@@ -1,8 +1,12 @@
 /* Offline cache for the app shell.
    Bump CACHE whenever you change any file below, or phones will keep
    serving the old copy. An open app reloads into the new copy by itself
-   once it's safe to (app.js, "updates"). */
-var CACHE = "shelved-v11";
+   once it's safe to (app.js, "updates").
+
+   A version is only ever fetched whole, by install. Files used to be
+   refreshed one at a time as well, and a phone that lost its signal partway
+   was left running half of one version and half of the next. */
+var CACHE = "shelved-v12";
 
 var SHELL = [
   "./",
@@ -66,8 +70,11 @@ self.addEventListener("activate", function (ev) {
   );
 });
 
-/* Cache first, refreshed in the background. Only the app's own files: Open Library and Apple Books searches and covers go straight to the network (covers
-   are kept in IndexedDB with each book, so they're there offline anyway). */
+/* Cache first. Only the app's own files: Open Library and Apple Books
+   searches and covers go straight to the network (covers are kept in
+   IndexedDB with each book, so they're there offline anyway). Something that
+   isn't in SHELL, like the letters of another alphabet, is kept once it's
+   been needed. */
 self.addEventListener("fetch", function (ev) {
   if (ev.request.method !== "GET") return;
 
@@ -75,16 +82,13 @@ self.addEventListener("fetch", function (ev) {
   if (url.origin !== self.location.origin) return;
 
   ev.respondWith(
-    caches.match(ev.request, { ignoreSearch: true }).then(function (cached) {
-      var network = fetch(ev.request).then(function (res) {
-        if (res && res.ok) {
-          var copy = res.clone();
-          caches.open(CACHE).then(function (c) { c.put(ev.request, copy); });
-        }
-        return res;
-      }).catch(function () { return cached; });
-
-      return cached || network;
+    caches.open(CACHE).then(function (c) {
+      return c.match(ev.request, { ignoreSearch: true }).then(function (cached) {
+        return cached || fetch(ev.request).then(function (res) {
+          if (res && res.ok) c.put(ev.request, res.clone());
+          return res;
+        });
+      });
     })
   );
 });

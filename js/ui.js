@@ -89,6 +89,9 @@
     view = null;
     if (v && v.onLeave) v.onLeave();
     if (v && v.onClose) v.onClose();
+    /* The book you had off the shelf goes back, whichever sheet its card
+       had turned into. */
+    SV.app.pull(null);
     el.classList.remove("open");
     scrim.classList.remove("open");
     el.style.transform = "";
@@ -649,7 +652,7 @@
 
       '<p class="credit">Book details and covers from <a href="https://openlibrary.org" target="_blank" rel="noopener">Open Library</a>' + (SV.lookup.USE_APPLE ? " and Apple Books" : "") + ". " +
         "Covers belong to their publishers. Shelf Esteem isn’t connected to or endorsed by any publisher, author, bookshop or website named here.</p>",
-      { cls: "tall" }
+      { cls: "tall", onLeave: function () { if (S.goal(year) !== goal) SV.app.refresh(); } }
     );
 
     SV.images.persisted().then(function (p) {
@@ -660,13 +663,17 @@
     });
 
     var input = body.querySelector("#goalIn");
+    function clean(v) { return Math.max(0, Math.min(1000, Math.round(Number(v) || 0))); }
     function setGoal(v) {
-      v = Math.max(0, Math.min(1000, Math.round(Number(v) || 0)));
+      v = clean(v);
       input.value = v || "";
       S.setGoal(year, v);
       SV.app.refresh();
     }
     input.addEventListener("change", function () { setGoal(input.value); });
+    /* As it's typed, too: closing the sheet with the cursor still in the
+       box isn't a "change". */
+    input.addEventListener("input", function () { S.setGoal(year, clean(input.value)); });
 
     body.onclick = function (ev) {
       var b = ev.target.closest("[data-act]");

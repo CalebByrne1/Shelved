@@ -52,6 +52,7 @@
     D.on = false;
     D.selected = null;
     drag = null;
+    $("case").classList.remove("dragging");
     document.body.classList.remove("decorating");
     $("decoBar").hidden = true;
     $("decoTools").hidden = true;
@@ -73,6 +74,10 @@
     if (D.selected && !decorOf(D.selected)) D.selected = null;
     placeMenu();
   };
+
+  /* True while a decoration is in someone's hand. Drawing the shelf again
+     then would take it out from under their finger. */
+  D.dragging = function () { return !!drag; };
 
   /* A tap that ended a drag isn't a tap. */
   D.consumeDrag = function () {

@@ -162,6 +162,7 @@
     var ctl = new AbortController();
     var urls = [];          /* object URLs made for this form, freed on leave */
     var coverUrl = null, photoUrl = null;
+    var before = mode === "edit" ? S.get(draft.id) : null;
     var coverPal = null;    /* colors read off the cover, for its swatch */
     var coverArt = null;    /* and the piece of it that goes on the spine */
     var artUrl = null;
@@ -202,7 +203,7 @@
         '<label class="field"><span>Title</span><input name="title" autocomplete="off" value="' + U.esc(draft.title) + '"></label>' +
         '<label class="field"><span>Author</span><input name="author" autocomplete="off" value="' + U.esc(draft.author) + '"></label>' +
         '<div class="field-row">' +
-          '<label class="field"><span>Finished</span><input name="finished" type="date" max="' + today + '" value="' + draft.finished + '"></label>' +
+          '<label class="field"><span>Finished</span><input name="finished" type="date" min="' + S.MIN_YEAR + '-01-01" max="' + today + '" value="' + draft.finished + '"></label>' +
           '<label class="field"><span id="pagesLbl">' + (draft.audio ? "Print pages" : "Pages") + '</span><input name="pages" type="number" inputmode="numeric" min="1" max="19999" placeholder="' +
             (draft.audio ? "optional" : "—") + '" value="' + (draft.pages || "") + '"></label>' +
         "</div>" +
@@ -245,7 +246,7 @@
       var host = body.querySelector("#pvSpine");
       if (!host) return;
       var b = Object.assign({}, draft, {
-        title: draft.title || "Untitled",
+        title: draft.title.trim() || "Untitled",
         spinePhoto: showingPhoto()
       });
       var d = previewDims();
@@ -259,7 +260,7 @@
       var cov = body.querySelector("#pvCover");
       if (coverUrl) cov.innerHTML = '<img alt="Cover" src="' + coverUrl + '">';
       else if (draft.pendingCover) cov.innerHTML = '<span class="pv-loading">Finding the cover…</span>';
-      else cov.innerHTML = SV.bookView.drawnCover(Object.assign({}, draft, { title: draft.title || "Untitled" }));
+      else cov.innerHTML = SV.bookView.drawnCover(Object.assign({}, draft, { title: draft.title.trim() || "Untitled" }));
       body.querySelector("#coverBtn").textContent = coverUrl ? "Change cover" : "Add a cover photo";
     }
 
@@ -481,6 +482,10 @@
         UI.toast("That date hasn’t happened yet.");
         return;
       }
+      if (U.yearOf(draft.finished) < S.MIN_YEAR) {
+        UI.toast("Check the year you finished it: that one says " + U.yearOf(draft.finished) + ".");
+        return;
+      }
 
       var id = draft.id;
       var jobs = [];
@@ -497,27 +502,34 @@
         olKey: draft.olKey, coverId: draft.coverId, isbn: draft.isbn,
         spine: draft.spine,
         cover: !!(draft.cover || draft.coverBlob),
-        /* Saved before its cover came: the shelf goes on looking. */
-        coverTried: !draft.pendingCover
+        /* Saved before its cover came, or was looked for: the shelf goes
+           on looking. */
+        coverTried: !!draft.coverBlob || (!draft.pendingCover && draft.coverTried !== false)
       };
 
-      if (draft.coverBlob) jobs.push(SV.images.put(SV.images.coverKey(id), draft.coverBlob));
+      /* A picture that can't be stored isn't written down as if it were. */
+      var lost = false;
+      if (draft.coverBlob) jobs.push(SV.images.put(SV.images.coverKey(id), draft.coverBlob).catch(function () {
+        lost = true;
+        record.cover = !!draft.cover;
+        record.coverTried = record.cover;
+      }));
       if (coverArt) {
-        jobs.push(coverArt.blob ? SV.images.put(SV.spineart.key(id), coverArt.blob) : SV.images.del(SV.spineart.key(id)));
+        /* Made again from the cover if it's missing (spineart.js). */
+        jobs.push((coverArt.blob ? SV.images.put(SV.spineart.key(id), coverArt.blob) : SV.images.del(SV.spineart.key(id))).catch(function () {}));
       }
       if (dropPhoto) {
-        jobs.push(SV.images.del(SV.images.spineKey(id)));
+        jobs.push(SV.images.del(SV.images.spineKey(id)).catch(function () {}));
         record.spinePhoto = false; record.photoAspect = null; record.photoColor = null;
       } else if (draft.photoBlob) {
-        jobs.push(SV.images.put(SV.images.spineKey(id), draft.photoBlob));
-        record.spinePhoto = true; record.photoAspect = draft.photoAspect; record.photoColor = draft.photoColor;
+        jobs.push(SV.images.put(SV.images.spineKey(id), draft.photoBlob).then(function () {
+          record.spinePhoto = true; record.photoAspect = draft.photoAspect; record.photoColor = draft.photoColor;
+        }, function () { lost = true; }));
       }
 
       body.querySelectorAll("[data-act=save]").forEach(function (b) { b.disabled = true; });
 
-      Promise.all(jobs).catch(function () {
-        UI.toast("Couldn’t save the images — the phone may be out of space.");
-      }).then(function () {
+      Promise.all(jobs).then(function () {
         if (mode === "add") {
           record.id = id;
           record.added = draft.added;
@@ -527,11 +539,17 @@
           SV.app.shelved(b, opts.tbrId ? "One off your TBR!" : "");
           SV.app.queueCovers(draft.pendingCover ? { id: id, src: draft.coverSrc } : null);
         } else {
+          /* Only what was changed here: a cover (and the spine made from it)
+             may have arrived while this was open. */
+          Object.keys(record).forEach(function (k) {
+            if (before && JSON.stringify(record[k]) === JSON.stringify(before[k])) delete record[k];
+          });
           S.update(id, record);
           SV.app.refresh();
           SV.bookView.show(id, order);
           UI.toast("Saved.");
         }
+        if (lost) UI.toast("The book is saved, but its picture couldn’t be. Your phone may be out of space.", { ms: 6000 });
       });
     }
   }

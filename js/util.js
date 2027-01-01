@@ -138,12 +138,35 @@
     return parts.slice(i).join(" ");
   }
 
-  /* What goes on the spine: no subtitle, no "(The Expanse, #1)". */
+  /* A title without its "(The Expanse, #1)". */
+  function bareTitle(title) { return String(title || "").replace(/\s*\([^)]*#\s*\d+(?:\.\d+)?\)\s*$/, ""); }
+
+  /* What goes on the spine: no subtitle either. */
   function spineTitle(title) {
-    var t = String(title || "").replace(/\s*\([^)]*#\s*\d+(?:\.\d+)?\)\s*$/, "");
+    var t = bareTitle(title);
     var colon = t.indexOf(": ");
     if (colon > 2) t = t.slice(0, colon);
     return t.trim() || String(title || "").trim();
+  }
+
+  /* Words as they compare: no case, accents or punctuation, in any
+     alphabet. */
+  function plain(s) {
+    return String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim();
+  }
+
+  /* A title, ready to compare with others (sameTitle): all of it, and
+     without its subtitle. */
+  function titleKey(title) {
+    var full = plain(bareTitle(title)) || String(title || "").trim();
+    return { full: full, short: plain(spineTitle(title)) || full };
+  }
+
+  /* "The Women: A Novel" is "The Women", but two books in a series that
+     start alike ("Skyfall: Embers", "Skyfall: Ashes") are two books. */
+  function sameTitle(a, b) {
+    return a.full === b.full || (a.short === b.short && (a.full === a.short || b.full === b.short));
   }
 
   /* ------------------------------------------------------------- color */
@@ -233,7 +256,7 @@
     yearOf: yearOf, monthOf: monthOf, fmtDate: fmtDate,
     daysInYear: daysInYear, dayOfYear: dayOfYear,
     esc: esc, clamp: clamp, num: num, plural: plural, hm: hm, hmLong: hmLong, icon: icon,
-    surname: surname, spineTitle: spineTitle,
+    surname: surname, spineTitle: spineTitle, plain: plain, titleKey: titleKey, sameTitle: sameTitle,
     hexToRgb: hexToRgb, rgbToHex: rgbToHex, isHex: isHex, rgbToHsl: rgbToHsl, hslToRgb: hslToRgb,
     lum: lum, contrast: contrast, mix: mix, dist: dist,
     debounce: debounce

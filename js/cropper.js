@@ -85,6 +85,7 @@
 
       /* Fit the canvas in the stage, and work out where it landed. */
       function layout() {
+        if (!rot) return;
         var sw = stage.clientWidth, sh = stage.clientHeight;
         var k = Math.min(sw / rot.width, sh / rot.height);
         disp.w = rot.width * k; disp.h = rot.height * k;
@@ -195,7 +196,7 @@
           quarter = (quarter + 1) % 4;
           rect = null;
           renderRotated();
-        } else if (act === "done") {
+        } else if (act === "done" && rect) {
           b.disabled = true;
           crop().then(finish, function () { finish(null); });
         }

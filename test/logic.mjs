@@ -881,6 +881,58 @@ function eq(name, got, want) { check(name, JSON.stringify(got) === JSON.stringif
   eq("goodreads: TBR counts and fields", [r.tbrDupes, r.unread, r.books.length, r.tbr[0].isbn, r.tbr[1].pages], [1, 1, 1, "9780000000001", 320]);
 }
 
+/* ---------------------------------------------------------- the same book */
+{
+  const { SV } = fresh();
+  const S = SV.store, I = SV.importer, L = SV.lookup;
+  const same = (a, b) => S.sameBook({ title: a[0], author: a[1] }, { title: b[0], author: b[1] });
+  check("same book: with or without its subtitle, series, accents or case", same(["The Women: A Novel", "Kristin Hannah"], ["the women", "KRISTIN HANNAH"]) &&
+    same(["Dune (Dune, #1)", "Frank Herbert"], ["Dune", "Frank Herbert"]) && same(["Les Misérables", "Victor Hugo"], ["Les Miserables", ""]));
+  check("same book: not two in a series that start alike", !same(["Skyfall: Embers", "Ann Other"], ["Skyfall: Ashes", "Ann Other"]));
+  check("same book: in any alphabet", !same(["Мастер и Маргарита", "Михаил Булгаков"], ["Идиот", "Фёдор Достоевский"]) && !same(["雪国", "川端康成"], ["こころ", "夏目漱石"]) &&
+    same(["Идиот", "Фёдор Достоевский"], ["ИДИОТ", "Федор Достоевский"]) && !same(["!!!", ""], ["???", ""]));
+
+  const r = (title, author, id) => ({ title, subtitle: "", author, coverId: id, pages: null, coverSrc: "" });
+  eq("search: every book of a series is listed", L.merge("skyfall", [r("Skyfall: Embers", "Ann Other", 1), r("Skyfall: Ashes", "Ann Other", 2), r("Skyfall", "Ann Other", 3)], []).length >= 2, true);
+  eq("search: and every book in another alphabet", L.merge("Булгаков", [r("Мастер и Маргарита", "Булгаков", 1), r("Белая гвардия", "Булгаков", 2)], []).length, 2);
+  eq("search: a book both catalogues have is listed once", L.merge("the women", [r("The Women", "Kristin Hannah", null)], [Object.assign(r("The Women: A Novel", "Kristin Hannah", null), { coverSrc: "https://x/y.jpg", thumb: "t" })]).map((x) => x.coverSrc), ["https://x/y.jpg"]);
+
+  const Y = SV.util.yearOf(SV.util.today()), head = "Title,Author,Date Read,Exclusive Shelf";
+  const g = I.goodreads([head, "Skyfall: Embers,Ann Other,2020/01/01,read", "Skyfall: Ashes,Ann Other,2020/01/01,read", "Skyfall: Embers (Skyfall #1),Ann Other,2020/01/01,read",
+    "Typo,X,0202/03/04,read", "Not yet,X," + (Y + 30) + "/03/04,read"].join("\n"), []);
+  eq("goodreads: a series logged on one day all comes in, each once", [g.books.map((b) => b.title), g.dupes], [["Skyfall: Embers", "Skyfall: Ashes"], 1]);
+  eq("goodreads: a year there's no shelf for is left out, and counted", g.undated, 2);
+}
+
+/* ------------------------------------------------- saving, and not saving */
+{
+  const { SV, storage } = fresh();
+  const S = SV.store, Y = SV.util.yearOf(SV.util.today());
+  let told = 0, writes = 0;
+  const real = storage.setItem;
+  S.onSaveFail(() => told++);
+  storage.setItem = () => { throw new Error("full"); };
+  check("save: says when it couldn't", S.save() === false && told === 1);
+  storage.setItem = (k, v) => { writes++; real(k, v); };
+  S.batch(() => { for (let i = 0; i < 50; i++) S.add({ title: "B" + i, finished: Y + "-01-01" }); });
+  eq("save: many changes at once are one write, with all of them in it", [writes, JSON.parse(storage.getItem(S.KEY)).books.length], [1, 50]);
+  try { S.batch(() => { throw new Error("x"); }); } catch { /* expected */ }
+  writes = 0;
+  S.setGoal(Y, 5);
+  check("save: and goes back to normal, even after one goes wrong", writes === 1);
+
+  for (let i = 0; i < 20; i++) S.addDecor(Y, { kind: "fern", locked: true, row: i % 4, x: i / 20 });
+  S.add({ title: "Typo", finished: "0202-03-04" });
+  S.setLook(Y, "navy");
+  check("years: a book finished in 0202 doesn't make 1,800 bookcases", Object.keys(S.state.shelves).length < 10, Object.keys(S.state.shelves).length);
+  eq("years: nor does a save that has them keep them", Object.keys(S.normalize({ books: [], shelves: { "0300": { look: "navy" }, [Y]: { look: "navy" } } }).shelves).includes("0300"), false);
+
+  /* Two locked decorations that overlap (a narrower screen than they were
+     placed on) mustn't hide one from the unlocked ones. */
+  const L = S.layout([], 346, { locked: [{ key: "a", row: 0, x: 169, w: 109 }, { key: "b", row: 0, x: 175, w: 20 }], floating: [{ key: "f", w: 113 }] });
+  check("layout: an unlocked decoration keeps clear of both", L.decor.f.row !== 0 || L.decor.f.x + 113 <= 169 || L.decor.f.x >= 278, L.decor);
+}
+
 /* -------------------------------------------------------------- cover out */
 {
   const { SV } = fresh();
@@ -989,6 +1041,22 @@ function eq(name, got, want) { check(name, JSON.stringify(got) === JSON.stringif
   /* Breeds other people's books made up. */
   const { SV } = fresh();
   eq("names: no dragon is one of another series' breeds", SV.decor.ITEMS.filter((d) => /(dagger|sword|club|scorpion|morningstar|feather|horn)tail|ridgeback|ironbelly|opaleye|vipertooth|night ?fury|zippleback/i.test(d.name)).map((d) => d.name), []);
+}
+
+/* ------------------------------------------------- the offline copy */
+{
+  /* A version is fetched whole or not at all: a phone that loses its signal
+     partway mustn't be left with files from two. */
+  const on = {}, kept = new Map([["./js/app.js", "old"]]), asked = [];
+  const cache = { match: async (r) => kept.get(r.url.replace("https://x/", "./")), put: async (r, v) => { kept.set(r.url.replace("https://x/", "./"), v); } };
+  vm.runInContext(readFileSync(join(ROOT, "sw.js"), "utf8"), vm.createContext({
+    URL, Request: class {}, self: { location: { origin: "https://x" }, addEventListener: (t, f) => { on[t] = f; } },
+    caches: { open: async () => cache }, fetch: async (r) => { asked.push(r.url); return { ok: true, clone: () => "new" }; }
+  }));
+  const get = (url) => new Promise((done) => on.fetch({ request: { method: "GET", url }, respondWith: (p) => p.then(done) }));
+  eq("sw: a saved file is used as it is, and not swapped for a newer one", [await get("https://x/js/app.js"), asked, kept.get("./js/app.js")], ["old", [], "old"]);
+  await get("https://x/fonts/oswald-cyrillic.woff2");
+  eq("sw: something extra is fetched once, and kept", [asked.length, kept.get("./fonts/oswald-cyrillic.woff2")], [1, "new"]);
 }
 
 /* ----------------------------------------------------------- the name */
