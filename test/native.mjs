@@ -26,7 +26,7 @@ export async function native() {
 
   const b = await launch({ injectHead: `<script src="/test/fake-ios.js"></script><script src="/${CORE}"></script>` });
   const run = (fn, ...args) => b.evaluate(`(${fn})(...${JSON.stringify(args)})`);
-  const ready = () => b.waitFor("document.body.classList.contains('ready')");
+  const ready = () => b.waitFor("document.body.classList.contains('ready')", 40000);
   const open = async () => { await b.goto(""); await ready(); };
   /* What the newest save file on the "phone" holds. */
   const SAVED = `(() => Object.keys(FAKE.disk).filter((k) => /save-[ab]\\.json$/.test(k)).map((k) => { try { return JSON.parse(FAKE.disk[k].t); } catch { return { n: 0 }; } }).sort((a, b) => b.n - a.n)[0])()`;

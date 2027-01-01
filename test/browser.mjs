@@ -7,13 +7,15 @@
    Serves the repository over http (so IndexedDB and storage behave as they
    will once hosted), injects test/harness.js, which drives the screens
    against a fake Open Library, and reads the results back. The parts don't
-   need each other, so each has a browser of its own and they run at once.
+   need each other, so each has a browser of its own and they run at once, or
+   as many at a time as the machine has room for.
    "native" is the App Store app's storage: see test/native.mjs. Any uncaught
    error in the page fails the run too.
 
    Skips, with a zero exit, when there's no browser to drive.
    ========================================================================== */
 
+import { availableParallelism } from "node:os";
 import { setTimeout as sleep } from "node:timers/promises";
 import { launch, findBrowser } from "./cdp.mjs";
 import { native } from "./native.mjs";
@@ -53,9 +55,17 @@ async function harness(part) {
   }
 }
 
-const results = await Promise.all((only.length ? only : PARTS).map(async (part) => {
-  const r = await (part === "native" ? native() : harness(part)).catch((e) => ({ passed: 0, failed: 1, lines: ["  ✗ " + (e.stack || e)] }));
-  return { part, ...r };
+/* Two cores a browser: GitHub's runners have four. */
+const AT_ONCE = Math.max(1, Math.floor(availableParallelism() / 2));
+const parts = only.length ? only : PARTS;
+const results = [];
+let next = 0;
+await Promise.all(Array.from({ length: Math.min(AT_ONCE, parts.length) }, async () => {
+  while (next < parts.length) {
+    const i = next++, part = parts[i];
+    const r = await (part === "native" ? native() : harness(part)).catch((e) => ({ passed: 0, failed: 1, lines: ["  ✗ " + (e.stack || e)] }));
+    results[i] = { part, ...r };
+  }
 }));
 
 let passed = 0, failed = 0;

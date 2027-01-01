@@ -26,7 +26,7 @@
     var start = Date.now();
     return new Promise(function (resolve) {
       function next() {
-        if (Date.now() - start > (ms || 6000)) resolve(null);
+        if (Date.now() - start > (ms || 20000)) resolve(null);
         else setTimeout(poll, 60);
       }
       function poll() {
@@ -805,7 +805,11 @@
       var wide = tooWide();
       check("the catalog fits the screen", !wide.length, wide.slice(0, 4).join(", "));
       tap(".cat-tile[data-kind=lamp]");
-      return until(function () { return sheetClosed() && S.bookcase(A.year).decor.filter(function (d) { return d.kind === "lamp"; })[0]; });
+      return until(function () {
+        var d = S.bookcase(A.year).decor.filter(function (x) { return x.kind === "lamp"; })[0], el = d && SV.shelf.decorFor($("#case"), d.id);
+        /* It pops as it lands, and can't be dragged until that's done. */
+        return sheetClosed() && el && el.getAnimations().every(function (n) { return n.playState === "finished"; }) && d;
+      });
     })
     .then(function (lamp) {
       check("a new decoration is locked where it lands", lamp.locked === true);
@@ -933,6 +937,7 @@
       check("rewards were handed out along the way", S.state.coins > 0 && S.isClaimed(Y + ":t:1"), S.state.coins);
       check("the coin button shows them", $("#coinCount").textContent === U.num(S.state.coins), $("#coinCount").textContent);
       SV.pass.quiet = false;
+      $("#banner").hidden = true;   /* on a slow machine the welcome banner is still up: wait for this one */
       var s0 = R.season(Y), coins0 = S.state.coins;
       S.add({ title: "Up a Tier", author: "Ann Author", pages: Math.max(1, 1000 - s0.into + 20 - R.BOOK_XP), finished: U.today() });
       A.refresh();
