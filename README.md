@@ -504,19 +504,20 @@ to the pictures). Any uncaught error in the page fails it.
 It finds Chrome or Edge on its own; set `CHROME_PATH` to point it elsewhere.
 With no browser available it skips rather than fails.
 
-**test/iphone.mjs** makes a simulated iPhone, which takes a Mac with Xcode, and
-tests two things on it. `safari` is the website: the same checks as
-`test/browser.mjs`, in the iPhone's own Safari. `app` is the App Store app: that
-it builds, for the simulator and for a real iPhone; that books and pictures are
+**test/iphone.mjs** needs a Mac with Xcode, and has three parts. `safari` is the
+website: the same checks as `test/browser.mjs`, in the iPhone's own Safari, on a
+simulated iPhone. `app` is the App Store app on one: that books and pictures are
 really files on the phone; that they're still there after the app is closed,
 updated, or stopped halfway through a save; and that a backup reaches the share
-sheet. It removes its iPhone afterwards and leaves your own simulators alone. A
-simulator isn't a phone, though: it can't show how fast a real one is, when it
-runs out of memory, or how the app feels under a thumb.
+sheet. `store` is that the app builds for a real iPhone. It removes its iPhone
+afterwards and leaves your own simulators alone. A simulator isn't a phone,
+though: it can't show how fast a real one is, when it runs out of memory, or how
+the app feels under a thumb.
 
 All of them run on every push to GitHub (`.github/workflows/`), the iPhone ones
 on GitHub's Macs, which are free for a public repository. Pictures of the screen
-are on that run's page, under **Artifacts**.
+are on that run's page, under **Artifacts**. If one says "The job was not acquired
+by Runner", GitHub had no Mac free: run it again.
 
 ## Running it locally
 

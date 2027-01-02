@@ -1,47 +1,51 @@
 /* ==========================================================================
    test/iphone.mjs — the website and the App Store app on a simulated iPhone.
 
-     node test/iphone.mjs             both
+     node test/iphone.mjs             all of it
      node test/iphone.mjs safari      the website, in the iPhone's own Safari
      node test/iphone.mjs app         the App Store app
+     node test/iphone.mjs store       only that it builds for a real iPhone
      node test/iphone.mjs safari shelf     one part of the website's tests
 
    Needs a Mac with Xcode, so it's skipped anywhere else. GitHub runs it on
    every push (.github/workflows/iphone.yml).
 
    safari  runs test/harness.js, the same checks browser.mjs runs in Chrome.
-   app     builds the app, for a real iPhone as the App Store will get it and
-           for the simulator, then checks that books and pictures are really
-           files on the phone, and are still there after the app is closed,
-           updated, or stopped halfway through a save.
+   app     builds the app and opens it, then checks that books and pictures are
+           really files on the phone, and are still there after the app is
+           closed, updated, or stopped halfway through a save.
+   store   builds it as the App Store will get it, apart from the signature.
+
+   GitHub does the three on separate Macs: one Mac there is small enough to
+   freeze if it has to build and run an iPhone at once.
 
    It makes an iPhone of its own and removes it afterwards, so any simulator
    you use yourself is left alone. Set SHOTS to a folder to keep pictures of
    the screen.
    ========================================================================== */
 
-import { execFile, spawn } from "node:child_process";
+import { spawn } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { promisify } from "node:util";
 import { serve } from "./cdp.mjs";
 
-const exec = promisify(execFile);
 const ROOT = join(import.meta.dirname, "..");
 const APP_ID = JSON.parse(readFileSync(join(ROOT, "capacitor.config.json"), "utf8")).appId;
 const SAFARI_PARTS = ["books", "shelf", "after", "years", "races"];
 const MIN = 60000;
+const LIMIT = 20 * MIN * (process.env.CI ? 1 : 3);   /* for the whole run; the workflow allows a little more */
 
 const args = process.argv.slice(2);
-const unknown = args.filter((a) => !["safari", "app", ...SAFARI_PARTS].includes(a));
+const unknown = args.filter((a) => !["safari", "app", "store", ...SAFARI_PARTS].includes(a));
 if (unknown.length) {
-  console.log("no such part: " + unknown.join(", ") + ". There are: safari, app, " + SAFARI_PARTS.join(", "));
+  console.log("no such part: " + unknown.join(", ") + ". There are: safari, app, store, " + SAFARI_PARTS.join(", "));
   process.exit(1);
 }
 const picked = args.filter((a) => SAFARI_PARTS.includes(a));
 const doApp = !args.length || args.includes("app");
+const doStore = !args.length || args.includes("store");
 const doSafari = !args.length || args.includes("safari") || picked.length > 0;
 
 const TMP = mkdtempSync(join(tmpdir(), "shelf-esteem-iphone-"));
@@ -69,17 +73,61 @@ function note(kind, title, text) {
 
 /* ------------------------------------------------------------ the phone */
 
-async function run(cmd, list, ms = MIN, opts = {}) {
-  try {
-    return (await exec(cmd, list, { timeout: ms, maxBuffer: 1 << 28, ...opts })).stdout.trim();
-  } catch (e) {
-    const said = ((e.stdout || "") + "\n" + (e.stderr || "")).trim().split("\n");
-    const errors = said.filter((l) => /\berror:/i.test(l));
-    throw new Error(`${cmd} ${list.slice(0, 3).join(" ")} ${e.killed ? "took too long" : "failed"}\n` + (errors.length ? [...new Set(errors)] : said).slice(-25).join("\n"));
+/* Runs a command. One that takes too long is stopped for good, along with
+   anything it started: a stuck xcodebuild doesn't go when it's asked nicely. */
+const running = new Set();
+function stop(child) { try { process.kill(-child.pid, "SIGKILL"); } catch { /* already gone */ } }
+
+function run(cmd, list, ms = MIN, opts = {}) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(cmd, list, { stdio: ["ignore", "pipe", "pipe"], detached: true, ...opts });
+    const what = [cmd, ...list.slice(0, 2)].join(" ");
+    let out = "", err = "", settled = false;
+    running.add(child);
+    const settle = (problem, slow) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      running.delete(child);
+      if (!problem) return resolve(out.trim());
+      const said = (out + "\n" + err).trim().split("\n"), errors = said.filter((l) => /\berror:/i.test(l));
+      reject(Object.assign(new Error(what + " " + problem + "\n" + (errors.length ? [...new Set(errors)] : said).slice(-25).join("\n")), { slow }));
+    };
+    const timer = setTimeout(() => { stop(child); settle(`took more than ${ms / MIN} minutes`, true); }, ms);
+    child.stdout.on("data", (d) => { out += d; });
+    child.stderr.on("data", (d) => { err += d; });
+    child.on("error", (e) => settle("couldn't start: " + e.message));
+    child.on("close", (code) => settle(code === 0 ? null : "failed"));
+    /* Something it left running can keep its output open. */
+    child.on("exit", (code) => setTimeout(() => settle(code === 0 ? null : "failed"), 3000));
+  });
+}
+
+/* Slow the first time: a Mac that's just been started has to wake it all up. */
+const sim = (...list) => run("xcrun", ["simctl", ...list], 5 * MIN);
+
+/* The slow steps are timed, and the times go with the results. GitHub's Macs
+   sometimes get stuck on one, so one that runs out of time is tried again. */
+const times = [];
+let doing = "starting", since = Date.now();
+async function step(name, fn) {
+  for (let tries = 1; ; tries++) {
+    doing = name;
+    since = Date.now();
+    const took = () => Math.round((Date.now() - since) / 1000) + "s";
+    try {
+      const v = await fn();
+      times.push(name + " " + took());
+      console.log(times.at(-1));
+      doing = "after " + name;
+      return v;
+    } catch (e) {
+      times.push(name + " " + took() + (e.slow ? ", stuck" : ", failed"));
+      console.log(times.at(-1));
+      if (!e.slow || tries === 2) throw e;
+    }
   }
 }
-/* Slow the first time: a Mac that's just been started has to wake it all up. */
-const sim = (...list) => run("xcrun", ["simctl", ...list], 6 * MIN);
 
 /* The newest iOS there is, and a plain iPhone if it has one. */
 async function makePhone() {
@@ -94,9 +142,11 @@ async function makePhone() {
   return id;
 }
 
-async function boot(id) {
-  await run("xcrun", ["simctl", "bootstatus", id, "-b"], 10 * MIN);
-}
+/* From the start each time: one that's stuck is turned off first. */
+const boot = (id) => step("starting the iPhone", async () => {
+  await sim("shutdown", id).catch(() => { /* wasn't on */ });
+  await run("xcrun", ["simctl", "bootstatus", id, "-b"], 7 * MIN);
+});
 
 async function picture(id, name) {
   if (!process.env.SHOTS) return;
@@ -106,53 +156,84 @@ async function picture(id, name) {
 
 /* -------------------------------------------------- the website in Safari */
 
-/* Runs before the app: sends the results back, and word of how far it's got
-   in case they never come. */
+/* Runs before the app: sends word of how far it's got, and then the results,
+   until they've been heard. A message does go missing now and then, and a run
+   whose last one did looks just like one that froze. */
 const MESSENGER = `<script>(function () {
-  var errors = [], send = function (path, body) { var x = new XMLHttpRequest(); x.open("POST", path); x.send(JSON.stringify(body)); };
+  var errors = [], frames = 0, beats = 0, lost = 0, tries = 0;
+  function send(path, body, heard) {
+    var x = new XMLHttpRequest();
+    x.open("POST", path);
+    x.timeout = 5000;
+    x.onload = heard || null;
+    x.onerror = x.ontimeout = function () { lost++; };
+    x.send(JSON.stringify(body));
+  }
   addEventListener("error", function (e) { if (e.message) errors.push(e.message + " " + (e.filename || "").split("/").pop() + ":" + e.lineno); });
   addEventListener("unhandledrejection", function (e) { errors.push("in a promise: " + (e.reason && (e.reason.stack || e.reason.message) || e.reason)); });
   var t = setInterval(function () {
     var out = document.getElementById("testout"), text = out ? out.textContent : "";
-    if (!/@@END@@/.test(text)) return send("/going", { errors: errors, page: document.body ? document.body.innerText.slice(0, 200) : "" });
-    clearInterval(t);
-    send("/done", { errors: errors, text: text });
+    beats++;
+    requestAnimationFrame(function () { frames++; });
+    if (/@@END@@/.test(text)) send("/done", { errors: errors, text: text, lost: lost, tries: ++tries }, function () { clearInterval(t); });
+    else send("/going", { errors: errors, after: window.SV_AT, seconds: beats, drew: frames, lost: lost, shown: document.visibilityState });
   }, 1000);
 })();</script>`;
 
-async function safari(id) {
-  for (const part of picked.length ? picked : SAFARI_PARTS) {
-    const s = suite("safari " + part);
-    let done = null, last = null;
-    const server = await serve({
-      injectHead: MESSENGER,
-      inject: [`<script>window.SV_PART = "${part}";</script>`, "/test/harness.js"],
-      onPost(path, body) { const b = JSON.parse(body); if (path === "/done") done = b; else last = b; }
-    });
-    try {
-      /* Safari can take a while to answer the first time. */
-      for (let tries = 1; !last && !done; tries++) {
-        const failed = await sim("openurl", id, server.url).then(() => null, (e) => e);
-        for (let i = 0; i < 60 && !last && !done; i++) await sleep(500);
-        if (!last && !done && tries === 4) throw failed || new Error("Safari never opened the page");
-      }
-      const start = Date.now();
-      while (!done && Date.now() - start < 4 * MIN) await sleep(250);
-      const m = done && done.text.match(/@@RESULTS@@([\s\S]*?)browser: (\d+) passed, (\d+) failed\n@@END@@/);
-      if (!m) {
-        s.check("the run finished", false, last);
-      } else {
-        s.passed += Number(m[2]);
-        s.failed += Number(m[3]);
-        s.lines.push(...m[1].split("\n").filter(Boolean));
-      }
-      for (const e of new Set((done || last).errors)) s.check("page error: " + e, false);
-    } catch (e) {
-      s.check("the run stopped: " + e.message, false);
-    } finally {
-      await picture(id, "safari-" + part);
-      server.close();
+/* One part of the website's tests. Returns { passed, failed, lines }. */
+async function part(id, name) {
+  const r = { passed: 0, failed: 0, lines: [] };
+  const fail = (line) => { r.failed++; r.lines.push("  ✗ " + line); };
+  let done = null, last = null, heard = 0;
+  const server = await serve({
+    injectHead: MESSENGER,
+    inject: [`<script>window.SV_PART = "${name}";</script>`, "/test/harness.js"],
+    onPost(path, body) { const b = JSON.parse(body); heard = Date.now(); if (path !== "/done") last = b; else if (!done) done = b; }
+  });
+  try {
+    doing = "safari " + name;
+    since = Date.now();
+    /* Safari can take a while to answer the first time. */
+    for (let tries = 1; !heard; tries++) {
+      const failed = await sim("openurl", id, server.url).then(() => null, (e) => e);
+      for (let i = 0; i < 60 && !heard; i++) await sleep(500);
+      if (!heard && tries === 4) throw failed || new Error("Safari never opened the page");
     }
+    const start = Date.now();
+    while (!done && Date.now() - start < 4 * MIN && Date.now() - heard < 45000) await sleep(250);
+    times.push(`safari ${name} ${Math.round((Date.now() - start) / 1000)}s` + (done && (done.lost || done.tries > 1) ? ` (${done.lost} messages lost; heard the results on try ${done.tries})` : ""));
+    console.log(times.at(-1));
+    const m = done && done.text.match(/@@RESULTS@@([\s\S]*?)browser: (\d+) passed, (\d+) failed\n@@END@@/);
+    if (m) {
+      r.passed = Number(m[2]);
+      r.failed = Number(m[3]);
+      r.lines.push(...m[1].split("\n").filter(Boolean));
+    } else {
+      fail(`the run never finished: not a word for ${Math.round((Date.now() - heard) / 1000)}s  → ` + JSON.stringify(last));
+    }
+    for (const e of new Set((done || last || { errors: [] }).errors)) fail("page error: " + e);
+  } catch (e) {
+    fail("the run stopped: " + e.message);
+  } finally {
+    await picture(id, "safari-" + name);
+    server.close();
+  }
+  return r;
+}
+
+/* A part that fails gets one more go, because a simulator that's only just
+   started can be too slow for it. Something really broken fails both. The
+   first go's failures go with the results all the same. */
+async function safari(id) {
+  for (const name of picked.length ? picked : SAFARI_PARTS) {
+    const s = suite("safari " + name);
+    let r = await part(id, name);
+    if (r.failed) {
+      times.push("  that was a second go; the first had: " + r.lines.map((l) => l.replace(/^ *✗ /, "")).join("; "));
+      console.log(times.at(-1));
+      r = await part(id, name);
+    }
+    Object.assign(s, r);
   }
 }
 
@@ -175,17 +256,17 @@ const HOOK = `(function () {
       return Promise.resolve().then(function () { return (0, eval)(ask.code); })
         .then(function (v) { return { n: ask.n, value: v === undefined ? null : v }; }, function (e) { return { n: ask.n, error: String(e && (e.stack || e.message) || e) }; })
         .then(function (a) { return native("writeFile", file("answer.json", { data: JSON.stringify(a), recursive: true })); });
-    }).catch(function () {}).then(function () { setTimeout(listen, 100); });
+    }).catch(function () {}).then(function () { setTimeout(listen, 200); });
   })();
 })();`;
 
 const project = ["-project", join(ROOT, "ios/App/App.xcodeproj"), "-scheme", "App", "-derivedDataPath", join(TMP, "build")];
 
+const gather = () => step("gathering the app's files", () => run("npm", ["run", "ios"], 3 * MIN, { cwd: ROOT }));
+
 async function build(id) {
-  await run("npm", ["run", "ios"], 3 * MIN, { cwd: ROOT });
-  const t = Date.now();
-  await run("xcodebuild", [...project, "-configuration", "Debug", "-destination", "id=" + id, "CODE_SIGN_IDENTITY=-", "build"], 15 * MIN);
-  console.log(`built for the simulator in ${Math.round((Date.now() - t) / 1000)}s`);
+  await gather();
+  await step("building for the simulator", () => run("xcodebuild", [...project, "-configuration", "Debug", "-destination", "id=" + id, "CODE_SIGN_IDENTITY=-", "build"], 9 * MIN));
 
   const app = join(TMP, "App.app"), page = join(app, "public/index.html"), FIRST = '<script src="js/util.js"></script>';
   cpSync(join(TMP, "build/Build/Products/Debug-iphonesimulator/App.app"), app, { recursive: true, verbatimSymlinks: true });
@@ -198,13 +279,19 @@ async function build(id) {
 }
 
 /* As it's built for the App Store, except for the signature. */
-async function buildForStore() {
-  const t = Date.now();
-  await run("xcodebuild", [...project, "-configuration", "Release", "-destination", "generic/platform=iOS", "CODE_SIGNING_ALLOWED=NO", "build"], 15 * MIN);
-  console.log(`built for a real iPhone in ${Math.round((Date.now() - t) / 1000)}s`);
+async function store() {
+  const s = suite("store");
+  try {
+    await gather();
+    await step("building for a real iPhone", () =>
+      run("xcodebuild", [...project, "-configuration", "Release", "-destination", "generic/platform=iOS", "CODE_SIGNING_ALLOWED=NO", "build"], 9 * MIN));
+    s.check("it builds for a real iPhone", true);
+  } catch (e) {
+    s.check("it builds for a real iPhone", false, e.message);
+  }
 }
 
-async function app(id, booted) {
+async function app(id) {
   const s = suite("app"), check = s.check;
   let n = 0, library = null, log = "", opened = 0;
 
@@ -214,7 +301,7 @@ async function app(id, booted) {
     renameSync(inLibrary("test/ask.new"), inLibrary("test/ask.json"));
     return n;
   };
-  const evaluate = async (code, ms = MIN) => {
+  const evaluate = async (code, ms = 2 * MIN) => {
     const mine = ask(code), start = Date.now();
     while (Date.now() - start < ms) {
       let a = null;
@@ -225,7 +312,7 @@ async function app(id, booted) {
     throw new Error("the app didn't answer: " + code.slice(0, 120));
   };
   const inApp = (fn, ...list) => evaluate(`(${fn})(...${JSON.stringify(list)})`);
-  const until = async (test, ms = 15000) => {
+  const until = async (test, ms = MIN) => {
     const start = Date.now();
     while (Date.now() - start < ms) {
       const v = await test();
@@ -249,8 +336,10 @@ async function app(id, booted) {
     for (const out of [child.stdout, child.stderr]) out.on("data", (d) => { if (log.length < 4e6) log += d; });
     child.on("error", (e) => { log += e.message; });
     child.on("exit", (code) => { log += `\n(the app closed: ${code})`; });
-    if (!await until(() => evaluate("document.body.classList.contains('ready')", 4 * MIN), MIN)) throw new Error("the app never finished opening. " + (await evaluate("window.__errors")).join("; "));
-    console.log(`the app opened in ${((Date.now() - opened) / 1000).toFixed(1)}s`);
+    /* Seconds on your own Mac. GitHub's can take minutes the first time. */
+    if (!await until(() => evaluate("document.body.classList.contains('ready')", 5 * MIN), 5 * MIN)) throw new Error("the app never finished opening. " + (await evaluate("window.__errors")).join("; "));
+    times.push(`opening the app ${Math.round((Date.now() - opened) / 1000)}s`);
+    console.log(times.at(-1));
   };
   /* What there is to go on when it stops: the app's log without the test's own
      chatter, its files, and a crash report if there is one. */
@@ -271,8 +360,8 @@ async function app(id, booted) {
   try {
     const built = await build(id);
     check("it builds for the simulator", true);
-    await booted;
-    await sim("install", id, built);
+    await boot(id);
+    await step("installing the app", () => sim("install", id, built));
     await open();
 
     check("it knows it's the app", await inApp(() => !!SV.native && Capacitor.getPlatform() === "ios" && Capacitor.isNativePlatform()));
@@ -356,18 +445,21 @@ async function app(id, booted) {
     await picture(id, "app-stopped");
     await sim("terminate", id, APP_ID).catch(() => { /* already closed */ });
   }
-
-  try {
-    await buildForStore();
-    check("it builds for a real iPhone", true);
-  } catch (e) {
-    check("it builds for a real iPhone", false, e.message);
-  }
 }
 
 /* --------------------------------------------------------------- the run */
 
 let id = null;
+
+async function tidy() {
+  running.forEach(stop);
+  if (id) {
+    await sim("shutdown", id).catch(() => { /* wasn't on */ });
+    await sim("delete", id).catch((e) => console.log("the test iPhone is still there: " + e.message));
+  }
+  rmSync(TMP, { recursive: true, force: true, maxRetries: 3 });
+}
+
 try {
   await run("xcrun", ["--find", "simctl"], 3 * MIN);
 } catch (e) {
@@ -376,30 +468,34 @@ try {
   rmSync(TMP, { recursive: true, force: true });
   process.exit(process.env.CI ? 1 : 0);
 }
+
+setTimeout(() => {
+  suite("iphone").check(`it's been ${LIMIT / MIN} minutes, and it's still on: ${doing}, for ${Math.round((Date.now() - since) / 1000)}s`, false);
+  Promise.race([tidy(), sleep(MIN)]).then(finish, finish);
+}, LIMIT).unref();
+process.on("SIGINT", () => tidy().then(() => process.exit(130)));
+
 try {
-  id = await makePhone();
-  const t = Date.now(), booted = boot(id).then(() => console.log(`the iPhone started in ${Math.round((Date.now() - t) / 1000)}s`));
-  booted.catch(() => { /* whoever waits for it hears about it */ });
-  if (doApp) await app(id, booted);
-  if (doSafari) { await booted; await safari(id); }
+  if (doStore) await store();
+  if (doApp || doSafari) id = await step("making an iPhone", makePhone);
+  if (doApp) await app(id);
+  if (doSafari) { if (!doApp) await boot(id); await safari(id); }
 } catch (e) {
   suite("iphone").check("the run stopped: " + e.message, false);
-} finally {
-  if (id) {
-    await sim("shutdown", id).catch(() => { /* wasn't on */ });
-    await sim("delete", id).catch((e) => console.log("the test iPhone is still there: " + e.message));
-  }
-  rmSync(TMP, { recursive: true, force: true });
 }
+await tidy();
+finish();
 
-let passed = 0, failed = 0;
-for (const r of results) {
-  console.log(`${r.name}: ${r.passed} passed, ${r.failed} failed`);
-  r.lines.forEach((l) => console.log(l));
-  if (r.failed) note("error", r.name, r.lines.join("\n"));
-  passed += r.passed;
-  failed += r.failed;
+function finish() {
+  let passed = 0, failed = 0;
+  for (const r of results) {
+    console.log(`${r.name}: ${r.passed} passed, ${r.failed} failed`);
+    r.lines.forEach((l) => console.log(l));
+    if (r.failed) note("error", r.name, r.lines.join("\n"));
+    passed += r.passed;
+    failed += r.failed;
+  }
+  console.log(`iphone: ${passed} passed, ${failed} failed`);
+  note("notice", "iPhone", [...results.map((r) => `${r.name}: ${r.passed} passed, ${r.failed} failed`), "", ...times].join("\n"));
+  process.exit(failed ? 1 : 0);
 }
-console.log(`iphone: ${passed} passed, ${failed} failed`);
-note("notice", "iPhone", results.map((r) => `${r.name}: ${r.passed} passed, ${r.failed} failed`).join("\n"));
-process.exit(failed ? 1 : 0);

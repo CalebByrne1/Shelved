@@ -2,7 +2,8 @@
 # push and pull request. See test/iphone.mjs.
 #
 # GitHub's Macs are free for public repositories. The pictures of the screen are
-# on the run's page, under Artifacts.
+# on the run's page, under Artifacts. "The job was not acquired by Runner" means
+# no Mac was free: nothing's wrong, run it again.
 
 name: iphone
 
@@ -16,12 +17,15 @@ permissions:
 jobs:
   iphone:
     name: ${{ matrix.part }}
-    runs-on: macos-26
-    timeout-minutes: 40
+    runs-on: macos-15
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        part: [safari, app]
+        part: [safari, app, store]
+    env:
+      # The newest that runs on macOS Sequoia, so the same as on an Intel Mac.
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
     steps:
       - uses: actions/checkout@v7
 
@@ -37,7 +41,7 @@ jobs:
           SHOTS: ${{ runner.temp }}/shots
 
       - uses: actions/upload-artifact@v7
-        if: always()
+        if: always() && matrix.part != 'store'
         with:
           name: iphone-${{ matrix.part }}
           path: ${{ runner.temp }}/shots

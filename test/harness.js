@@ -13,6 +13,7 @@
 
   var passed = 0, failed = 0, lines = [];
   function check(name, cond, detail) {
+    window.SV_AT = name;   /* how far it's got, in case it never finishes */
     if (cond) { passed++; return; }
     failed++;
     lines.push("  ✗ " + name + (detail !== undefined ? "  → " + safe(detail) : ""));
@@ -39,9 +40,11 @@
   }
 
   /* Two screen refreshes. Safari measures an element that's about to animate in
-     as if it weren't moving yet, until it has drawn it once. */
+     as if it weren't moving yet, until it has drawn it once; and says a
+     movement has finished just before it draws the end of it. Doesn't wait for
+     ever: a simulated iPhone sometimes stops drawing. */
   function drawn() {
-    return new Promise(function (r) { requestAnimationFrame(function () { requestAnimationFrame(r); }); });
+    return Promise.race([sleep(10000), new Promise(function (r) { requestAnimationFrame(function () { requestAnimationFrame(r); }); })]);
   }
 
   function $(sel, root) { return (root || document).querySelector(sel); }
@@ -816,7 +819,7 @@
         var d = S.bookcase(A.year).decor.filter(function (x) { return x.kind === "lamp"; })[0], el = d && SV.shelf.decorFor($("#case"), d.id);
         /* It pops as it lands, and can't be dragged until that's done. */
         return sheetClosed() && el && el.getAnimations().every(function (n) { return n.playState === "finished"; }) && d;
-      });
+      }).then(function (d) { return drawn().then(function () { return d; }); });
     })
     .then(function (lamp) {
       check("a new decoration is locked where it lands", lamp.locked === true);
@@ -1294,7 +1297,7 @@
       tap(del);
       check("tapping a dragon doesn't start decorating", !D.on);
       var st = $("body > .rx-stage"), cv = st && $("canvas", st), r = st && st.getBoundingClientRect();
-      check("its fire has the whole screen to itself, outside the bookcase", !!cv && r.left === 0 && r.top === 0 && r.width === innerWidth && r.height === innerHeight && cv.width >= innerWidth && getComputedStyle(st).pointerEvents === "none", r && [r.width, r.height, innerWidth, innerHeight]);
+      check("its fire has the whole screen to itself, outside the bookcase", !!cv && r.left === 0 && r.top === 0 && r.width === innerWidth && r.height === innerHeight && cv.width >= innerWidth && getComputedStyle(st).pointerEvents === "none", r && [r.left, r.top, r.width, r.height, innerWidth, innerHeight, cv && cv.width]);
       var wide = tooWide();
       check("fire past the end of the shelf doesn't widen the page", !wide.length, wide.slice(0, 4).join(", "));
       return until(function () { return lit(cv) > 0.25 && { dragon: dragon, cat: cat, del: del }; }, 6000);
@@ -1310,7 +1313,7 @@
       /* Its head comes back to where it's drawn, so the fire leaves its mouth. */
       var necks = function () { return $$(".m-neck", SV.shelf.decorFor($("#case"), d.dragon.id)); };
       var held = function (n) { return n._held && n._held.playState === "finished"; };
-      return until(function () { var l = necks(); return l.length && l.every(held) && l; }, 2000).then(function (l) {
+      return until(function () { var l = necks(); return l.length && l.every(held) && l; }, 2000).then(function (l) { return drawn().then(function () { return l; }); }).then(function (l) {
         check("and its head is still while it breathes fire", !!l && l.every(function (n) { return /^(none|matrix\(1, 0, 0, 1, 0, 0\))$/.test(getComputedStyle(n).transform); }));
         SV.react.stopAll();
         check("it can be stopped", !$(".rx-stage") && !$(".rx-on"));
@@ -1362,12 +1365,25 @@
     })
     .then(function (d) {
       check("and then it's all tidied away", !!d);
-      var cel = SV.shelf.decorFor($("#case"), d.cat.id), r = cel.getBoundingClientRect();
-      pointer(cel, "pointerdown", r.left + 10, r.top + 10);
-      return sleep(700).then(function () { return d; });
+      var goes = 0;
+      /* Scrolling calls off a press, as it should. On a slow machine word of an
+         earlier scroll can come this late: press again, as you would. */
+      return (function press() {
+        var cel = SV.shelf.decorFor($("#case"), d.cat.id), r = cel.getBoundingClientRect();
+        var scrolls = 0, count = function () { scrolls++; };
+        addEventListener("scroll", count);
+        pointer(cel, "pointerdown", r.left + 10, r.top + 10);
+        return sleep(700).then(function () {
+          removeEventListener("scroll", count);
+          d.press = { on: D.on, picked: D.selected, scrolls: scrolls, goes: ++goes };
+          if (D.on || !scrolls || goes === 3) return d;
+          pointer(cel, "pointerup", r.left + 10, r.top + 10);
+          return press();
+        });
+      })();
     })
     .then(function (d) {
-      check("press and hold starts decorating, with it picked", D.on && D.selected === d.cat.id);
+      check("press and hold starts decorating, with it picked", D.on && D.selected === d.cat.id, d.press);
       var cel = SV.shelf.decorFor($("#case"), d.cat.id), r = cel.getBoundingClientRect();
       pointer(cel, "pointerup", r.left + 10, r.top + 10);
       tap(cel.parentElement);
